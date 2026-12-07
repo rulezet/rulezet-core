@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import 'macros/admin_nav.html' as anav %}
+{% import 'macros/integrations_nav.html' as inav %}
 
 {% block title %}MISP{% endblock %}
 
@@ -35,7 +36,12 @@
       </p>
    </div>
 
-   {{ anav.admin_nav('misp') }}
+   <div class="dr-nav mb-2">
+      {{ inav.integrations_nav_items('misp') }}
+      <span class="dr-nav__sep"></span>
+      {{ anav.admin_nav_toggle() }}
+   </div>
+   {{ anav.admin_nav_panel('misp') }}
 
    <!-- ── How it works — link to doc page ─────────── -->
    <div class="mb-4">

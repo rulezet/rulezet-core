@@ -1628,7 +1628,6 @@
                         <div v-if="form.task_type === 'db_backup_rotate'" class="tf-backups mb-3">
                             <div class="tf-backups__head">
                                 <i class="fa-solid fa-folder-open"></i><code>[[ backupsInfo ? backupsInfo.folder : '…' ]]</code>
-                                <a href="/admin/get_backups" target="_blank" class="ms-auto small">Download a backup</a>
                             </div>
                             <template v-if="backupsInfo">
                                 <div class="small text-muted mb-2">

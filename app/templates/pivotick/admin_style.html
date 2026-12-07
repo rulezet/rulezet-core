@@ -16,7 +16,7 @@
         <nav aria-label="breadcrumb" class="mb-2">
             <ol class="breadcrumb mb-0" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.03em;">
                 <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
-                <li class="breadcrumb-item"><a href="/admin/settings" class="text-decoration-none text-muted">Admin</a></li>
+                <li class="breadcrumb-item"><a href="/admin/configuration" class="text-decoration-none text-muted">Configuration</a></li>
                 <li class="breadcrumb-item active text-muted" aria-current="page">Pivotick</li>
             </ol>
         </nav>
@@ -75,6 +75,14 @@
     </div>
 
     <div class="pvs-subhead mb-2" style="margin-top:0;">Node &amp; relation styles</div>
+
+    <!-- The Configuration page's tabs: graph style is one of them -->
+    <div class="dr-nav mb-2">
+        <a href="/admin/configuration" class="dr-nav__item"><i class="fa-solid fa-sliders"></i><span>Settings</span></a>
+        <a href="/admin/configuration?tab=code" class="dr-nav__item"><i class="fa-solid fa-code"></i><span>Values in the code</span></a>
+        <a href="/admin/configuration?tab=files" class="dr-nav__item"><i class="fa-solid fa-file-code"></i><span>Data files</span></a>
+        <a href="/admin/pivotick" class="dr-nav__item active"><i class="fa-solid fa-diagram-project"></i><span>Graph style (Pivotick)</span></a>
+    </div>
 
     <!-- Rule / Bundle / ATT&CK panel switcher, with admin navigation inline (like one more tab) -->
     <div class="dr-nav mb-3" role="tablist">

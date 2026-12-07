@@ -863,35 +863,6 @@ def version() -> jsonify:
 #############
 
 
-BACKUP_DIR = os.path.join(os.getcwd(), "backup", "dumps")
-
-@home_blueprint.route('/admin/get_backups', methods=['GET'])
-def get_backups():
-    if not current_user.is_admin():
-        return render_template('access_denied.html')
-    return render_template('admin/download_instance.html')
-
-@home_blueprint.route('/admin/backups', methods=['GET'])
-@login_required
-def list_backups():
-    try:
-        if not current_user.is_admin():
-            return jsonify({"error": "Unauthorized"}), 401
-        files = [f for f in os.listdir(BACKUP_DIR) if f.endswith('.dump')]
-        files.sort(reverse=True)
-        return jsonify({"files": files, "success": True, "toast_class": "success-subtle", "message": "Success"}), 200
-    except Exception as e:
-        return jsonify({"message": str(e), "error": str(e), "success": False, "toast_class": "danger-subtle"}), 500
-
-@home_blueprint.route('/admin/backups/download/<filename>', methods=['GET'])
-@login_required
-def download_backup(filename):
-    if not current_user.is_admin():
-        return jsonify({"error": "Unauthorized"}), 401
-    if ".." in filename or filename.startswith("/"):
-        abort(400)
-    return send_from_directory(BACKUP_DIR, filename, as_attachment=True)
-
 
 @home_blueprint.route('/admin/backups/trigger', methods=['POST'])
 @login_required
@@ -1572,15 +1543,6 @@ def dismiss_update_notice():
     version = str((request.get_json(silent=True) or {}).get('version') or '')[:32]
     cache.set(update_dismiss_key(current_user.id, version), 1, timeout=0)
     return jsonify({'success': True})
-
-
-@home_blueprint.route('/admin/settings/packages', methods=['GET'])
-@login_required
-def admin_settings_packages():
-    if not current_user.is_admin():
-        return jsonify({'error': 'Unauthorized'}), 403
-    from .features.admin import admin_core as AdminModel
-    return jsonify(AdminModel.get_installed_packages())
 
 
 @home_blueprint.route('/admin/settings/submodules', methods=['GET'])

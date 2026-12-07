@@ -1,0 +1,16 @@
+{#
+    Tabs between the admin moderation pages (Reports, Messages, Media): one "Reports" entry in
+    the admin menus, these tabs on each page. Emits only the <a> items, so a page puts them in
+    the same row as anav.admin_nav_toggle() — as macros/logs_nav.html.
+#}
+{% macro moderation_nav_items(active) %}
+    <a href="/report/admin" class="dr-nav__item {% if active == 'reports' %}active{% endif %}">
+        <i class="fa-solid fa-triangle-exclamation"></i><span>Reports</span>
+    </a>
+    <a href="/admin/messages/" class="dr-nav__item {% if active == 'messages' %}active{% endif %}">
+        <i class="fa-solid fa-comments"></i><span>Messages</span>
+    </a>
+    <a href="/admin/media" class="dr-nav__item {% if active == 'media' %}active{% endif %}">
+        <i class="fa-solid fa-images"></i><span>Media</span>
+    </a>
+{% endmacro %}

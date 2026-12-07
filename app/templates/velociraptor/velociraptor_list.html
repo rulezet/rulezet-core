@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import 'macros/admin_nav.html' as anav %}
+{% import 'macros/integrations_nav.html' as inav %}
 
 {% block title %}Velociraptor{% endblock %}
 
@@ -36,7 +37,12 @@
       </p>
    </div>
 
-   {{ anav.admin_nav('velociraptor') }}
+   <div class="dr-nav mb-2">
+      {{ inav.integrations_nav_items('velociraptor') }}
+      <span class="dr-nav__sep"></span>
+      {{ anav.admin_nav_toggle() }}
+   </div>
+   {{ anav.admin_nav_panel('velociraptor') }}
 
    <!-- ── How it works — link to doc page ─────────── -->
    <div class="mb-4">

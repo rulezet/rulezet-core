@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import 'macros/admin_nav.html' as anav %}
+{% import 'macros/integrations_nav.html' as inav %}
 
 {% block title %}Connectors{% endblock %}
 
@@ -33,7 +34,12 @@
       </p>
    </div>
 
-   {{ anav.admin_nav('connectors') }}
+   <div class="dr-nav mb-2">
+      {{ inav.integrations_nav_items('connectors') }}
+      <span class="dr-nav__sep"></span>
+      {{ anav.admin_nav_toggle() }}
+   </div>
+   {{ anav.admin_nav_panel('connectors') }}
 
    <!-- ── How connectors work — link to doc page ─────────── -->
    <div class="mb-4" data-tour="connector-howto">

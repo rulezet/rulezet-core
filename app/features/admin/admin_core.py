@@ -84,34 +84,6 @@ def _get_memory_info() -> dict:
 
 
 # ──────────────────────────────────────────────
-# Installed packages
-# ──────────────────────────────────────────────
-
-def get_installed_packages() -> list:
-    """Return installed Python packages sorted alphabetically."""
-    try:
-        from app.core.utils.python_packages import pip_command
-        result = subprocess.run(
-            pip_command('list', '--format=json'),
-            capture_output=True, text=True, timeout=30,
-        )
-        if result.returncode == 0:
-            pkgs = json.loads(result.stdout)
-            return sorted(pkgs, key=lambda p: p.get('name', '').lower())
-    except Exception:
-        pass
-
-    try:
-        import importlib.metadata as im
-        return sorted(
-            [{'name': d.name, 'version': d.version} for d in im.distributions()],
-            key=lambda p: p['name'].lower(),
-        )
-    except Exception:
-        return []
-
-
-# ──────────────────────────────────────────────
 # Git submodules
 # ──────────────────────────────────────────────
 

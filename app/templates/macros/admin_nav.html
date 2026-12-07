@@ -37,7 +37,7 @@
     </a>
 
     <a href="/report/admin"
-       class="dr-nav__item {% if active == 'reports' %}active{% endif %}">
+       class="dr-nav__item {% if active in ('reports', 'messages', 'media') %}active{% endif %}">
         <i class="fa-solid fa-triangle-exclamation"></i>
         <span>Reports</span>
         {% if reports_count > 0 %}
@@ -45,11 +45,6 @@
         {% endif %}
     </a>
 
-    <a href="/admin/messages/"
-       class="dr-nav__item {% if active == 'messages' %}active{% endif %}">
-        <i class="fa-solid fa-comments"></i>
-        <span>Messages</span>
-    </a>
 </nav>
 
 <!-- Row 2 — Content -->
@@ -92,11 +87,6 @@
         <span>Blog</span>
     </a>
 
-    <a href="/admin/media"
-       class="dr-nav__item {% if active == 'media' %}active{% endif %}">
-        <i class="fa-solid fa-images"></i>
-        <span>Media</span>
-    </a>
 </nav>
 
 <!-- Row 3 — Automation &amp; AI -->
@@ -140,21 +130,9 @@
     <span class="dr-nav__label">Integrations &amp; system</span>
 
     <a href="/connector/list"
-       class="dr-nav__item {% if active == 'connectors' %}active{% endif %}">
+       class="dr-nav__item {% if active in ('connectors', 'velociraptor', 'misp') %}active{% endif %}">
         <i class="fa-solid fa-plug"></i>
-        <span>Connectors</span>
-    </a>
-
-    <a href="/velociraptor/list"
-       class="dr-nav__item {% if active == 'velociraptor' %}active{% endif %}">
-        <img src="{{ url_for('static', filename='custom-icon/velociraptor-remove-bg.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;">
-        <span>Velociraptor</span>
-    </a>
-
-    <a href="/misp/list"
-       class="dr-nav__item {% if active == 'misp' %}active{% endif %}">
-        <img src="{{ url_for('static', filename='custom-icon/misp.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;">
-        <span>MISP</span>
+        <span>Integrations</span>
     </a>
 
     {% if is_official %}
@@ -165,12 +143,6 @@
     </a>
     {% endif %}
 
-    <a href="/admin/pivotick"
-       class="dr-nav__item {% if active == 'pivotick' %}active{% endif %}">
-        <i class="fa-solid fa-diagram-project"></i>
-        <span>Pivotick</span>
-    </a>
-
     <a href="/admin/configuration"
        class="dr-nav__item {% if active == 'configuration' %}active{% endif %}">
         <i class="fa-solid fa-sliders"></i>
@@ -179,8 +151,8 @@
 
     <a href="/admin/settings"
        class="dr-nav__item {% if active == 'settings' %}active{% endif %}">
-        <i class="fa-solid fa-sliders"></i>
-        <span>Server Settings</span>
+        <i class="fa-solid fa-server"></i>
+        <span>Server</span>
     </a>
 
     <a href="/admin/logs"
