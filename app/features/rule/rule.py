@@ -122,6 +122,7 @@ def rule() -> render_template:
 
     if form.validate_on_submit():
         form_dict = form_to_dict(form)
+        form_dict.update(_posted_hand_states())
         rule_dict = fill_all_void_field(form_dict)
 
         # try to compile or verify the syntax of the rule (in the format choose)
@@ -583,6 +584,17 @@ def rule_voters(rule_id):
 
 
 
+def _hand_states(rule):
+    """Platforms / malware as the edit form starts from them (macros/classification_fields.html)."""
+    from app.features.rule.rule_metadata_core import hand_state
+    return {f: json.dumps(hand_state(rule, f)) for f in ('platforms', 'malware')}
+
+
+def _posted_hand_states():
+    """<field>_state posted by the classification pickers (rule_metadata_core.apply_hand_fields)."""
+    return {f'{f}_state': request.form.get(f'{f}_state') for f in ('platforms', 'malware') if request.form.get(f'{f}_state')}
+
+
 @rule_blueprint.route("/edit_rule/<int:rule_id>", methods=['GET' , 'POST'])
 @login_required
 def edit_rule(rule_id) -> render_template:
@@ -647,7 +659,7 @@ def edit_rule(rule_id) -> render_template:
         form.original_uuid.data = rule.original_uuid
         form.references.data = "\n".join(rule.manual_references or [])
         from app.features.rule.rule_format.deep_validate import is_deep_validation_configured
-        return render_template("rule/edit_rule.html", form=form, rule=rule, restricted_edit=True,
+        return render_template("rule/edit_rule.html", form=form, rule=rule, hand_states=_hand_states(rule), restricted_edit=True,
                                deep_validation_available=is_deep_validation_configured())
 
     if is_owner_or_admin:
@@ -664,6 +676,7 @@ def edit_rule(rule_id) -> render_template:
         if form.validate_on_submit():
             
             form_dict = form_to_dict(form)
+            form_dict.update(_posted_hand_states())
 
             form_dict['to_string'] = form_dict['to_string'].replace('\r\n', '\n').replace('\r', '\n')
             # EditRuleForm has no author field — preserve the rule's existing
@@ -678,6 +691,7 @@ def edit_rule(rule_id) -> render_template:
                 form.to_string.errors.append(f"Syntax Error: {error}")
                 from app.features.rule.rule_format.deep_validate import is_deep_validation_configured
                 return render_template("rule/edit_rule.html",error=error, form=form, rule=rule,
+                                       hand_states={**_hand_states(rule), **{k[:-6]: v for k, v in _posted_hand_states().items()}},
                                        deep_validation_available=is_deep_validation_configured())
             
             
@@ -734,7 +748,7 @@ def edit_rule(rule_id) -> render_template:
             form.references.data = "\n".join(rule.manual_references or [])
 
         from app.features.rule.rule_format.deep_validate import is_deep_validation_configured
-        return render_template("rule/edit_rule.html", form=form, rule=rule,
+        return render_template("rule/edit_rule.html", form=form, rule=rule, hand_states=_hand_states(rule),
                                deep_validation_available=is_deep_validation_configured())
     else:
         return render_template("access_denied.html"), 403
@@ -1140,8 +1154,9 @@ def _render_detail_rule(rule):
         from app.core.db_class.rule import RuleVote as _RV
         _rv = _RV.query.filter_by(rule_id=rule.id, user_id=current_user.id).first()
         current_user_vote = _rv.vote_type if _rv else None
+    from app.features.rule.malware_core import malware_badges
     return render_template("rule/detail_rule/detail_rule.html", rule=rule, rule_content=rule.to_string,
-                           card=_rule_card(rule),
+                           card=_rule_card(rule), rule_malware=malware_badges(rule.malware),
                            rule_misp_object=parts['rule_misp_object'], rule_misp_event=parts['rule_misp_event'],
                            rule_velociraptor_artifact=parts['rule_velociraptor_artifact'],
                            rule_to_json=rule_to_json, active_tab=active_tab,
@@ -5712,6 +5727,7 @@ def _data_table_filter_kwargs(args):
         vulnerabilities=_csv_arg('vulnerabilities', args),
         licenses=_csv_arg('licenses', args),
         platforms=_csv_arg('platforms', args),
+        malware=_csv_arg('malware', args),
         tags=_csv_arg('tags', args),
         editor_names=_csv_arg('editors', args),
         bundle_id=args.get('bundle_id', None, type=int),
@@ -6259,6 +6275,13 @@ def get_rules_licenses_usage():
 
     return jsonify([{"name": s.license, "count": s.count} for s in licenses])
 
+
+@rule_blueprint.route('/get_rules_malware_usage')
+@memory_cache.cached(timeout=60, query_string=True)
+def get_rules_malware_usage():
+    """Malware kinds (Ransomware, Stealer…) and their families, scoped to rules matching every other active filter."""
+    filters = RuleModel.parse_facet_filters(request.args, exclude=['malware'])
+    return jsonify(RuleModel.get_malware_usage_with_filter(filters=filters))
 
 @rule_blueprint.route('/get_rules_platforms_usage')
 @memory_cache.cached(timeout=60, query_string=True)
@@ -6829,10 +6852,8 @@ def similarity():
 @rule_blueprint.route('/bulk_tag', methods=['GET'])
 @login_required
 def bulk_tag():
-    if current_user.is_admin() or current_user.has_permission('rule.tag_any'):
-        return render_template('jobs/bulk_tag.html')
-    else:
-        return render_template('access_denied.html'), 403
+    """Moved: Rule actions › Add / remove tags (Tag managers tag any rule there)."""
+    return redirect('/rule-actions/?module=tags')
 
 
 # ── Rule Scope (environment / "works for me") ─────────────────────────────────

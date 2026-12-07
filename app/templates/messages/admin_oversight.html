@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% import 'macros/admin_nav.html' as anav %}
+{% import 'macros/moderation_nav.html' as mnav %}
 {% block title %}Messages oversight — Admin — Rulezet{% endblock %}
 
 {% block head %}
@@ -29,7 +30,11 @@
         </p>
     </div>
 
-    <nav class="dr-nav mb-3">{{ anav.admin_nav_toggle() }}</nav>
+    <nav class="dr-nav mb-3">
+        {{ mnav.moderation_nav_items('messages') }}
+        <span class="dr-nav__sep"></span>
+        {{ anav.admin_nav_toggle() }}
+    </nav>
     {{ anav.admin_nav_panel('messages') }}
 
     <div id="oversight-app"></div>

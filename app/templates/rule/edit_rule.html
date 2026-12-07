@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
+{% import 'macros/classification_fields.html' as clf %}
 {% block title %}Edit Rule — Rulezet{% endblock %}
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/classification-picker.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ai/tag_suggest.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/theme-bridge.css') }}">
@@ -239,6 +241,8 @@
                             </div>
                         </div>
 
+                        {% if not restricted_edit %}{{ clf.classification_fields(hand_states or {}) }}{% endif %}
+
                         <div class="mb-4 text-start">
                             <div class="form-group">
                                 <div class="d-flex align-items-center gap-1 mb-1">
@@ -326,6 +330,7 @@
     import LicenseInput from '/static/js/components/LicenseInput.js';
     import DeepValidateSuricata from '/static/js/rule/DeepValidateSuricata.js';
     import YaraEditRulePanel from '/static/js/rule/YaraEditRulePanel.js';
+    import ClassificationPicker from '/static/js/components/classification-picker.js'
 
     window.__deep_validation_available = {{ deep_validation_available | default(false) | tojson }};
 
@@ -342,6 +347,7 @@
             'license-input': LicenseInput,
             'deep-validate-suricata': DeepValidateSuricata,
             'yara-edit-rule-panel': YaraEditRulePanel,
+            'classification-picker': ClassificationPicker,
         },
         setup() {
 

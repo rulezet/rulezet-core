@@ -1,0 +1,348 @@
+{% extends 'base.html' %}
+{% import 'macros/admin_nav.html' as anav %}
+{% block title %}Rule actions — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/theme-bridge.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/smart-editor.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/ansi-terminal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/rule_metadata.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin/ruleMetadataExtractor.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin/malwareDetector.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule_actions/hub.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/help-tip.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/collection-picker.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/chart-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/diff-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/report-modal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/similarity/duplicate-table.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/account/user-picker.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-3 px-4" id="main-container" v-cloak>
+
+    <!-- Banner -->
+    <div class="explorer-banner mb-4">
+        <i class="fa-solid fa-list-check banner-watermark"></i>
+        <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb mb-0" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.03em;">
+                <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
+                <li class="breadcrumb-item active text-muted" aria-current="page">Rule actions</li>
+            </ol>
+        </nav>
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="banner-icon"><i class="fa-solid fa-list-check"></i></div>
+            <div><h2 class="fw-bold mb-1">Rule actions</h2><div class="banner-accent"></div></div>
+        </div>
+        <p class="text-muted mb-0" style="max-width:680px;font-size:.95rem;">
+            One place to act on rules in bulk: pick the rules, pick a module, then launch.
+            You only see the modules your role allows; each one runs as a background job you can follow here or in My Jobs.
+        </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 mb-3">
+        {% if is_admin %}{{ anav.admin_nav_toggle() }}{% endif %}
+        <a href="/jobs/list" class="btn btn-primary btn-sm shadow-sm fw-bold rounded-pill px-4 ms-auto">
+            <i class="fas fa-tasks me-2"></i>My Jobs
+        </a>
+    </div>
+    {% if is_admin %}{{ anav.admin_nav_panel('rule_actions') }}{% endif %}
+
+    <!-- ══ 1 · Rules ══════════════════════════════════════════════════════ -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4 bpf-card">
+        <div class="card-body p-4">
+            <div class="bpf-section-header">
+                <div class="bpf-section-icon"><span>1</span></div>
+                <div>
+                    <div class="bpf-section-title">Rules
+                        <help-tip title="Which rules" :width="340"
+                            text="The rules every module below works on.&#10;• My rules: every rule you own.&#10;• All rules (administrator modules): the whole database.&#10;• Choose rules: open the table, filter, tick rules and Confirm — or tick the header box and confirm &quot;all N matching&quot;.&#10;Modules limited to your own rules leave the others out, and tell you how many."></help-tip>
+                    </div>
+                    <div class="bpf-section-sub"><strong>My rules</strong>{% if has_all %} or <strong>All rules</strong>{% endif %} in one click — or <strong>Choose rules</strong>: filter, tick rules and click <strong>Confirm</strong>.</div>
+                </div>
+                <div class="ms-auto d-flex align-items-center gap-2 flex-wrap">
+                    <!-- shortcuts: no need to open the table -->
+                    <button type="button" class="bpf-scope-btn" :class="{ 'bpf-scope-btn--on': scope.mine }" @click="mineScope"
+                            title="Every rule you own">
+                        <i class="fa-solid" :class="scope.mine ? 'fa-circle-check' : 'fa-user'"></i>My rules
+                    </button>
+                    {% if has_all %}
+                    <button type="button" class="bpf-scope-btn" :class="{ 'bpf-scope-btn--on': isAllRules }" @click="resetScope"
+                            title="Every rule — for the administrator modules">
+                        <i class="fa-solid" :class="isAllRules ? 'fa-circle-check' : 'fa-globe'"></i>All rules
+                    </button>
+                    {% endif %}
+                    <button type="button" class="bpf-scope-btn" :class="{ 'bpf-scope-btn--on': isPicked }" @click="pickerOpen = !pickerOpen"
+                            :title="pickerOpen ? 'Hide the rule table' : 'Open the rule table to filter and tick rules'">
+                        <i class="fa-solid" :class="isPicked ? 'fa-circle-check' : 'fa-list-check'"></i>
+                        [[ isPicked ? scope.summary : 'Choose rules' ]]
+                        <i class="fa-solid ms-1" :class="pickerOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                    </button>
+                </div>
+            </div>
+            <div v-show="pickerOpen" class="mt-3">
+                <rule-list
+                    mode="select"
+                    default-view="table"
+                    :show-filters="true"
+                    :show-create="false"
+                    :can-vote="false"
+                    :can-favorite="false"
+                    :current-user-is-authenticated="true"
+                    :csrf-token="csrfToken"
+                    :hidden-columns="['description', 'cves', 'attacks', 'malware']"
+                    @send="onSend">
+                </rule-list>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ 2 · Module ═════════════════════════════════════════════════════ -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4 bpf-card">
+        <div class="card-body p-4">
+            <div class="bpf-section-header mb-3">
+                <div class="bpf-section-icon"><span>2</span></div>
+                <div>
+                    <div class="bpf-section-title">Action
+                        <help-tip title="Modules" :width="340"
+                            text="Each module acts on the rules above and runs as a background job: follow it here or in My Jobs, the page can be closed. Only the modules your role allows are listed — an administrator switches modules on or off in Admin → Configuration (rule_actions.modules). Hover the ? of a module for what it changes."></help-tip>
+                    </div>
+                    <div class="bpf-section-sub">One module at a time, on the rules above.</div>
+                </div>
+            </div>
+            <div v-for="g in groups" :key="g.name" class="mb-3">
+            <div class="bpf-group-title">[[ g.name ]]</div>
+            <div class="bpf-modules">
+                <button v-for="m in g.modules" :key="m.key" type="button" class="bpf-module"
+                        :class="{ 'bpf-module--on': module === m.key }" :style="{ '--brand': m.color }"
+                        :title="'Use ' + m.label + ' on ' + scope.summary.toLowerCase()"
+                        @click="selectModule(m.key)">
+                    <span class="bpf-module__icon"><i :class="m.icon"></i></span>
+                    <span class="bpf-module__name">[[ m.label ]] <help-tip :title="m.label" :text="m.help" :width="340"></help-tip></span>
+                    <span class="bpf-module__text">[[ m.text ]]</span>
+                    <i v-if="module === m.key" class="fa-solid fa-circle-check bpf-module__check"></i>
+                    <i v-else-if="m.link" class="fa-solid fa-arrow-up-right-from-square bpf-module__check" style="opacity:.5;"></i>
+                </button>
+            </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ 3 · Settings & launch ══════════════════════════════════════════ -->
+    <div v-if="current" class="card border-0 shadow-sm rounded-3 mb-4 bpf-card" :style="{ '--brand': current.color }">
+        <div class="card-body p-4">
+            <div class="bpf-section-header mb-4">
+                <div class="bpf-section-icon"><span>3</span></div>
+                <div>
+                    <div class="bpf-section-title"><i :class="current.icon" class="me-2 bpf-brand"></i>[[ current.label ]] — settings &amp; launch
+                        <help-tip :title="current.label" :text="current.help" :width="340"></help-tip>
+                    </div>
+                    <div class="bpf-section-sub">On <strong>[[ scope.summary ]]</strong>. [[ current.text ]]</div>
+                </div>
+            </div>
+
+            <div v-if="scope.mine && !USER_MODULES.includes(module)" class="alert alert-warning small">
+                <i class="fa-solid fa-circle-info me-2"></i>This module works on All rules or on rules you choose — not on My rules.
+            </div>
+            <div v-if="extraFilters && !USER_MODULES.includes(module)" class="alert alert-info small">
+                <i class="fa-solid fa-circle-info me-2"></i>This module keeps only the format of the "all matching" selection
+                ([[ scope.format || 'every format' ]]): the other filters are not applied. Tick rules to narrow it down.
+            </div>
+            <tags-module v-if="module === 'tags'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></tags-module>
+            <delete-module v-if="module === 'delete'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></delete-module>
+            <export-module v-if="module === 'export'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></export-module>
+            <folder-module v-if="module === 'folder'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></folder-module>
+
+            <ownership-module v-if="module === 'ownership'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></ownership-module>
+            <quality-module v-if="module === 'quality'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></quality-module>
+            <similar-module v-if="module === 'similar'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></similar-module>
+            <ai-analysis-module v-if="module === 'ai_analysis'" :scope="scope" :csrf-token="csrfToken" :can-lift-caps="canLiftAiCaps" @notify="notify"></ai-analysis-module>
+
+            <field-parser-updater v-if="module === 'fields'" :embedded="true" :scope="scope"
+                :csrf-token="csrfToken" :field-meta="fieldMeta" :parseable-fields="parseableFields" @notify="notify">
+            </field-parser-updater>
+
+            <platform-tags-module v-if="module === 'platforms'" :scope="scope" :csrf-token="csrfToken"
+                :resume-job-uuid="resumeJobUuid" @job-uuid-changed="onJobUuidChanged" @notify="notify">
+            </platform-tags-module>
+
+            <imported-tags-extractor v-if="module === 'imported'" :key="'imp-' + scopeKey" :scope="scope"
+                :csrf-token="csrfToken" :formats="importedTagFormats" @notify="notify">
+            </imported-tags-extractor>
+
+            <rule-metadata-extractor v-if="module === 'metadata'" :key="'meta-' + scopeKey" :scope="scope"
+                :csrf-token="csrfToken" :formats="metadataFormats" @notify="notify">
+            </rule-metadata-extractor>
+
+            <malware-detector v-if="module === 'malware'" :scope="scope" :csrf-token="csrfToken" @notify="notify">
+            </malware-detector>
+        </div>
+    </div>
+
+    <!-- ══ 4 · Stats & history of the chosen module ═════════════════════════ -->
+    <div v-if="current && hasPanel" class="card border-0 shadow-sm rounded-3 mb-4 bpf-card" :style="{ '--brand': current.color }">
+        <div class="card-body p-4">
+            <div class="bpf-section-header mb-4">
+                <div class="bpf-section-icon"><span>4</span></div>
+                <div>
+                    <div class="bpf-section-title"><i :class="current.icon" class="me-2 bpf-brand"></i>[[ current.label ]] — stats &amp; history
+                        <help-tip title="Stats & history" :width="320"
+                            text="What this module has done: its figures and its past runs (yours; administrators see everyone's). Each run opens on its job page."></help-tip>
+                    </div>
+                    <div class="bpf-section-sub">Figures and past runs of this module.</div>
+                </div>
+            </div>
+            <quality-panel v-if="module === 'quality'" :csrf-token="csrfToken"></quality-panel>
+            <similar-panel v-else-if="module === 'similar'" :csrf-token="csrfToken"></similar-panel>
+            <job-history-panel v-else :key="module" :job-types="current.job_types" :csrf-token="csrfToken"></job-history-panel>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+const { createApp, ref, computed, onMounted } = Vue;
+import FieldParserUpdater from '/static/js/admin/bulkParseFields.js'
+import PlatformTagsModule from '/static/js/admin/platformTagsModule.js'
+import ImportedTagsExtractor from '/static/js/admin/importedTagsExtractor.js'
+import RuleMetadataExtractor from '/static/js/admin/ruleMetadataExtractor.js'
+import MalwareDetector from '/static/js/admin/malwareDetector.js'
+import RuleList from '/static/js/rule/ruleList.js'
+import { TagsModule, DeleteModule, ExportModule, FolderModule } from '/static/js/rule_actions/userModules.js'
+import { QualityModule, OwnershipModule, AiAnalysisModule, SimilarModule } from '/static/js/rule_actions/jobModules.js'
+import QualityPanel from '/static/js/rule_actions/panels/qualityPanel.js'
+import SimilarPanel from '/static/js/rule_actions/panels/similarPanel.js'
+import JobHistoryPanel from '/static/js/rule_actions/panels/jobHistoryPanel.js'
+import HelpTip from '/static/js/components/help-tip.js'
+import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js'
+import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
+import { create_message } from '/static/js/toaster.js'
+
+const fieldMeta          = {{ field_meta | tojson | safe }};
+const parseableFields    = {{ parseable_fields | tojson | safe }};
+const importedTagFormats = {{ imported_tag_formats | tojson | safe }};
+const metadataFormats    = {{ metadata_formats | tojson | safe }};
+const csrfToken          = '{{ csrf_token() }}';
+window.RA_USER_ID        = {{ current_user.id }};   // export of My rules by filters (userModules.js)
+
+// The modules this user may use (setting rule_actions.modules, filtered on the server by role)
+const MODULES = {{ modules | tojson }};
+// modules that take any scope (My rules, all matching + filters): userModules.js, jobModules.js
+const USER_MODULES = ['tags', 'delete', 'export', 'folder', 'ownership', 'quality', 'similar', 'ai_analysis'];
+const canLiftAiCaps = {{ can_lift_ai_caps | tojson }};
+
+createApp({
+    delimiters: ['[[', ']]'],
+    components: {
+        'field-parser-updater': FieldParserUpdater,
+        'platform-tags-module': PlatformTagsModule,
+        'imported-tags-extractor': ImportedTagsExtractor,
+        'rule-metadata-extractor': RuleMetadataExtractor,
+        'malware-detector': MalwareDetector,
+        'rule-list': RuleList,
+        'tags-module': TagsModule,
+        'delete-module': DeleteModule,
+        'export-module': ExportModule,
+        'folder-module': FolderModule,
+        'quality-module': QualityModule,
+        'ownership-module': OwnershipModule,
+        'ai-analysis-module': AiAnalysisModule,
+        'similar-module': SimilarModule,
+        'quality-panel': QualityPanel,
+        'similar-panel': SimilarPanel,
+        'job-history-panel': JobHistoryPanel,
+        'help-tip': HelpTip,
+        'tags-displays-list': TagsDisplaysList,
+        'vulnerability-displays-list': VulnerabilityDisplaysList,
+    },
+    setup() {
+        function notify(msg, cls = 'info-subtle') { create_message(msg, cls); }
+
+        // ── 1 · Rules: 'ALL' (optionally one format, from "all matching" in the picker) or ids ──
+        const HAS_ALL = {{ has_all | tojson }};
+        const ALL = { rule_ids: 'ALL', format: '', summary: 'All rules' };
+        // ?rules=1,2,3 — or ?rules=session: the ids handed over by My rules (too many for a URL)
+        const rulesParam = new URLSearchParams(window.location.search).get('rules') || '';
+        let handed = rulesParam;
+        if (rulesParam === 'session') { handed = sessionStorage.getItem('ruleActions.rules') || ''; sessionStorage.removeItem('ruleActions.rules'); }
+        const urlIds = handed.split(',').map(x => parseInt(x, 10)).filter(Number.isInteger);
+        const scope = ref(urlIds.length ? { rule_ids: urlIds, format: '', summary: `${urlIds.length} selected rule${urlIds.length === 1 ? '' : 's'}` }
+                                        : (HAS_ALL ? ALL : { rule_ids: 'MINE', format: '', mine: true, summary: 'My rules' }));
+        const scopeKey = ref(0);                // remounts the format-based modules when the scope changes
+        const pickerOpen = ref(false);          // the rule table opens on "Choose rules"
+        const isAllRules = computed(() => scope.value.rule_ids === 'ALL' && !scope.value.filters);
+        const extraFilters = computed(() => scope.value.rule_ids === 'ALL' && !!scope.value.filters
+            && Object.entries(scope.value.filters).some(([k, v]) => k !== 'format' && v));
+        const isPicked = computed(() => !scope.value.mine && !isAllRules.value);
+        function onSend(ids, filters) {
+            if (ids === 'ALL') {
+                const fmt = (filters && filters.format) ? filters.format : '';
+                // the picker's filters go along: the user modules count / act on exactly what was on screen
+                scope.value = { rule_ids: 'ALL', format: fmt, filters: filters || null,
+                                summary: 'All matching rules' + (fmt ? ` (${fmt})` : '') };
+            } else {
+                scope.value = { rule_ids: ids, format: '', summary: `${ids.length} selected rule${ids.length === 1 ? '' : 's'}` };
+            }
+            scopeKey.value++;
+            pickerOpen.value = false;
+        }
+        // My rules: every rule the user owns — each module asks the server what that is
+        function mineScope() {
+            pickerOpen.value = false;
+            scope.value = { rule_ids: 'MINE', format: '', mine: true, summary: 'My rules' };
+            scopeKey.value++;
+        }
+        function resetScope() {
+            scope.value = { ...ALL };
+            scopeKey.value++;
+            pickerOpen.value = false;
+        }
+
+        // ── 2 · Module, kept in ?module= (reload / share lands on the same one) ──
+        const modules = MODULES;
+        const groups = [];
+        for (const m of modules) {
+            let g = groups.find(x => x.name === (m.group || 'Other'));
+            if (!g) groups.push(g = { name: m.group || 'Other', modules: [] });
+            g.modules.push(m);
+        }
+        const params = new URLSearchParams(window.location.search);
+        const module = ref(modules.some(m => m.key === params.get('module') && !m.link) ? params.get('module')
+                           : (modules.length === 1 ? modules[0].key : null));
+        const current = computed(() => modules.find(m => m.key === module.value) || null);
+        // card 4: a module with its own panel, or with background jobs to list
+        const hasPanel = computed(() => !!current.value && (['quality', 'similar'].includes(current.value.key)
+                                                            || (current.value.job_types || []).length > 0));
+        function selectModule(key) {
+            const m = modules.find(x => x.key === key);
+            if (m && m.link) { window.location.href = m.link; return; }   // e.g. Create rules: its own page
+            module.value = key;
+            const url = new URL(window.location.href);
+            url.searchParams.set('module', key);
+            history.replaceState(null, '', url);
+        }
+
+        // ── a running Platform tags job survives a reload through ?job= ──
+        const resumeJobUuid = ref(params.get('job'));
+        function onJobUuidChanged(uuid) {
+            const url = new URL(window.location.href);
+            if (uuid) url.searchParams.set('job', uuid); else url.searchParams.delete('job');
+            history.replaceState(null, '', url);
+        }
+
+        return {
+            USER_MODULES, canLiftAiCaps, extraFilters, fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
+            scope, scopeKey, pickerOpen, isAllRules, isPicked, onSend, resetScope, mineScope,
+            modules, groups, module, current, hasPanel, selectModule,
+            resumeJobUuid, onJobUuidChanged,
+        };
+    }
+}).mount('#main-container');
+</script>
+{% endblock %}

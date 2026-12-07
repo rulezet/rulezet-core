@@ -54,11 +54,14 @@ export default {
         csrfToken: { type: String, required: true },
         // [{ format, where, rules }] — every format with rules (rule_metadata_core)
         formats:   { type: Array, required: true },
+        // the rules picked at the top of the page: { rule_ids: 'ALL' | [ids], format: '' | 'yara', summary }
+        scope:     { type: Object, default: () => ({ rule_ids: 'ALL', format: '', summary: 'All rules' }) },
     },
     emits: ['notify'],
     setup(props, { emit }) {
         // ── Formats to scan (all by default) ─────────────────────────────
-        const selected = ref(props.formats.map(f => f.format));
+        const _scoped = props.formats.filter(f => f.format === (props.scope.format || '').toLowerCase()).map(f => f.format)
+        const selected = ref(_scoped.length ? _scoped : props.formats.map(f => f.format));
         const allSelected = computed(() => selected.value.length === props.formats.length);
         function toggleAll() {
             selected.value = allSelected.value ? [] : props.formats.map(f => f.format);
@@ -121,10 +124,13 @@ export default {
             else url.searchParams.delete('rmjob');
             history.replaceState(null, '', url);
         }
-        const runnerPayload = computed(() => ({ formats: allSelected.value ? 'ALL' : selected.value, rule_ids: 'ALL' }));
+        const runnerPayload = computed(() => ({ formats: allSelected.value ? 'ALL' : selected.value, rule_ids: props.scope.rule_ids }));
         const runnerDescription = computed(() => {
             if (!selected.value.length) return 'Select at least one format above.';
-            return `Read the references and other metadata of ${selectedRuleCount.value.toLocaleString()} rule(s) ` +
+            const what = Array.isArray(props.scope.rule_ids)
+                ? `the ${props.scope.summary} (those in the formats ticked)`
+                : `${selectedRuleCount.value.toLocaleString()} rule(s)`;
+            return `Read the references and other metadata of ${what} ` +
                    `again from their text. Only those two fields are written — never the rule itself — so it is safe to re-run.`;
         });
 

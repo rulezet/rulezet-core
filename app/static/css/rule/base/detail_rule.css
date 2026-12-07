@@ -88,3 +88,17 @@
 .rule-description-md p { margin-bottom: .5rem; }
 .rule-description-md ul, .rule-description-md ol { padding-left: 1.2rem; margin-bottom: .5rem; }
 .rule-description-md code { font-size: .85em; }
+
+/* Malware families & tools named in the rule (detail_rule.html, malware_core.py) */
+.rule-malware__title { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--subtle-text-color); }
+.rule-malware__count { background: var(--light-bg-color); color: var(--subtle-text-color); border: 1px solid var(--border-color); font-size: .75rem; }
+.rule-malware__box { background: var(--light-bg-color); }
+.rule-malware__chip {
+    display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .65rem; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent);
+    background: var(--card-bg-color);
+    color: var(--text-color); text-decoration: none; font-size: .82rem; font-weight: 600;
+}
+.rule-malware__chip i { color: var(--brand); }
+.rule-malware__chip small { font-weight: 400; color: var(--subtle-text-color); }
+.rule-malware__chip:hover { border-color: var(--brand); }

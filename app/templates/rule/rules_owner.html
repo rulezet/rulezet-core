@@ -95,6 +95,7 @@
                 { key: 'download', label: 'Download',       icon: 'fa-download' },
                 { key: 'bundle',   label: 'Add to bundle',  icon: 'fa-layer-group' },
                 { key: 'delete',   label: 'Delete',         icon: 'fa-trash', variant: 'danger' },
+                { key: 'actions',  label: 'More actions…',  icon: 'fa-list-check' },
             ]"
             @create="goToAddRule"
             @delete="handleDelete">
@@ -218,6 +219,13 @@
 
             // RuleList bulk actions it does not handle itself ('folder')
             async function onBulk({ action, ids }) {
+                if (action === 'actions') {
+                    // Rule actions page: tags, delete, export, folders… on these rules
+                    if (ids === 'ALL' || !Array.isArray(ids)) { window.location.href = '/rule-actions/'; return }
+                    sessionStorage.setItem('ruleActions.rules', ids.join(','))
+                    window.location.href = '/rule-actions/?rules=session'
+                    return
+                }
                 if (action !== 'folder') return
                 if (ids === 'ALL' || !Array.isArray(ids)) {
                     create_message('Select the rules to put in a folder.', 'warning'); return

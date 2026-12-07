@@ -5751,7 +5751,7 @@ def handle_db_backup(job, app):
 
     job.done = 1
     db.session.commit()
-    log_job(job, 'Backup complete — see /admin/get_backups to download it.', level='success', event='done')
+    log_job(job, 'Backup complete — the dump is in the backup folder on the server.', level='success', event='done')
 
 
 @register_handler('db_backup_rotate')
@@ -6720,14 +6720,15 @@ def handle_reparse_rule_metadata(job, app):
         while _should_pause(job):
             import time; time.sleep(2)
 
-        rows = (q.with_entities(Rule.id, Rule.format, Rule.to_string, Rule.rule_references, Rule.extra_metadata, Rule.platforms, Rule.user_id)
+        rows = (q.with_entities(Rule.id, Rule.format, Rule.to_string, Rule.rule_references, Rule.extra_metadata, Rule.platforms, Rule.user_id, Rule.locked_fields)
                 .offset(offset).limit(FIELD_PARSE_BATCH).all())
         if not rows:
             break
-        for rule_id, fmt, content, old_refs, old_extra, old_platforms, owner_id in rows:
+        for rule_id, fmt, content, old_refs, old_extra, old_platforms, owner_id, locked in rows:
             found = extract_rule_metadata(fmt, content)
             refs, extra = found['references'] or None, found['extra'] or None
-            platforms = encode_platforms(detect_platforms(extra))
+            # platforms set by hand on the rule's form stay as they are
+            platforms = old_platforms if '|platforms|' in (locked or '') else encode_platforms(detect_platforms(extra))
             with_refs += bool(refs)
             with_extra += bool(extra)
             if refs != old_refs or extra != old_extra or platforms != old_platforms:
@@ -6750,6 +6751,96 @@ def handle_reparse_rule_metadata(job, app):
 
     log_job(job, f'Done — {offset} rules read, {changed} updated; {with_refs} with references, '
                  f'{with_extra} with other metadata, {markings} with their TLP / PAP tag set from the text.', level='success', event='done')
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# detect_rule_malware — fill / refresh Rule.malware (malware families and tools
+# named in the title, description and metadata: malware_core.detect_malware)
+# for existing rules. New and edited rules get it from the ORM events; this job
+# catches up after the setting rule.malware_families changed.
+#
+# Built for 600 000+ rules: keyset pages on the primary key (no OFFSET), only
+# the columns it reads (never to_string), one executemany UPDATE per page with
+# only the rows whose value changed, no ORM events, last_modif untouched.
+# ─────────────────────────────────────────────────────────────────────────────
+MALWARE_BATCH = 2000
+
+
+@register_handler('detect_rule_malware')
+def handle_detect_rule_malware(job, app):
+    """Payload: formats : 'ALL' | list[str] | str — rule formats to scan (deleted rules too:
+    a rule restored from the trash comes back with its value); rule_ids : 'ALL' | list[int];
+    replace : bool (default false) — false: only adds what is newly found, keeps what a rule
+    already has (no duplicate, nothing removed); true: the value is what is found now."""
+    from sqlalchemy import func, bindparam
+    from app.features.rule.malware_core import detect_malware, encode_malware, merge_malware
+
+    payload = job.payload or {}
+    formats = payload.get('formats', 'ALL')
+    if isinstance(formats, str) and formats != 'ALL':
+        formats = [formats] if formats.strip() else 'ALL'
+    last_id = int(payload.get('_resume_offset', 0) or 0)     # here: the last rule id done
+    replace = payload.get('replace') in (True, 'true', 1)
+
+    # malware set by hand on the rule's form (Rule.locked_fields) is left alone
+    base = Rule.query.filter(db.or_(Rule.locked_fields.is_(None), ~Rule.locked_fields.contains('|malware|')))
+    if formats != 'ALL':
+        base = base.filter(func.lower(Rule.format).in_([str(f).lower() for f in formats or []] or ['']))
+    rule_ids = payload.get('rule_ids', 'ALL')
+    if rule_ids != 'ALL':
+        base = base.filter(Rule.id.in_(rule_ids or [-1]))
+
+    if job.total == 0:
+        job.total = base.count()
+        db.session.commit()
+        scope = 'all formats' if formats == 'ALL' else ', '.join(formats)
+        log_job(job, f'Starting — looking for malware families and tools in {job.total} rule(s) ({scope}), '
+                     f'{"replacing" if replace else "adding to (nothing removed)"} what each rule has.',
+                level='info', event='start')
+    else:
+        log_job(job, f'Resuming after rule #{last_id}.', level='info', event='resume')
+
+    table = Rule.__table__
+    stmt = table.update().where(table.c.id == bindparam('_id')).values(malware=bindparam('_malware'))
+    changed = with_malware = 0
+    done = job.done or 0
+    batch_num = 0
+    while True:
+        if _is_cancelled(job):
+            log_job(job, 'Cancelled.', level='warning', event='cancelled')
+            return
+        while _should_pause(job):
+            import time; time.sleep(2)
+        rows = (base.with_entities(Rule.id, Rule.title, Rule.description, Rule.extra_metadata, Rule.malware)
+                .filter(Rule.id > last_id).order_by(Rule.id.asc()).limit(MALWARE_BATCH).all())
+        if not rows:
+            break
+        updates = []
+        for rule_id, title, description, extra, old in rows:
+            found = detect_malware(title, description, extra)
+            value = encode_malware(found) if replace else merge_malware(old, found)
+            with_malware += bool(value)
+            if value != old:
+                updates.append({'_id': rule_id, '_malware': value})
+        if updates:
+            db.session.execute(stmt, updates)
+            changed += len(updates)
+        last_id = rows[-1][0]
+        done += len(rows)
+        job.done = done
+        _save_offset(job, last_id)
+        db.session.commit()
+        batch_num += 1
+        if batch_num % 10 == 0:
+            log_job(job, f'{done}/{job.total} rules read, {changed} updated.', level='info', event='progress')
+
+    try:
+        from app import memory_cache
+        memory_cache.clear()          # the Malware filter's counts are cached for a minute
+    except Exception:
+        pass
+    log_job(job, f'Done — {done} rules read, {with_malware} name a malware family or a tool, {changed} updated.',
+            level='success', event='done')
 
 
 @register_handler('disabled_upstream_rules')

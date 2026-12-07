@@ -333,6 +333,10 @@ export default {
                     <a :href="'/account/detail_user/' + user.id" class="ul-action-primary">
                         <i class="fas fa-eye me-1"></i>Profile
                     </a>
+                    <a :href="'/admin/logs?user_id=' + user.id + '&username=' + encodeURIComponent(user.username || user.first_name || '')"
+                       class="ul-action-secondary" title="See this user's logs">
+                        <i class="fas fa-list-ul"></i>
+                    </a>
                     <button v-if="!isSelf(user)"
                             class="ul-action-secondary"
                             :class="{ 'ul-action-secondary--warn': user.admin }"
@@ -530,6 +534,10 @@ export default {
                                 <a :href="'/account/detail_user/' + user.id"
                                    class="dt-action-btn" title="View profile">
                                     <i class="fas fa-eye"></i>
+                                </a>
+                                <a :href="'/admin/logs?user_id=' + user.id + '&username=' + encodeURIComponent(user.username || user.first_name || '')"
+                                   class="dt-action-btn" title="See this user's logs">
+                                    <i class="fas fa-list-ul"></i>
                                 </a>
                                 <button v-if="!isSelf(user)"
                                         class="dt-action-btn"

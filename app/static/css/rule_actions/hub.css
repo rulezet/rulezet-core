@@ -1,0 +1,49 @@
+/* Rule actions — one page: 1 · Rules, 2 · Action, 3 · Settings & launch
+   (templates/rule_actions/hub.html) */
+
+.bpf-card { border-radius: 12px; }
+
+.bpf-section-header { display: flex; align-items: center; gap: .85rem; flex-wrap: wrap; }
+.bpf-section-icon {
+    width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0d6efd, #0a58ca); color: #fff;
+    font-weight: 800; font-size: 1.05rem; box-shadow: 0 4px 12px rgba(13, 110, 253, .25);
+}
+.bpf-section-title { font-weight: 700; font-size: 1.05rem; color: var(--text-color); }
+.bpf-section-sub { font-size: .82rem; color: var(--subtle-text-color); }
+.bpf-brand { color: var(--brand, #0d6efd); }
+
+.bpf-scope-btn {
+    display: inline-flex; align-items: center; gap: .4rem;
+    font-size: .82rem; font-weight: 600; padding: .4rem .95rem; border-radius: 999px;
+    border: 1px solid var(--border-color); background: var(--card-bg-color); color: var(--text-color);
+    transition: border-color .15s ease, background .15s ease;
+}
+.bpf-scope-btn:hover { border-color: #0d6efd; color: #0d6efd; }
+.bpf-scope-btn--on { border-color: #0d6efd; background: rgba(13, 110, 253, .1); color: #0d6efd; }
+
+.bpf-modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .85rem; }
+.bpf-module {
+    position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .35rem;
+    padding: 1rem; text-align: left; border-radius: 12px;
+    border: 1px solid var(--border-color); background: var(--light-bg-color); color: var(--text-color);
+    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.bpf-module:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0, 0, 0, .08); border-color: var(--brand); }
+.bpf-module--on { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 35%, transparent); background: var(--card-bg-color); }
+.bpf-module__icon {
+    width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); font-size: 1rem;
+}
+.bpf-module__name { font-weight: 700; font-size: .95rem; }
+.bpf-module__text { font-size: .78rem; color: var(--subtle-text-color); line-height: 1.35; }
+.bpf-module__check { position: absolute; top: .75rem; right: .75rem; color: var(--brand); }
+.bpf-group-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--subtle-text-color); margin-bottom: .5rem; }
+
+/* launch bar of the user modules (userModules.js): what will be touched on the left, the button on the right */
+.ra-launch {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    padding: .85rem 1rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--light-bg-color);
+}
+.ra-launch__text { flex: 1 1 auto; min-width: 0; font-size: .88rem; color: var(--text-color); }

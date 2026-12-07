@@ -877,6 +877,8 @@ def add_rule_core(form_dict, user, record_activity: bool = True) -> tuple[bool, 
         if form_dict.get("references"):
             from app.features.rule.rule_metadata_core import set_manual_references
             set_manual_references(new_rule, form_dict.get("references"))
+        from app.features.rule.rule_metadata_core import apply_hand_fields
+        apply_hand_fields(new_rule, form_dict)
 
         db.session.add(new_rule)
         db.session.flush()
@@ -1059,6 +1061,8 @@ def edit_rule_core(form_dict, id) -> tuple[bool, Rule]:
     if "references" in form_dict:
         from app.features.rule.rule_metadata_core import set_manual_references
         set_manual_references(rule, form_dict.get("references"))
+    from app.features.rule.rule_metadata_core import apply_hand_fields
+    apply_hand_fields(rule, form_dict)
 
 
     if "tags" in form_dict:
@@ -2568,6 +2572,7 @@ def parse_facet_filters(args, exclude=()) -> dict:
         'branch':          _csv('branches'),
         'license':         _csv('licenses'),
         'platforms':       _csv('platforms'),
+        'malware':         _csv('malware'),
         'tags':            _csv('tags'),
         'vulnerabilities': _csv('vulnerabilities'),
         'attacks':         _csv('attacks'),
@@ -2581,7 +2586,7 @@ def parse_facet_filters(args, exclude=()) -> dict:
     return filters
 
 
-def filter_rules(search=None, search_field="all", author=None, sort_by=None, rule_type=None, vulnerabilities: list[str] | None = None, source=None, user_id=None, license=None, tags: list[str] | None = None, exact_match=False, editor_names: list[str] | None = None, bundle_id=None, attacks: list[str] | None = None, status=None, workspace_uuid=None, exclude_workspace_uuid=None, ids: list[int] | None = None, branch: str | None = None, platforms: list[str] | None = None) -> Rule:
+def filter_rules(search=None, search_field="all", author=None, sort_by=None, rule_type=None, vulnerabilities: list[str] | None = None, source=None, user_id=None, license=None, tags: list[str] | None = None, exact_match=False, editor_names: list[str] | None = None, bundle_id=None, attacks: list[str] | None = None, status=None, workspace_uuid=None, exclude_workspace_uuid=None, ids: list[int] | None = None, branch: str | None = None, platforms: list[str] | None = None, malware: list[str] | None = None) -> Rule:
     """Filter the rules with specific field targeting"""
     query = _active()
 
@@ -2590,6 +2595,12 @@ def filter_rules(search=None, search_field="all", author=None, sort_by=None, rul
         tokens = [str(p).replace('|', ' ').replace('%', '').replace('_', '\\_').strip() for p in platforms if str(p).strip()]
         if tokens:
             query = query.filter(or_(*[Rule.platforms.like(f'%|{t}|%', escape='\\') for t in tokens]))
+
+    # Malware kind ("Ransomware") or one family ("Ransomware:LockBit"), from Rule.malware (trigram index)
+    if malware:
+        tokens = [str(p).replace('|', ' ').replace('%', '').replace('_', '\\_').strip() for p in malware if str(p).strip()]
+        if tokens:
+            query = query.filter(or_(*[Rule.malware.like(f'%|{t}|%', escape='\\') for t in tokens]))
 
     if ids:
         query = query.filter(Rule.id.in_(ids))
@@ -3849,32 +3860,24 @@ _ORG_BADGE_KEY = 'org_badge_owners'
 
 def org_badge_owners() -> dict:
     """Who carries the organisation badge (setting git.org_badge, CIRCL by default) on rules:
-    the git repositories with the badge (Git Sources) and the users in a Rulezet organisation
-    of that name or keyword (Admin › Users › Organisations).
-    {"label", "logo", "urls": [...], "user_ids": [...]} — cached, reset when a badge or an
-    organisation changes."""
+    only the git repositories with the badge (Git Sources). Being a member of the organisation
+    does not put the badge on a user's own rules.
+    {"label", "logo", "urls": [...]} — cached, reset when a badge changes."""
     from app import cache
-    from sqlalchemy import func as _func
     try:
         hit = cache.get(_ORG_BADGE_KEY)
-        if hit is not None:
+        if hit is not None and "user_ids" not in hit:
             return hit
     except Exception:
         hit = None
     from app.core.utils.app_settings import get_setting
-    from app.core.db_class.user import Organisation, User, user_organisation
     conf = get_setting('git.org_badge') or {}
     label = conf.get('label') or 'Organisation'
     logo = conf.get('logo') or ''
     if logo and not logo.lower().startswith('https://'):
         logo = '/static/' + logo.lstrip('/').removeprefix('static/')
-    words = {w for w in _circl_keywords()} | {label.strip().lower()}
     urls = [r.url for r in GithubRepo.query.filter(circl_badge_expr()).all() if r.url]
-    orgs = [o.id for o in Organisation.query.all()
-            if any(w and w in (o.name or '').lower() for w in words)]
-    user_ids = [uid for (uid,) in db.session.query(user_organisation.c.user_id)
-                .filter(user_organisation.c.organisation_id.in_(orgs)).distinct().all()] if orgs else []
-    data = {"label": label, "logo": logo, "urls": urls, "user_ids": user_ids}
+    data = {"label": label, "logo": logo, "urls": urls}
     try:
         cache.set(_ORG_BADGE_KEY, data, timeout=600)
     except Exception:
@@ -3895,7 +3898,7 @@ def rule_org_badge(rule):
     if not rule:
         return None
     data = org_badge_owners()
-    if (rule.source and rule.source in data["urls"]) or rule.user_id in data["user_ids"]:
+    if rule.source and rule.source in data["urls"]:
         return {"label": data["label"], "logo": data["logo"]}
     return None
 
@@ -4241,7 +4244,7 @@ def build_rules_data_table_query(search=None, sort=None,
                          status=None, workspace_uuid=None, exclude_workspace_uuid=None,
                          ids=None, has_cve=False, quality_score_min=None, quality_score_max=None,
                          has_ai_analysis=False, has_relations=False, branch=None,
-                         has_tags=False, has_license=False, has_attack=False, platforms=None,
+                         has_tags=False, has_license=False, has_attack=False, platforms=None, malware=None,
                          org_badge=False):
     """Unpaginated query behind get_rules_data_table — also used wherever the
     exact RuleList filter set must be applied server-side (e.g. bundle from
@@ -4267,6 +4270,7 @@ def build_rules_data_table_query(search=None, sort=None,
         branch=branch,
         ids=ids,
         platforms=platforms,
+        malware=malware,
     )
 
     if ids:
@@ -4282,15 +4286,10 @@ def build_rules_data_table_query(search=None, sort=None,
         query = query.filter(Rule.quality_score.isnot(None), Rule.quality_score <= quality_score_max)
 
     if org_badge:
-        # the organisation badge's rules (CIRCL by default): from its repositories or owned by its members
+        # the organisation badge's rules (CIRCL by default): only those from its git repositories
         owners = org_badge_owners()
-        conds = []
-        if owners["urls"]:
-            conds.append(Rule.source.in_(owners["urls"]))
-        if owners["user_ids"]:
-            conds.append(Rule.user_id.in_(owners["user_ids"]))
         from sqlalchemy import false as _false
-        query = query.filter(or_(*conds)) if conds else query.filter(_false())
+        query = query.filter(Rule.source.in_(owners["urls"])) if owners["urls"] else query.filter(_false())
 
     if has_ai_analysis:
         from app.core.db_class.ai import AIGeneration
@@ -4317,6 +4316,7 @@ def build_rules_data_table_query(search=None, sort=None,
 
 
 from app.features.rule.rule_metadata_core import platform_badges  # noqa: E402
+from app.features.rule.malware_core import malware_badges  # noqa: E402
 
 def serialize_rules_for_data_table(rules: list, current_user_obj=None) -> list:
     """Build the exact per-rule dict shape /rule/data_table returns
@@ -4371,6 +4371,7 @@ def serialize_rules_for_data_table(rules: list, current_user_obj=None) -> list:
             d['cves'] = []
         d['attacks'] = attacks_by_rule.get(r.id, [])
         d['platforms'] = platform_badges(r.platforms)
+        d['malware'] = malware_badges(r.malware)
         d['user_vote'] = votes_map.get(r.id)
         d['linked_rules_count'] = relations_count_by_rule.get(r.id, 0)
         items.append(d)
@@ -5823,6 +5824,27 @@ def get_platforms_usage_with_filter(filters: dict = None) -> list[dict]:
             counts[token] = counts.get(token, 0) + n
     out = []
     for badge in platform_badges('|' + '|'.join(t for t in counts if ':' not in t) + '|'):
+        label = badge['label']
+        details = sorted(((t.split(':', 1)[1], c) for t, c in counts.items() if t.startswith(label + ':')), key=lambda x: -x[1])
+        out.append({**badge, 'name': label, 'count': counts[label],
+                    'details': [{'name': f'{label}:{d}', 'label': d, 'count': c} for d, c in details]})
+    return sorted(out, key=lambda b: -b['count'])
+
+
+def get_malware_usage_with_filter(filters: dict = None) -> list[dict]:
+    """Malware kinds and their families with the number of rules, scoped to rules matching every
+    OTHER active filter ('malware' excluded) — same shape as get_platforms_usage_with_filter.
+    Grouped on the stored column: a few hundred distinct values, not one row per rule."""
+    base_ids = filter_rules(**(filters or {})).order_by(None).with_entities(Rule.id).subquery()
+    rows = (db.session.query(Rule.malware, func.count(Rule.id))
+            .filter(Rule.id.in_(db.session.query(base_ids)), Rule.malware.isnot(None))
+            .group_by(Rule.malware).all())
+    counts = {}
+    for column, n in rows:
+        for token in {t for t in (column or '').split('|') if t}:
+            counts[token] = counts.get(token, 0) + n
+    out = []
+    for badge in malware_badges('|' + '|'.join(t for t in counts if ':' not in t) + '|'):
         label = badge['label']
         details = sorted(((t.split(':', 1)[1], c) for t, c in counts.items() if t.startswith(label + ':')), key=lambda x: -x[1])
         out.append({**badge, 'name': label, 'count': counts[label],

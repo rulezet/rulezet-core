@@ -1,0 +1,203 @@
+{
+  "label": "Rule actions: modules",
+  "category": "Rules",
+  "description": "The modules of the Rule actions page (/rule-actions/): pick rules, then one module acts on them. access: \"all\" = everyone the permission allows, \"admins\" = administrators only, \"off\" = hidden and refused for everyone. permission: \"admin\", a role permission key (rule.tag_any, github.manage, ai.use…) or null for any logged-in user. scope: \"any\" = every rule, \"own\" = only the user's own rules (admins: every rule). group: the heading the module is listed under. Label, icon, color, text and help are what the page shows. scope_any_permission: a permission that lifts \"own\" (rule.tag_any: Tag managers tag any rule). job_types: the background jobs listed in the module's history.",
+  "public": false,
+  "value": [
+    {
+      "key": "create",
+      "group": "Manage",
+      "permission": null,
+      "scope": "any",
+      "access": "all",
+      "label": "Create rules",
+      "icon": "fa-solid fa-file-circle-plus",
+      "color": "#198754",
+      "text": "Write a new rule, or import some.",
+      "help": "Opens the Create rule page (editor, import from a file, a Git repository or another format). Does not use the rules picked above.",
+      "link": "/rule/create_rule"
+    },
+    {
+      "key": "tags",
+      "group": "Manage",
+      "permission": null,
+      "scope": "own",
+      "access": "all",
+      "label": "Add / remove tags",
+      "icon": "fa-solid fa-tags",
+      "color": "#0d6efd",
+      "text": "Add tags to your rules, or take them off.",
+      "help": "Adds the tags you pick to the rules, or removes them. Only your own rules are changed (administrators: any rule); the others are skipped and counted. Runs as a background job; a rule that already has the tag is not touched.",
+      "job_types": [
+        "bulk_add_tag_to_rules",
+        "bulk_remove_tag_from_rules"
+      ],
+      "scope_any_permission": "rule.tag_any"
+    },
+    {
+      "key": "delete",
+      "group": "Manage",
+      "permission": null,
+      "scope": "own",
+      "access": "all",
+      "label": "Delete",
+      "icon": "fa-solid fa-trash",
+      "color": "#dc3545",
+      "text": "Move your rules to the trash — they can be restored from there.",
+      "help": "Moves the rules to the trash in one batch. Only your own rules (administrators: any rule). Nothing is lost: an administrator restores the whole batch from the Trash page. \"All rules\" is never accepted here: pick the rules, or use My rules."
+    },
+    {
+      "key": "ownership",
+      "group": "Manage",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "Transfer ownership",
+      "icon": "fa-solid fa-people-arrows",
+      "color": "#6610f2",
+      "text": "Give the rules to another user.",
+      "help": "Makes another user the owner of the rules (they can then edit and delete them). Runs as a background job.",
+      "job_types": [
+        "bulk_transfer_ownership"
+      ]
+    },
+    {
+      "key": "export",
+      "group": "Export",
+      "permission": null,
+      "scope": "any",
+      "access": "all",
+      "label": "Download & bundle",
+      "icon": "fa-solid fa-download",
+      "color": "#0a58ca",
+      "text": "Download the rules (zip, JSON, MISP…) or add them to a bundle.",
+      "help": "Opens the export window of the rules list on the picked rules: download them in the format you want, or add them to a new or existing bundle of yours."
+    },
+    {
+      "key": "folder",
+      "group": "Export",
+      "permission": null,
+      "scope": "any",
+      "access": "all",
+      "label": "Add to folder",
+      "icon": "fa-solid fa-folder-plus",
+      "color": "#fd7e14",
+      "text": "Put the rules in one of your private folders (My rules → My Folders).",
+      "help": "Adds the rules to a private folder of yours, with a note, a status and a reminder if you want. Folders are in My rules → My Folders."
+    },
+    {
+      "key": "fields",
+      "group": "Enrich",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "Fields & CVEs",
+      "icon": "fa-solid fa-wand-magic-sparkles",
+      "color": "#0d6efd",
+      "text": "License, author, original UUID, version… by keywords or regex, and a CVE re-scan.",
+      "help": "Fills empty fields (license, author, original UUID, description, version, title) from what the rule text says, by keywords or your own regex. Overwrite is off per field unless you tick it. The CVE re-scan adds missing CVE ids (merge, never removes). Test on a pasted rule first, save configs for later.",
+      "job_types": [
+        "bulk_parse_fields"
+      ]
+    },
+    {
+      "key": "platforms",
+      "group": "Enrich",
+      "permission": "rule.tag_any",
+      "scope": "any",
+      "access": "all",
+      "label": "Platform tags",
+      "icon": "fa-solid fa-display",
+      "color": "#0a58ca",
+      "text": "Tag the platforms a rule targets (Windows, Linux…) from a saved pattern config.",
+      "help": "Adds platform tags (Windows, Linux, macOS…) to rules whose title / description / content match a saved pattern config. Build or pick a config, then launch. Rules that already have the tag are skipped — safe to run again.",
+      "job_types": [
+        "bulk_tag_platforms"
+      ]
+    },
+    {
+      "key": "imported",
+      "group": "Enrich",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "Imported tags",
+      "icon": "fa-solid fa-user-tag",
+      "color": "#6f42c1",
+      "text": "Attach the tags written in the rule's own format (YARA tags, Sigma tags…) as Imported tags.",
+      "help": "Reads the tags written inside each rule in its own format (YARA rule tags, Sigma tags, Suricata metadata…) and attaches them as public Imported tags. Pick the formats to scan. Tags already attached are not duplicated.",
+      "job_types": [
+        "import_native_tags"
+      ]
+    },
+    {
+      "key": "metadata",
+      "group": "Enrich",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "References & metadata",
+      "icon": "fa-solid fa-book-bookmark",
+      "color": "#198754",
+      "text": "Read references, platforms, TLP / PAP and the other metadata again from the rule text.",
+      "help": "Reads references, platforms, TLP / PAP and every other metadata key again from the rule text (rule_references, extra_metadata, platforms columns). Useful after an extractor update. The rule text and its edit date are not touched.",
+      "job_types": [
+        "reparse_rule_metadata"
+      ]
+    },
+    {
+      "key": "malware",
+      "group": "Enrich",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "Malware & tools",
+      "icon": "fa-solid fa-virus",
+      "color": "#C62828",
+      "text": "Find the malware families and tools a rule names (Emotet, LockBit, Mimikatz…) for the Malware filter.",
+      "help": "Looks for malware families and tools (setting rule.malware_families + MISP galaxies) in the title, description and metadata; feeds the Malware filter and the rule page. Re-running only adds new names — nothing already assigned is removed, no duplicate — unless you switch Replace on.",
+      "job_types": [
+        "detect_rule_malware"
+      ]
+    },
+    {
+      "key": "quality",
+      "group": "Quality",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "Quality score",
+      "icon": "fa-solid fa-gauge-high",
+      "color": "#20c997",
+      "text": "Compute the quality score of the rules again.",
+      "help": "Recomputes the quality score (metadata, references, syntax, tests…) of the rules. The full report and history stay on Admin → Quality Score."
+    },
+    {
+      "key": "similar",
+      "group": "Quality",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "Similar rules",
+      "icon": "fa-solid fa-clone",
+      "color": "#0dcaf0",
+      "text": "Look for rules that are near copies of each other.",
+      "help": "Compares the rules with the others and lists the near duplicates, to merge or update. Opens the similarity session page once it starts; history on Admin → Similar rules."
+    },
+    {
+      "key": "ai_analysis",
+      "group": "AI",
+      "permission": "ai.use",
+      "scope": "any",
+      "access": "all",
+      "label": "AI analysis",
+      "icon": "fa-solid fa-robot",
+      "color": "#d63384",
+      "text": "Have the AI write an analysis of each rule.",
+      "help": "The Rule analysis agent writes an analysis of each rule (standard or in-depth). Rules already analysed are skipped unless you ask again. Results and history on AI → Rule analysis.",
+      "job_types": [
+        "ai_generate"
+      ]
+    }
+  ]
+}

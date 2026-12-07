@@ -204,8 +204,8 @@ def test_admin_preview_and_trigger(client, app):
         job = BackgroundJob.query.filter_by(job_type="import_native_tags").first()
         assert job.payload == {"formats": ["yara", "sigma"], "rule_ids": "ALL"}
 
-        page = client.get("/account/admin/bulk_parse_fields")
-        assert page.status_code == 200 and b"Imported Tags" in page.data
+        page = client.get("/account/admin/bulk_parse_fields", follow_redirects=True)
+        assert page.status_code == 200 and b"Imported tags" in page.data
 
 
 def test_rerunning_the_job_repairs_a_previous_bad_import(app):

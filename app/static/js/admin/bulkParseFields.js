@@ -8,6 +8,7 @@ import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDis
 import CodeViewer                from '/static/js/components/code-viewer.js'
 import SmartEditor               from '/static/js/components/smart-editor.js'
 import AnsiTerminal              from '/static/js/components/ansi-terminal.js'
+import BulkImportRunner          from '/static/js/tags/manage/BulkImportRunner.js'
 
 const { ref, reactive, computed, onMounted, onUnmounted, nextTick } = Vue;
 
@@ -47,11 +48,16 @@ const FieldParserUpdater = {
         'code-viewer':                 CodeViewer,
         'smart-editor':                SmartEditor,
         'ansi-terminal':               AnsiTerminal,
+        'bulk-import-runner':          BulkImportRunner,
     },
     props: {
         csrfToken:      { type: String,  required: true },
         fieldMeta:      { type: Object,  default: () => ({}) },
         parseableFields:{ type: Array,   default: () => [] },
+        // embedded in the one-page Bulk Field Parser: the rules come from the page's own
+        // picker (scope), this component shows no rule table and launches on that scope
+        embedded:       { type: Boolean, default: false },
+        scope:          { type: Object,  default: () => ({ rule_ids: 'ALL', format: '', summary: 'All rules' }) },
     },
     emits: ['notify'],
 
@@ -350,7 +356,12 @@ const FieldParserUpdater = {
             jobDone.value   = 0;
             jobTotal.value  = 0;
 
-            const payload = {
+            const payload = props.embedded ? {
+                rule_ids:      props.scope.rule_ids,
+                format_filter: props.scope.rule_ids === 'ALL' ? (props.scope.format || null) : null,
+                fields_config: buildPayloadConfig(),
+                rescan_cve:    cveRescanEnabled.value,
+            } : {
                 rule_ids:      selectionMode.value === 'ALL' ? 'ALL' : selectedIds.value,
                 format_filter: selectionMode.value === 'ALL' ? (formatFilter.value || null) : null,
                 fields_config: buildPayloadConfig(),
@@ -372,6 +383,22 @@ const FieldParserUpdater = {
             } catch (e) { emit('notify', 'Network error: ' + e); running.value = false; }
         }
 
+        // embedded: launched through the shared BulkImportRunner, like every other module
+        const runnerPayload = computed(() => ({
+            rule_ids:      props.scope.rule_ids,
+            format_filter: props.scope.rule_ids === 'ALL' ? (props.scope.format || null) : null,
+            fields_config: buildPayloadConfig(),
+            rescan_cve:    cveRescanEnabled.value,
+        }));
+        const runnerDescription = computed(() => {
+            if (enabledCount.value === 0) return 'Enable at least one field (or the CVE re-scan) above.';
+            const names = props.parseableFields.filter(k => fieldConfigs[k]?.enabled)
+                .map(k => (props.fieldMeta[k] && props.fieldMeta[k].label) || k);
+            if (cveRescanEnabled.value) names.push('CVE re-scan');
+            return `${names.join(', ')} on ${props.scope.summary}. Existing values are kept unless Overwrite is on for that field.`;
+        });
+        const notify = (m, c) => emit('notify', m, c);
+
         initFieldConfigs();
         onMounted(() => { fetchConfigs(); fetchFormats(); });
         onUnmounted(() => { if (pollTimer) clearInterval(pollTimer); });
@@ -384,7 +411,7 @@ const FieldParserUpdater = {
         ));
 
         return {
-            selectedIds, selectionMode, selectionCount, onSend,
+            selectedIds, selectionMode, selectionCount, onSend, runJob, runnerPayload, runnerDescription, notify,
             fieldConfigs, enabledCount, toggleAll,
             cveRescanEnabled,
             testerOpen, testContent, testResult, testCollapsed, toggleTester, editTest, runExtractionTest, matchTerms,
@@ -677,8 +704,24 @@ const FieldParserUpdater = {
     </div>
   </div>
 
+  <!-- ══ LAUNCH (embedded: the rules come from the page's picker) — shared runner ══ -->
+  <div v-if="embedded" class="col-12">
+    <bulk-import-runner
+        :csrf-token="csrfToken"
+        endpoint="/account/admin/bulk_parse_fields/trigger"
+        title="" :show-title="false"
+        :description="runnerDescription"
+        icon="fa-solid fa-wand-magic-sparkles" accent-color="#0d6efd"
+        button-label="Launch" item-noun="rule"
+        :payload="runnerPayload"
+        :disabled="enabledCount === 0"
+        :show-idle-hint="false"
+        @notify="notify">
+    </bulk-import-runner>
+  </div>
+
   <!-- ══ RULE SELECTION — full width ══════════════════════════════════════════ -->
-  <div class="col-12">
+  <div v-if="!embedded" class="col-12">
     <div class="card border-0 shadow-sm rounded-4">
       <div class="card-body p-3">
         <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">

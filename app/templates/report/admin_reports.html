@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% import 'macros/admin_nav.html' as anav %}
+{% import 'macros/moderation_nav.html' as mnav %}
 {% block title %}Reports — Rulezet{% endblock %}
 
 {% block head %}
@@ -31,7 +32,12 @@
     <p class="text-muted mb-0" style="max-width:600px;font-size:.95rem;">Manage user reports for rules, bundles and comments.</p>
   </div>
 
-  {{ anav.admin_nav('reports') }}
+  <div class="dr-nav mb-2">
+    {{ mnav.moderation_nav_items('reports') }}
+    <span class="dr-nav__sep"></span>
+    {{ anav.admin_nav_toggle() }}
+  </div>
+  {{ anav.admin_nav_panel('reports') }}
 
   <!-- Stats row -->
   <div class="d-flex gap-2 flex-wrap mb-3">

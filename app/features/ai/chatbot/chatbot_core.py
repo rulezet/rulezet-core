@@ -86,7 +86,7 @@ _ROUTES = {
     'admin_users':            ('/account/admin/all_users', 'admin'),
     'admin_reports':          ('/report/admin', 'admin'),
     'admin_formats':          ('/rule/admin/manage_format_rule', 'admin'),
-    'admin_similar_rules':    ('/admin/similar_rules', 'admin'),
+    'admin_similar_rules':    ('/rule-actions/?module=similar', 'admin'),
     'ai_how_it_works':        ('/ai/admin/how-it-works', 'admin'),
     'trash':                  ('/rule/trash', 'admin'),
     'connectors':             ('/connector/list', 'admin'),

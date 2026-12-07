@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% import 'macros/admin_nav.html' as anav %}
+{% import 'macros/moderation_nav.html' as mnav %}
 {% block title %}Media — Rulezet{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/base/detail_rule_nav.css') }}">
@@ -31,6 +32,8 @@
 
     <!-- One row: the page's sections on the left, then the admin menu -->
     <div class="dr-nav mb-3" role="tablist" aria-label="Media sections">
+        {{ mnav.moderation_nav_items('media') }}
+        <span class="dr-nav__sep"></span>
         <button type="button" :class="['dr-nav__item border-0 md-tab', { active: tab === 'library' }]" @click="setTab('library')">
             <i class="fa-solid fa-image"></i><span>Site images</span>
         </button>

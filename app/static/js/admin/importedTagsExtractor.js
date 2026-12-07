@@ -46,11 +46,14 @@ export default {
         csrfToken: { type: String, required: true },
         // [{ format, where, rules }] — from the page (FORMAT_TAG_SOURCES + counts)
         formats:   { type: Array, required: true },
+        // the rules picked at the top of the page: { rule_ids: 'ALL' | [ids], format: '' | 'yara', summary }
+        scope:     { type: Object, default: () => ({ rule_ids: 'ALL', format: '', summary: 'All rules' }) },
     },
     emits: ['notify'],
     setup(props, { emit }) {
         // ── Formats to scan ──────────────────────────────────────────────
-        const selected = ref(props.formats.filter(f => f.format === 'yara').map(f => f.format));
+        const _scoped = props.formats.filter(f => f.format === (props.scope.format || '').toLowerCase()).map(f => f.format)
+        const selected = ref(_scoped.length ? _scoped : props.formats.filter(f => f.format === 'yara').map(f => f.format));
         const allSelected = computed(() => selected.value.length === props.formats.length);
         function toggleAll() {
             selected.value = allSelected.value ? [] : props.formats.map(f => f.format);
@@ -107,10 +110,13 @@ export default {
             else url.searchParams.delete('itjob');
             history.replaceState(null, '', url);
         }
-        const runnerPayload = computed(() => ({ formats: selected.value, rule_ids: 'ALL' }));
+        const runnerPayload = computed(() => ({ formats: selected.value, rule_ids: props.scope.rule_ids }));
         const runnerDescription = computed(() => {
             if (!selected.value.length) return 'Select at least one format above.';
-            return `Scan ${selectedRuleCount.value.toLocaleString()} rule(s) (${selected.value.join(', ')}) and attach ` +
+            const what = Array.isArray(props.scope.rule_ids)
+                ? `the ${props.scope.summary} (those in ${selected.value.join(', ')})`
+                : `${selectedRuleCount.value.toLocaleString()} rule(s) (${selected.value.join(', ')})`;
+            return `Scan ${what} and attach ` +
                    `their native tags as public Imported tags owned by you. Tags a rule already has are skipped — safe to re-run.`;
         });
 

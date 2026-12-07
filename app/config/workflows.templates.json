@@ -90,6 +90,18 @@
             }
           },
           {
+            "ref": "malware",
+            "title": "Malware & tools",
+            "task_type": "detect_rule_malware",
+            "target_payload": {
+              "formats": ""
+            },
+            "trigger": {
+              "after": "meta",
+              "condition": "always"
+            }
+          },
+          {
             "ref": "points",
             "title": "Recompute the leaderboard",
             "task_type": "gamification_recompute",
@@ -315,7 +327,7 @@
     "rules_enrichment": {
       "label": "Rules enrichment",
       "icon": "fa-solid fa-wand-magic-sparkles",
-      "description": "Every Wednesday: re-read the native tags of every rule, then references & metadata (platforms, TLP / PAP), look again for links, clear the caches.",
+      "description": "Every Wednesday: re-read the native tags of every rule, then references & metadata (platforms, TLP / PAP), malware families & tools, look again for links, clear the caches.",
       "spec": {
         "title": "Rules enrichment",
         "description": "Tags, metadata and links read again from the rules — every Wednesday at 02:00 UTC.",
@@ -350,6 +362,18 @@
             },
             "trigger": {
               "after": "tags",
+              "condition": "always"
+            }
+          },
+          {
+            "ref": "malware",
+            "title": "Malware & tools",
+            "task_type": "detect_rule_malware",
+            "target_payload": {
+              "formats": ""
+            },
+            "trigger": {
+              "after": "meta",
               "condition": "always"
             }
           },

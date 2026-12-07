@@ -1,5 +1,7 @@
 {% extends 'base.html' %}
+{% import 'macros/classification_fields.html' as clf %}
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/classification-picker.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
 <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/rule/base/rule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/base/detail_rule_section_card.css') }}">
@@ -235,6 +237,8 @@
               {{ form.references(class_="form-control", rows=3, placeholder="https://example.org/report") }}
             </div>
           </div>
+
+          {{ clf.classification_fields(is_new=True) }}
 
           <!-- Rule Content -->
           <p data-tour="create-content" class="form-section-title"><i class="fas fa-code me-1"></i>Rule Content</p>
@@ -915,6 +919,7 @@ window.__deep_validation_available = {{ deep_validation_available | default(fals
       import DeepValidateSuricata from '/static/js/rule/DeepValidateSuricata.js';
       import YaraEditorPanel from '/static/js/rule/YaraEditorPanel.js';
       import RuleImportPreview from '/static/js/components/RuleImportPreview.js';
+    import ClassificationPicker from '/static/js/components/classification-picker.js'
 
       const VALID_TABS = ['manual', 'parse', 'github', 'zip', 'json', 'yara_editor', 'sigma_editor', 'ai_generate'];
 
@@ -932,6 +937,7 @@ window.__deep_validation_available = {{ deep_validation_available | default(fals
                   'deep-validate-suricata': DeepValidateSuricata,
                   'yara-editor-panel': YaraEditorPanel,
                   'rule-import-preview': RuleImportPreview,
+                  'classification-picker': ClassificationPicker,
             },
             setup() {
                   const pageParams   = new URLSearchParams(window.location.search);

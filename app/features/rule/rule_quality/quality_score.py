@@ -48,7 +48,9 @@ def _require_admin():
 
 @quality_blueprint.route('/admin', methods=['GET'])
 def admin_panel():
-    return render_template('admin/rule_quality_score.html')
+    """Moved: Rule actions › Quality score (figures, distribution, history)."""
+    from flask import redirect
+    return redirect('/rule-actions/?module=quality')
 
 
 @quality_blueprint.route('/stats', methods=['GET'])

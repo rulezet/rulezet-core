@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% import 'macros/admin_nav.html' as anav %}
-{% block title %}Admin Settings — Rulezet{% endblock %}
+{% block title %}Server — Rulezet{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/admin/settings.css') }}">
@@ -15,24 +15,25 @@
 
     <!-- ── Banner ── -->
     <div class="explorer-banner mb-4">
-        <i class="fa-solid fa-sliders banner-watermark"></i>
+        <i class="fa-solid fa-server banner-watermark"></i>
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb mb-0" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;">
                 <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
                 <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-muted">Admin</a></li>
-                <li class="breadcrumb-item active text-muted" aria-current="page">Settings</li>
+                <li class="breadcrumb-item active text-muted" aria-current="page">Server</li>
             </ol>
         </nav>
         <div class="d-flex align-items-center gap-3 mb-3">
-            <div class="banner-icon"><i class="fa-solid fa-sliders"></i></div>
+            <div class="banner-icon"><i class="fa-solid fa-server"></i></div>
             <div>
-                <h2 class="fw-bold mb-1">Admin Settings</h2>
+                <h2 class="fw-bold mb-1">Server</h2>
                 <div class="banner-accent"></div>
             </div>
         </div>
         <p class="text-muted mb-0" style="max-width:640px;font-size:.95rem;">
-            System overview, installed libraries, Git submodule management, and application configuration.
-            Changes to secrets require a server restart to take effect.
+            The machine Rulezet runs on: system, submodules, environment (.env secrets, mail, SSO, Git),
+            instance identity, vulnerability data and cache. The application settings (lists, labels, access to the
+            editors…) are on <a href="/admin/configuration">Configuration</a>.
         </p>
     </div>
 
@@ -41,20 +42,18 @@
         <a class="dr-nav__item active" data-bs-toggle="tab" href="#pane-system" role="tab">
             <i class="fa-solid fa-server"></i><span>System</span>
         </a>
-        <!-- Libraries tab disabled -->
-        <!-- <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-packages" role="tab" @click="loadPackages">
-            <i class="fa-solid fa-cubes"></i><span>Libraries</span>
-            <span v-if="packages.length" class="dr-nav__badge">[[ packages.length ]]</span>
-        </a> -->
         <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-submodules" role="tab" @click="loadSubmodules">
             <i class="fa-brands fa-git-alt"></i><span>Submodules</span>
             <span v-if="submodules.length" class="dr-nav__badge">[[ submodules.length ]]</span>
         </a>
         <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-config" role="tab" @click="loadConfig">
-            <i class="fa-solid fa-gear"></i><span>Configuration</span>
+            <i class="fa-solid fa-key"></i><span>Environment</span>
         </a>
         <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-instance" role="tab" @click="loadInstance">
             <i class="fa-solid fa-fingerprint"></i><span>Instance</span>
+        </a>
+        <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-vulns" role="tab">
+            <i class="fa-solid fa-bug-slash"></i><span>Vulnerability data</span>
         </a>
         <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-cache" role="tab" @click="cacheOpened = true">
             <i class="fa-solid fa-gauge-high"></i><span>Cache</span><span class="dr-nav__badge">expert</span>
@@ -223,88 +222,6 @@
         </div><!-- /pane-system -->
 
 
-        <!-- ══════════════════════════════════════════════════════
-             TAB 2 — INSTALLED LIBRARIES
-        ══════════════════════════════════════════════════════ -->
-        <div class="tab-pane fade" id="pane-packages" role="tabpanel">
-
-            <div v-if="packagesLoading" class="pane-loading">
-                <div class="spinner-border text-primary" role="status"></div>
-                <span class="text-muted small">Loading packages — this may take a moment…</span>
-            </div>
-
-            <template v-else-if="packages.length">
-
-                <!-- Search bar -->
-                <div class="card border-0 shadow-sm rounded-4 mb-3">
-                    <div class="card-body p-3">
-                        <div class="row g-2 align-items-center">
-                            <div class="col-md-6">
-                                <div class="input-group shadow-sm border rounded-pill px-2">
-                                    <span class="input-group-text border-0 bg-transparent">
-                                        <i class="fa-solid fa-magnifying-glass text-muted"></i>
-                                    </span>
-                                    <input type="text" v-model="pkgSearch" class="form-control border-0 shadow-none py-2"
-                                           placeholder="Search packages…">
-                                    <button v-if="pkgSearch" @click="pkgSearch=''" class="btn btn-sm border-0 bg-transparent text-muted px-2">
-                                        <i class="fa-solid fa-xmark"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="col-md-6 text-md-end text-muted" style="font-size:.85rem;">
-                                Showing <strong>[[ filteredPackages.length ]]</strong> of <strong>[[ packages.length ]]</strong> packages
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Package table -->
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                    <div class="table-responsive" style="max-height:62vh;overflow-y:auto;">
-                        <table class="table table-sm table-hover mb-0 pkg-table">
-                            <thead style="position:sticky;top:0;z-index:2;">
-                                <tr>
-                                    <th class="ps-4" style="width:40%;">Package</th>
-                                    <th style="width:18%;">Version</th>
-                                    <th class="text-center" style="width:22%;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="pkg in filteredPackages" :key="pkg.name">
-                                    <td class="ps-4"><span class="pkg-name">[[ pkg.name ]]</span></td>
-                                    <td><span class="pkg-version">[[ pkg.version ]]</span></td>
-                                    <td class="text-center">
-                                        <div class="d-flex gap-1 justify-content-center">
-                                            <button class="btn btn-xs btn-outline-success rounded-pill px-2 py-0"
-                                                    style="font-size:.7rem;"
-                                                    @click="createPkgJob('update_package', pkg.name)"
-                                                    title="Upgrade to latest">
-                                                <i class="fa-solid fa-rotate me-1"></i>Update
-                                            </button>
-                                            <button class="btn btn-xs btn-outline-danger rounded-pill px-2 py-0"
-                                                    style="font-size:.7rem;"
-                                                    @click="confirmPkgUninstall(pkg.name)"
-                                                    title="Uninstall package">
-                                                <i class="fa-solid fa-trash me-1"></i>Remove
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr v-if="filteredPackages.length === 0">
-                                    <td colspan="3" class="text-center text-muted py-5">No packages match your search.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </template>
-
-            <div v-else-if="!packagesLoading" class="text-center text-muted py-5">
-                <i class="fa-solid fa-cubes fa-2x mb-3 opacity-25"></i>
-                <p>Click the <strong>Libraries</strong> tab to load packages.</p>
-            </div>
-        </div><!-- /pane-packages -->
 
 
         <!-- ══════════════════════════════════════════════════════
@@ -465,51 +382,11 @@
                                     </span>
                                 </div>
                             </div>
-                            <!-- YARA editor: who may use it (setting editor.access) -->
                             <div class="config-row">
-                                <div class="config-row__key">YARA editor</div>
+                                <div class="config-row__key">Editors &amp; rule tests</div>
                                 <div class="config-row__value">
-                                    <div class="settings-segmented" role="radiogroup" aria-label="YARA editor">
-                                        <button v-for="m in TEST_ACCESS" :key="m.id" type="button" role="radio"
-                                                :aria-checked="config.app.editor_access === m.id"
-                                                :class="{ on: config.app.editor_access === m.id }" :disabled="editorAccessSaving"
-                                                @click="setEditorAccess(m.id)"><i :class="m.icon"></i>[[ m.label ]]</button>
-                                    </div>
+                                    <a href="/admin/configuration?q=editor" class="small"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>Configuration → editor</a>
                                 </div>
-                            </div>
-                            <div class="small mb-2" style="color:var(--subtle-text-color);font-size:.75rem;">
-                                The YARA editor tab when creating and when editing a rule.
-                            </div>
-                            <!-- Sigma editor: who may use it (setting editor.sigma_access) -->
-                            <div class="config-row">
-                                <div class="config-row__key">Sigma editor</div>
-                                <div class="config-row__value">
-                                    <div class="settings-segmented" role="radiogroup" aria-label="Sigma editor">
-                                        <button v-for="m in TEST_ACCESS" :key="m.id" type="button" role="radio"
-                                                :aria-checked="config.app.sigma_editor_access === m.id"
-                                                :class="{ on: config.app.sigma_editor_access === m.id }" :disabled="editorAccessSaving"
-                                                @click="setEditorAccess(m.id, 'sigma')"><i :class="m.icon"></i>[[ m.label ]]</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="small mb-2" style="color:var(--subtle-text-color);font-size:.75rem;">
-                                The Sigma editor tab when creating a rule.
-                            </div>
-                            <!-- tests on samples: who may use them (setting editor.test_access) -->
-                            <div class="config-row">
-                                <div class="config-row__key">Rule tests on samples</div>
-                                <div class="config-row__value">
-                                    <div class="settings-segmented" role="radiogroup" aria-label="Rule tests on samples">
-                                        <button v-for="m in TEST_ACCESS" :key="m.id" type="button" role="radio"
-                                                :aria-checked="config.app.rule_tests_access === m.id"
-                                                :class="{ on: config.app.rule_tests_access === m.id }" :disabled="testAccessSaving"
-                                                @click="setTestAccess(m.id)"><i :class="m.icon"></i>[[ m.label ]]</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="small mb-2" style="color:var(--subtle-text-color);font-size:.75rem;">
-                                The Test button of the YARA and Sigma editors (Sigma: sample events), the test step when creating rules, and the Samples tab of rule pages.
-                                <b>Admins only</b> keeps it private while you try it; <b>Everyone</b> makes it public.
                             </div>
                         </div>
 
@@ -1272,6 +1149,19 @@
         </div><!-- /pane-instance -->
 
         <!-- ══════════════════════════════════════════════════════
+             TAB — VULNERABILITY DATA
+        ══════════════════════════════════════════════════════ -->
+        <div class="tab-pane fade" id="pane-vulns" role="tabpanel">
+            <div class="config-section" style="max-width:640px;">
+                <div class="config-section__title"><i class="fa-solid fa-bug-slash text-warning"></i>Vulnerability data</div>
+                <p class="small text-muted">Fetch and restore the latest vulnerability definitions into the local database.</p>
+                <button class="btn btn-sm btn-outline-primary rounded-pill px-3" @click="updateVulnerabilities" :disabled="vulnUpdating">
+                    <i class="fa-solid me-1" :class="vulnUpdating ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'"></i>Run the update
+                </button>
+            </div>
+        </div><!-- /pane-vulns -->
+
+        <!-- ══════════════════════════════════════════════════════
              TAB — CACHE (expert): static/js/admin/cachePanel.js, app/features/admin/cache/
         ══════════════════════════════════════════════════════ -->
         <div class="tab-pane fade" id="pane-cache" role="tabpanel">
@@ -1351,32 +1241,6 @@
     </div>
     </div><!-- /subDetailModal -->
 
-    <!-- ── Confirm: Uninstall Package ── -->
-    <div class="modal fade" id="pkgUninstallModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg rounded-4" style="background:var(--card-bg-color);">
-            <div class="modal-header border-0 pb-0 px-4 pt-4">
-                <h5 class="modal-title fw-bold text-danger">
-                    <i class="fa-solid fa-triangle-exclamation me-2"></i>Uninstall Package
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body px-4 pb-2">
-                <p>Uninstall <code>[[ pkgToUninstall ]]</code> from the server environment?</p>
-                <p class="text-warning small mb-0">
-                    <i class="fa-solid fa-triangle-exclamation me-1"></i>
-                    If this package is required by the app, it may crash after removal. The server must be restarted.
-                </p>
-            </div>
-            <div class="modal-footer border-0 px-4 pt-2 pb-4">
-                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-danger rounded-pill px-4" @click="doPkgUninstall">
-                    <i class="fa-solid fa-trash me-1"></i>Uninstall
-                </button>
-            </div>
-        </div>
-    </div>
-    </div><!-- /pkgUninstallModal -->
 
 </div><!-- /settings-app -->
 
@@ -1405,10 +1269,6 @@ createApp({
         const system        = ref(null)
         const systemLoading = ref(true)
 
-        const packages        = ref([])
-        const packagesLoading = ref(false)
-        const packagesLoaded  = ref(false)
-        const pkgSearch       = ref('')
 
         const submodules        = ref([])
         const submodulesLoading = ref(false)
@@ -1481,24 +1341,6 @@ createApp({
             }
         }
 
-        /* ── Packages ── */
-        const filteredPackages = computed(() => {
-            if (!pkgSearch.value) return packages.value
-            const q = pkgSearch.value.toLowerCase()
-            return packages.value.filter(p => p.name.toLowerCase().includes(q))
-        })
-
-        async function loadPackages() {
-            if (packagesLoaded.value) return
-            packagesLoading.value = true
-            try {
-                const data = await fetch('/admin/settings/packages').then(r => r.json())
-                packages.value = data
-                packagesLoaded.value = true
-            } finally {
-                packagesLoading.value = false
-            }
-        }
 
         /* ── Submodules ── */
         async function loadSubmodules() {
@@ -1566,28 +1408,16 @@ createApp({
             new bootstrap.Modal(document.getElementById('subDetailModal')).show()
         }
 
-        /* ── Package jobs ── */
-        const pkgToUninstall = ref('')
-        async function createPkgJob(job_type, name) {
-            const label = job_type === 'update_package' ? `Update ${name}` : `Uninstall ${name}`
-            const data = await post('/jobs/create', { job_type, label, payload: { name } })
-            const { create_message } = await import('/static/js/toaster.js')
-            if (data.job) {
-                window.dispatchEvent(new Event('rz:job-created'))
-                create_message(`${label} — queued`, 'success-subtle')
-            } else {
-                create_message(data.error || 'Failed to queue job', 'danger-subtle')
-            }
-        }
-        function confirmPkgUninstall(name) {
-            pkgToUninstall.value = name
-            new bootstrap.Modal(document.getElementById('pkgUninstallModal')).show()
-        }
-        function doPkgUninstall() {
-            if (!pkgToUninstall.value) return
-            createPkgJob('uninstall_package', pkgToUninstall.value)
-            bootstrap.Modal.getInstance(document.getElementById('pkgUninstallModal'))?.hide()
-            pkgToUninstall.value = ''
+
+        /* ── Vulnerability data ── */
+        const vulnUpdating = ref(false)
+        async function updateVulnerabilities() {
+            vulnUpdating.value = true
+            try {
+                const data = await fetch('/admin/vulnerabilities/update').then(r => r.json())
+                const { create_message } = await import('/static/js/toaster.js')
+                create_message(data.message, data.toast_class)
+            } finally { vulnUpdating.value = false }
         }
 
         /* ── Config ── */
@@ -1683,48 +1513,6 @@ createApp({
             create_message(data.message || (data.success ? 'Saved.' : 'Failed.'), data.success ? 'success-subtle' : 'danger-subtle')
         }
 
-        const TEST_ACCESS = [
-            { id: 'off', label: 'Off', icon: 'fa-solid fa-power-off' },
-            { id: 'admins', label: 'Admins only', icon: 'fa-solid fa-user-shield' },
-            { id: 'everyone', label: 'Everyone', icon: 'fa-solid fa-users' },
-        ]
-        const testAccessSaving = ref(false)
-        async function setTestAccess(mode) {
-            if (config.value.app.rule_tests_access === mode) return
-            testAccessSaving.value = true
-            try {
-                const data = await post('/admin/settings/rule_tests_access', { mode })
-                const { create_message } = await import('/static/js/toaster.js')
-                if (data.success) {
-                    config.value.app.rule_tests_access = data.mode
-                    create_message(`Rule tests on samples: ${TEST_ACCESS.find(m => m.id === data.mode).label}.`, 'success-subtle')
-                } else {
-                    create_message(data.error || 'Failed.', 'danger-subtle')
-                }
-            } finally {
-                testAccessSaving.value = false
-            }
-        }
-
-        const editorAccessSaving = ref(false)
-        // one access per editor format: yara -> editor_access, sigma -> sigma_editor_access
-        async function setEditorAccess(mode, format = 'yara') {
-            const key = format === 'sigma' ? 'sigma_editor_access' : 'editor_access'
-            if (config.value.app[key] === mode) return
-            editorAccessSaving.value = true
-            try {
-                const data = await post('/admin/settings/editor_access', { mode, format })
-                const { create_message } = await import('/static/js/toaster.js')
-                if (data.success) {
-                    config.value.app[key] = data.mode
-                    create_message(`${format === 'sigma' ? 'Sigma' : 'YARA'} editor: ${TEST_ACCESS.find(m => m.id === data.mode).label}.`, 'success-subtle')
-                } else {
-                    create_message(data.error || 'Failed.', 'danger-subtle')
-                }
-            } finally {
-                editorAccessSaving.value = false
-            }
-        }
 
         const emailToggleSaving = ref(false)
         async function toggleEmailFeatures(enabled) {
@@ -1840,7 +1628,7 @@ createApp({
 
         // the open tab follows the address (?tab=config…): a reload or a shared link opens the same one
         const cacheOpened = ref(false)      // the Cache tab loads its data only when opened
-        const TAB_LOADERS = { system: null, submodules: loadSubmodules, config: loadConfig, instance: loadInstance,
+        const TAB_LOADERS = { system: null, submodules: loadSubmodules, config: loadConfig, instance: loadInstance, vulns: null,
                               cache: () => { cacheOpened.value = true } }
         onMounted(() => {
             const tabs = document.getElementById('settingsTabs')
@@ -1862,10 +1650,8 @@ createApp({
 
         return {
             MATRIX_FIELDS, matrixEdit, matrixTesting, matrixResult, saveMatrix, testMatrix,
-            emailToggleSaving, toggleEmailFeatures, TEST_ACCESS, testAccessSaving, setTestAccess, editorAccessSaving, setEditorAccess,
+            emailToggleSaving, toggleEmailFeatures, 
             system, systemLoading,
-            packages, packagesLoading, pkgSearch, filteredPackages, loadPackages,
-            createPkgJob, confirmPkgUninstall, pkgToUninstall, doPkgUninstall,
             submodules, submodulesLoading, selectedSubs, selectedSub, lastJobMsg,
             loadSubmodules, selectAllSubs, toggleAllSubs, showSubDetail,
             createSubJob, bulkUpdateSelected, bulkUpdateAllJobs,
@@ -1884,6 +1670,7 @@ createApp({
             testEmailRecipient, testEmailSending, testEmailResult, sendTestEmail,
             instance, instanceLoading, instanceInitSaving, loadInstance, initInstance, copyText,
             chatbotToggleSaving, toggleChatbotEnabled, cacheOpened,
+            vulnUpdating, updateVulnerabilities,
         }
     }
 }).component('cache-panel', CachePanel).mount('#settings-app')

@@ -120,6 +120,7 @@ def create_app(start_worker=True):
     from app.features.notification.notification import notification_blueprint
     from app.features.report.report import report_blueprint
     from app.features.attack.attack import attack_blueprint
+    from app.features.coverage.coverage import coverage_blueprint
     from app.features.rule_relation.rule_relation import rule_relation_blueprint
     from app.features.workspace.workspace import workspace_blueprint
     from app.features.blog.blog import blog_blueprint
@@ -140,6 +141,7 @@ def create_app(start_worker=True):
     from app.features.nightshift.nightshift import nightshift_blueprint
     from app.features.vulnerability.vulnerability import vulnerability_blueprint
     from app.features.tour.tour import tour_blueprint
+    from app.features.rule_actions.rule_actions import rule_actions_blueprint
     from app.features.rule.rule_from_github.git_settings.git_settings_routes import git_settings_blueprint
     from app.features.alert.alert import alert_blueprint
     from app.features.messages.messages import messages_blueprint
@@ -163,6 +165,7 @@ def create_app(start_worker=True):
     app.register_blueprint(notification_blueprint, url_prefix='/notifications')
     app.register_blueprint(report_blueprint, url_prefix='/report')
     app.register_blueprint(attack_blueprint, url_prefix='/attack')
+    app.register_blueprint(coverage_blueprint, url_prefix='/coverage')
     app.register_blueprint(rule_relation_blueprint, url_prefix='/rule_relation')
     app.register_blueprint(workspace_blueprint, url_prefix='/workspace')
     app.register_blueprint(blog_blueprint, url_prefix='/blog')
@@ -190,6 +193,7 @@ def create_app(start_worker=True):
     app.register_blueprint(nightshift_blueprint)
     app.register_blueprint(vulnerability_blueprint)
     app.register_blueprint(tour_blueprint)
+    app.register_blueprint(rule_actions_blueprint)
     app.register_blueprint(git_settings_blueprint)
     app.register_blueprint(alert_blueprint, url_prefix='/alert')
     app.register_blueprint(messages_blueprint, url_prefix='/messages')

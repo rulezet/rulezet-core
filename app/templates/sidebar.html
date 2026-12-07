@@ -24,11 +24,17 @@
                      <i class="fa-solid fa-box fa-fw me-1 text-primary"></i>Bundle
                   </a>
                   <ul class="dropdown-menu">
-                     <li><a href="/bundle/list" class="dropdown-item {% if request.path == '/bundle/list' %}active{% endif %}">
-                           <i class="fa-solid fa-rocket me-2"></i>Explore Bundles</a></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Bundles</h6></li>
+                     <li><a href="/bundle/list" class="dropdown-item dropdown-item--featured {% if request.path == '/bundle/list' %}active{% endif %}">
+                           <span class="ddf-icon"><i class="fa-solid fa-rocket"></i></span>
+                           <span><span class="ddf-title">Explore Bundles</span><span class="ddf-sub">Ready-made sets of rules</span></span></a></li>
                      {% if current_user.is_authenticated %}
                      <li><a href="/bundle/create" class="dropdown-item {% if request.path == '/bundle/create' %}active{% endif %}">
                            <i class="fa-solid fa-folder-plus me-2"></i>Create Bundle</a></li>
+                     <li><hr class="dropdown-divider"></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Workspaces</h6></li>
+                     <li><a href="/workspace" class="dropdown-item {% if request.path.startswith('/workspace') %}active{% endif %}">
+                           <i class="fa-solid fa-layer-group me-2"></i>Workspaces</a></li>
                      {% endif %}
                   </ul>
                </li>
@@ -37,24 +43,31 @@
 
                <!-- ── Security Rules ── -->
                <li class="nav-item dropdown" data-tour="nav-rules">
-                  <a class="nav-link dropdown-toggle custom-nav-link fw-bold {% if (request.path.startswith('/rule') and '/github' not in request.path and '/admin' not in request.path) or request.path == '/attack/heatmap' %}active{% endif %}"
+                  <a class="nav-link dropdown-toggle custom-nav-link fw-bold {% if (request.path.startswith('/rule') and '/github' not in request.path and '/admin' not in request.path) %}active{% endif %}"
                      href="#" role="button" data-bs-toggle="dropdown">
                      <i class="fa-solid fa-shield-halved fa-fw me-1 text-primary"></i>Security Rules
                   </a>
                   <ul class="dropdown-menu">
-                     <li><a class="dropdown-item {% if request.path == '/rule/rules_list' %}active{% endif %}"
-                           href="/rule/rules_list"><i class="fa-solid fa-rocket me-2"></i>Explore Rules</a></li>
-                     <li><a class="dropdown-item {% if request.path == '/attack/heatmap' %}active{% endif %}"
-                           href="/attack/heatmap"><i class="fa-solid fa-crosshairs"></i>ATT&amp;CK Heatmap</a></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Rule explorer</h6></li>
+                     <li><a class="dropdown-item dropdown-item--featured {% if request.path == '/rule/rules_list' %}active{% endif %}"
+                           href="/rule/rules_list">
+                           <span class="ddf-icon"><i class="fa-solid fa-rocket"></i></span>
+                           <span><span class="ddf-title">Explore Rules</span><span class="ddf-sub">Search every detection rule</span></span></a></li>
                      <li><a class="dropdown-item {% if request.path == '/rule/formats' %}active{% endif %}"
                            href="/rule/formats"><i class="fa-solid fa-layer-group me-2"></i>Rule Formats</a></li>
-                     <li><a class="dropdown-item {% if request.path.startswith('/vulnerability') %}active{% endif %}"
-                           href="/vulnerability/"><i class="fa-solid fa-bug-slash me-2"></i>CVE Response Kits</a></li>
+                     <li><hr class="dropdown-divider"></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Create &amp; manage</h6></li>
                      <li><a class="dropdown-item {% if request.path == '/rule/create_rule' %}active{% endif %}"
                            href="/rule/create_rule"><i class="fa-solid fa-file-circle-plus me-2"></i>Add Rules</a></li>
 
                      {% if current_user.is_authenticated %}
+                     <li><a class="dropdown-item {% if request.path == '/rule/owner_rules' %}active{% endif %}"
+                           href="/rule/owner_rules"><i class="fa-solid fa-user-shield me-2"></i>My Rules</a></li>
+                     <li><a class="dropdown-item {% if request.path.startswith('/rule-actions') %}active{% endif %}"
+                           href="/rule-actions/"><i class="fa-solid fa-list-check me-2"></i>Rule actions</a></li>
                      <li><hr class="dropdown-divider"></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Review &amp; contribute</h6></li>
+                     
                      {# Rule Tester temporarily suspended — remove this {% if False %} guard to re-enable #}
                      {% if False %}
                      <li><a class="dropdown-item {% if request.path == '/rule_tester/bulk' %}active{% endif %}"
@@ -85,6 +98,32 @@
                   </ul>
                </li>
 
+               <!-- ── Coverage: what the rules cover (ATT&CK, CVEs) ── -->
+               <li class="nav-item dropdown">
+                  <a class="nav-link dropdown-toggle custom-nav-link fw-bold {% if (request.path.startswith('/attack') and '/admin' not in request.path) or request.path.startswith('/vulnerability') or request.path.startswith('/coverage') or request.path.startswith('/dashboard') %}active{% endif %}"
+                     href="#" role="button" data-bs-toggle="dropdown">
+                     <i class="fa-solid fa-bullseye fa-fw me-1 text-primary"></i>Coverage
+                  </a>
+                  <ul class="dropdown-menu">
+                     {% if current_user.is_authenticated %}
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Overview</h6></li>
+                     <li><a href="/dashboard/" class="dropdown-item {% if request.path.startswith('/dashboard') %}active{% endif %}">
+                           <i class="fa-solid fa-gauge-high me-2"></i>Dashboard</a></li>
+                     <li><hr class="dropdown-divider"></li>
+                     {% endif %}
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">By threat</h6></li>
+                     <li><a class="dropdown-item {% if request.path.startswith('/attack') %}active{% endif %}"
+                           href="/attack/heatmap"><i class="fa-solid fa-crosshairs me-2"></i>ATT&amp;CK Heatmap</a></li>
+                     <li><a class="dropdown-item {% if request.path.startswith('/vulnerability') %}active{% endif %}"
+                           href="/vulnerability/"><i class="fa-solid fa-bug-slash me-2"></i>CVE Response Kits</a></li>
+                     <li><a class="dropdown-item {% if request.path == '/coverage/platforms' %}active{% endif %}"
+                           href="/coverage/platforms"><i class="fa-solid fa-desktop me-2"></i>Platforms</a></li>
+                     <li><a class="dropdown-item {% if request.path == '/coverage/malware' %}active{% endif %}"
+                           href="/coverage/malware"><i class="fa-solid fa-virus me-2"></i>Malware &amp; tools</a></li>
+                  </ul>
+               </li>
+
+
               
 
                <!-- ── GitHub (hidden for non-admin Git Managers — they get
@@ -96,16 +135,11 @@
                      <i class="fa-brands fa-git-alt fa-fw me-1"></i>Git
                   </a>
                   <ul class="dropdown-menu">
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Repositories</h6></li>
                      <li><a class="dropdown-item {% if request.path == '/rule/github/list_github_url' %}active{% endif %}"
                            href="/rule/github/list_github_url"><i class="fa-solid fa-list fa-fw me-2"></i>Git Sources</a></li>
                      <li><a class="dropdown-item {% if request.path == '/rule/github/manage' %}active{% endif %}"
                            href="/rule/github/manage"><i class="fa-solid fa-bars-progress fa-fw me-2"></i>Manage Git</a></li>
-                     {% if current_user.is_admin() %}
-                     <li><a class="dropdown-item {% if request.path == '/rule/github/settings' %}active{% endif %}"
-                           href="/rule/github/settings"><i class="fa-solid fa-key fa-fw me-2"></i>Git tokens &amp; hosts</a></li>
-                     {% endif %}
-                     <li><a class="dropdown-item" href="/rule/create_rule?tab=github">
-                           <i class="fa-solid fa-file-import fa-fw me-2"></i>Import Rules</a></li>
                      <li>
                         <a class="dropdown-item d-flex justify-content-between align-items-center"
                            href="/rule/github/update_github/update_rules_from_github">
@@ -113,6 +147,12 @@
                            <span v-if="update_to_validate > 0" class="badge rounded-pill bg-danger ms-2">[[ update_to_validate ]]</span>
                         </a>
                      </li>
+                     {% if current_user.is_admin() %}
+                     <li><hr class="dropdown-divider"></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Settings</h6></li>
+                     <li><a class="dropdown-item {% if request.path == '/rule/github/settings' %}active{% endif %}"
+                           href="/rule/github/settings"><i class="fa-solid fa-key fa-fw me-2"></i>Git tokens &amp; hosts</a></li>
+                     {% endif %}
                   </ul>
                </li>
                {% endif %}
@@ -124,10 +164,13 @@
                      <i class="fa-solid fa-users fa-fw me-1 text-primary"></i>Community
                   </a>
                   <ul class="dropdown-menu">
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Read</h6></li>
                      <li><a class="dropdown-item {% if request.path.startswith('/blog') %}active{% endif %}"
                            href="/blog/"><i class="fa-solid fa-newspaper fa-fw me-2"></i>Blog</a></li>
                      <li><a class="dropdown-item {% if request.path == '/platform/insights' %}active{% endif %}"
                            href="/platform/insights"><i class="fa-solid fa-chart-pie fa-fw me-2"></i>Insights</a></li>
+                     <li><hr class="dropdown-divider"></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">People</h6></li>
                      <li><a class="dropdown-item {% if request.path == '/account/contributor' %}active{% endif %}"
                            href="/account/contributor"><i class="fa-solid fa-user-group fa-fw me-2"></i>Contributors</a></li>
                      <li><a class="dropdown-item {% if request.path == '/community/comments' %}active{% endif %}"
@@ -145,47 +188,27 @@
                   <div class="dropdown-menu dropdown-menu-end admin-mega-menu">
                      <div class="row g-3">
 
-                        <!-- Community -->
-                        <div class="col-4">
-                           <div class="dr-nav-col__title">Community</div>
+                        <div class="col-3">
+                           <div class="dr-nav-col__title">People &amp; moderation</div>
                            <div class="dr-nav-col">
                               <a href="/account/admin/all_users" class="dr-nav__item {% if request.path == '/account/admin/all_users' %}active{% endif %}">
                                  <i class="fa-solid fa-users"></i><span>Users</span>
+                              </a>
+                              <a href="/admin/roles/list" class="dr-nav__item {% if request.path.startswith('/admin/roles') %}active{% endif %}">
+                                 <i class="fa-solid fa-user-shield"></i><span>Roles &amp; Permissions</span>
                               </a>
                               <a href="/requests" class="dr-nav__item {% if request.path == '/requests' %}active{% endif %}">
                                  <i class="fa-solid fa-envelope"></i><span>Ownerships</span>
                                  <span v-if="requests_to_validate > 0" class="dr-nav__badge dr-nav__badge--alert">[[ requests_to_validate ]]</span>
                               </a>
-                              <a href="/report/admin" class="dr-nav__item {% if request.path.startswith('/report/admin') %}active{% endif %}">
+                              <a href="/report/admin" class="dr-nav__item {% if request.path.startswith('/report/admin') or request.path.startswith('/admin/messages') or request.path.startswith('/admin/media') %}active{% endif %}">
                                  <i class="fa-solid fa-triangle-exclamation"></i><span>Reports</span>
                                  <span v-if="reports_to_check > 0" class="dr-nav__badge dr-nav__badge--alert">[[ reports_to_check ]]</span>
                               </a>
-                              <a href="/admin/messages/" class="dr-nav__item {% if request.path.startswith('/admin/messages') %}active{% endif %}">
-                                 <i class="fa-solid fa-comments"></i><span>Messages</span>
-                              </a>
-                              <a href="/blog/admin/" class="dr-nav__item {% if request.path.startswith('/blog/admin') %}active{% endif %}">
-                                 <i class="fa-solid fa-newspaper"></i><span>Blog</span>
-                              </a>
-                              <a href="/admin/media" class="dr-nav__item {% if request.path.startswith('/admin/media') %}active{% endif %}">
-                                 <i class="fa-solid fa-images"></i><span>Media</span>
-                              </a>
-                              <a href="/ai/admin/overview" class="dr-nav__item {% if request.path.startswith('/ai/admin') %}active{% endif %}">
-                                 <i class="fa-solid fa-robot"></i><span>AI</span>
-                                 {% if ai_pending_requests() %}<span class="dr-nav__badge dr-nav__badge--alert" title="AI analysis requests waiting">{{ ai_pending_requests() }}</span>{% endif %}
-                              </a>
-                              <a href="/admin/roles/list" class="dr-nav__item {% if request.path.startswith('/admin/roles') %}active{% endif %}">
-                                 <i class="fa-solid fa-user-shield"></i><span>Roles &amp; Permissions</span>
-                              </a>
-                              {% if is_official %}
-                              <a href="/account/admin/instances" class="dr-nav__item {% if request.path == '/account/admin/instances' %}active{% endif %}">
-                                 <i class="fa-solid fa-earth-americas"></i><span>Instances</span>
-                              </a>
-                              {% endif %}
                            </div>
                         </div>
 
-                        <!-- Content -->
-                        <div class="col-4">
+                        <div class="col-3">
                            <div class="dr-nav-col__title">Content</div>
                            <div class="dr-nav-col">
                               <a href="/rule/admin/manage_format_rule" class="dr-nav__item {% if request.path == '/rule/admin/manage_format_rule' %}active{% endif %}">
@@ -200,39 +223,21 @@
                               <a href="/attack/admin/list" class="dr-nav__item {% if request.path.startswith('/attack/admin') %}active{% endif %}">
                                  <i class="fa-solid fa-crosshairs"></i><span>ATT&amp;CK</span>
                               </a>
-                              <a href="/admin/similar_rules" class="dr-nav__item {% if request.path == '/admin/similar_rules' %}active{% endif %}">
-                                 <i class="fa-solid fa-code-compare"></i><span>Duplicates</span>
-                              </a>
-                              <a href="/rule/quality/admin" class="dr-nav__item {% if request.path == '/rule/quality/admin' %}active{% endif %}">
-                                 <i class="fa-solid fa-gauge-high"></i><span>Quality Score</span>
-                              </a>
                               <a href="/rule/trash" class="dr-nav__item {% if request.path == '/rule/trash' %}active{% endif %}">
                                  <i class="fa-solid fa-trash-can-arrow-up"></i><span>Trash</span>
                               </a>
-                              <a href="/rule/bulk_tag" class="dr-nav__item {% if request.path == '/rule/bulk_tag' %}active{% endif %}">
-                                 <i class="fa-solid fa-tags"></i><span>Bulk Tag</span>
-                              </a>
-                              <a href="/account/admin/bulk_parse_fields" class="dr-nav__item {% if request.path == '/account/admin/bulk_parse_fields' %}active{% endif %}">
-                                 <i class="fa-solid fa-wand-magic-sparkles"></i><span>Field Parser</span>
+                              <a href="/blog/admin/" class="dr-nav__item {% if request.path.startswith('/blog/admin') %}active{% endif %}">
+                                 <i class="fa-solid fa-newspaper"></i><span>Blog</span>
                               </a>
                            </div>
                         </div>
 
-                        <!-- System -->
-                        <div class="col-4">
-                           <div class="dr-nav-col__title">System</div>
+                        <div class="col-3">
+                           <div class="dr-nav-col__title">Automation &amp; AI</div>
                            <div class="dr-nav-col">
-                              <a href="/admin/configuration" class="dr-nav__item {% if request.path.startswith('/admin/configuration') %}active{% endif %}">
-                                 <i class="fa-solid fa-sliders"></i><span>Configuration</span>
-                              </a>
-                              <a href="/connector/list" class="dr-nav__item {% if request.path.startswith('/connector') %}active{% endif %}">
-                                 <i class="fa-solid fa-plug"></i><span>Connectors</span>
-                              </a>
-                              <a href="/velociraptor/list" class="dr-nav__item {% if request.path.startswith('/velociraptor') %}active{% endif %}">
-                                 <img src="{{ url_for('static', filename='custom-icon/velociraptor-remove-bg.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;"><span>Velociraptor</span>
-                              </a>
-                              <a href="/misp/list" class="dr-nav__item {% if request.path.startswith('/misp') %}active{% endif %}">
-                                 <img src="{{ url_for('static', filename='custom-icon/misp.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;"><span>MISP</span>
+                              <a href="/ai/admin/overview" class="dr-nav__item {% if request.path.startswith('/ai/admin') %}active{% endif %}">
+                                 <i class="fa-solid fa-robot"></i><span>AI</span>
+                                 {% if ai_pending_requests() %}<span class="dr-nav__badge dr-nav__badge--alert" title="AI analysis requests waiting">{{ ai_pending_requests() }}</span>{% endif %}
                               </a>
                               <a href="/admin/jobs/list" class="dr-nav__item {% if request.path.startswith('/admin/jobs') or request.path.startswith('/jobs') %}active{% endif %}">
                                  <i class="fa-solid fa-gears"></i><span>Jobs</span>
@@ -243,14 +248,28 @@
                               <a href="/admin/rule_mirror" class="dr-nav__item {% if request.path == '/admin/rule_mirror' %}active{% endif %}">
                                  <img src="{{ url_for('static', filename='image/rulezet_rulesets_logo.png') }}" alt="" style="height:14px;width:14px;object-fit:contain;"><span>Rulesets</span>
                               </a>
-                              <a href="/admin/logs" class="dr-nav__item {% if request.path == '/admin/logs' %}active{% endif %}">
-                                 <i class="fa-solid fa-list-ul"></i><span>Logs</span>
+                           </div>
+                        </div>
+
+                        <div class="col-3">
+                           <div class="dr-nav-col__title">Integrations &amp; system</div>
+                           <div class="dr-nav-col">
+                              <a href="/connector/list" class="dr-nav__item {% if request.path.startswith('/connector') or request.path.startswith('/velociraptor') or request.path.startswith('/misp') %}active{% endif %}">
+                                 <i class="fa-solid fa-plug"></i><span>Integrations</span>
                               </a>
-                              <a href="/admin/pivotick" class="dr-nav__item {% if request.path == '/admin/pivotick' %}active{% endif %}">
-                                 <i class="fa-solid fa-diagram-project"></i><span>Pivotick</span>
+                              {% if is_official %}
+                              <a href="/account/admin/instances" class="dr-nav__item {% if request.path == '/account/admin/instances' %}active{% endif %}">
+                                 <i class="fa-solid fa-earth-americas"></i><span>Instances</span>
+                              </a>
+                              {% endif %}
+                              <a href="/admin/configuration" class="dr-nav__item {% if request.path.startswith('/admin/configuration') %}active{% endif %}">
+                                 <i class="fa-solid fa-sliders"></i><span>Configuration</span>
                               </a>
                               <a href="/admin/settings" class="dr-nav__item {% if request.path == '/admin/settings' %}active{% endif %}">
-                                 <i class="fa-solid fa-sliders"></i><span>Server Settings</span>
+                                 <i class="fa-solid fa-server"></i><span>Server</span>
+                              </a>
+                              <a href="/admin/logs" class="dr-nav__item {% if request.path == '/admin/logs' %}active{% endif %}">
+                                 <i class="fa-solid fa-list-ul"></i><span>Logs</span>
                               </a>
                            </div>
                         </div>
@@ -263,19 +282,16 @@
                <!-- ── Tag Manager (dropdown, rule.tag_any non-admins only) ── -->
                {% if current_user.is_authenticated and not current_user.is_admin() and current_user.has_permission('rule.tag_any') %}
                <li class="nav-item dropdown">
-                  <a class="nav-link dropdown-toggle custom-nav-link fw-bold {% if request.path == '/rule/bulk_tag' or request.path.startswith('/tags/admin') or request.path == '/account/admin/bulk_parse_fields' %}active{% endif %}"
+                  <a class="nav-link dropdown-toggle custom-nav-link fw-bold {% if request.path.startswith('/tags/admin') %}active{% endif %}"
                      href="#" role="button" data-bs-toggle="dropdown">
                      <i class="fa-solid fa-tags fa-fw me-1 text-primary"></i>Tag Manager
                   </a>
                   <ul class="dropdown-menu">
-                     <li><a href="/rule/bulk_tag" class="dropdown-item {% if request.path == '/rule/bulk_tag' %}active{% endif %}">
-                           <i class="fa-solid fa-tags me-2"></i>Bulk Tag</a></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Tags</h6></li>
                      <li><a href="/tags/admin/list" class="dropdown-item {% if request.path == '/tags/admin/list' %}active{% endif %}">
                            <i class="fa-solid fa-tag me-2"></i>Manage Tags</a></li>
                      <li><a href="/tags/admin/validation" class="dropdown-item {% if request.path == '/tags/admin/validation' %}active{% endif %}">
                            <i class="fa-solid fa-shield-virus me-2"></i>Rule Validation</a></li>
-                     <li><a href="/account/admin/bulk_parse_fields" class="dropdown-item {% if request.path == '/account/admin/bulk_parse_fields' %}active{% endif %}">
-                           <i class="fa-solid fa-display me-2"></i>Platform Tags</a></li>
                   </ul>
                </li>
                {% endif %}
@@ -289,8 +305,11 @@
                      {% if ai_pending_requests() %}<span class="badge rounded-pill bg-danger ms-1" title="AI analysis requests waiting">{{ ai_pending_requests() }}</span>{% endif %}
                   </a>
                   <ul class="dropdown-menu">
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Overview</h6></li>
                      <li><a href="/ai/admin/overview" class="dropdown-item {% if request.path == '/ai/admin/overview' %}active{% endif %}">
                            <i class="fa-solid fa-toggle-on me-2"></i>Overview</a></li>
+                     <li><hr class="dropdown-divider"></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Agents</h6></li>
                      <li><a href="/ai/admin/chatbot" class="dropdown-item {% if request.path == '/ai/admin/chatbot' %}active{% endif %}">
                            <i class="fa-solid fa-comment-dots me-2"></i>Chatbot</a></li>
                      <li><a href="/ai/admin/rule-analysis" class="dropdown-item {% if request.path == '/ai/admin/rule-analysis' %}active{% endif %}">
@@ -303,6 +322,8 @@
                            <i class="fa-solid fa-wrench me-2"></i>Rule Fixer</a></li>
                      <li><a href="/ai/admin/tag-suggest" class="dropdown-item {% if request.path == '/ai/admin/tag-suggest' %}active{% endif %}">
                            <i class="fa-solid fa-tags me-2"></i>Tag Suggestions</a></li>
+                     <li><hr class="dropdown-divider"></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Settings</h6></li>
                      <li><a href="/ai/admin/models" class="dropdown-item {% if request.path == '/ai/admin/models' %}active{% endif %}">
                            <i class="fa-solid fa-shield-halved me-2"></i>Models &amp; Security</a></li>
                   </ul>
@@ -317,12 +338,11 @@
                      <i class="fa-brands fa-git-alt fa-fw me-1"></i>Git Manager
                   </a>
                   <ul class="dropdown-menu">
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Repositories</h6></li>
                      <li><a class="dropdown-item {% if request.path == '/rule/github/list_github_url' %}active{% endif %}"
                            href="/rule/github/list_github_url"><i class="fa-solid fa-list fa-fw me-2"></i>Git Sources</a></li>
                      <li><a class="dropdown-item {% if request.path == '/rule/github/manage' %}active{% endif %}"
                            href="/rule/github/manage"><i class="fa-solid fa-bars-progress fa-fw me-2"></i>Manage Git</a></li>
-                     <li><a class="dropdown-item" href="/rule/create_rule?tab=github">
-                           <i class="fa-solid fa-file-import fa-fw me-2"></i>Import Rules</a></li>
                      <li>
                         <a class="dropdown-item d-flex justify-content-between align-items-center"
                            href="/rule/github/update_github/update_rules_from_github">
@@ -330,6 +350,8 @@
                            <span v-if="update_to_validate > 0" class="badge rounded-pill bg-danger ms-2">[[ update_to_validate ]]</span>
                         </a>
                      </li>
+                     <li><hr class="dropdown-divider"></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Publish &amp; settings</h6></li>
                      <li><a class="dropdown-item {% if request.path.startswith('/admin/rule_mirror') %}active{% endif %}"
                            href="/admin/rule_mirror"><i class="fa-brands fa-git-alt fa-fw me-2"></i>Rulesets</a></li>
                      <li><a class="dropdown-item {% if request.path == '/rule/github/settings' %}active{% endif %}"
@@ -393,30 +415,26 @@
                   </a>
                   <ul class="dropdown-menu dropdown-menu-end">
                      {% if current_user.is_authenticated %}
-                     <li><a href="/dashboard/" class="dropdown-item {% if request.path.startswith('/dashboard') %}active{% endif %}">
-                           <i class="fa-solid fa-gauge-high me-2"></i>Dashboard</a></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Account</h6></li>
                      <li><a href="/account/" class="dropdown-item">
                            <i class="fa-solid fa-user-circle me-2"></i>Profile</a></li>
-                     <li><a href="/workspace" class="dropdown-item {% if request.path.startswith('/workspace') %}active{% endif %}">
-                           <i class="fa-solid fa-layer-group me-2"></i>Workspaces</a></li>
-                     <li><a href="/rule/owner_rules" class="dropdown-item {% if request.path == '/rule/owner_rules' %}active{% endif %}">
-                           <i class="fa-solid fa-user-shield me-2"></i>My Rules</a></li>
                      <li><a href="/tags/my_tags" class="dropdown-item">
                            <i class="fa-solid fa-tags me-2"></i>My Tags</a></li>
                      <li><a href="/jobs/list" class="dropdown-item">
                            <i class="fa-solid fa-tasks me-2"></i>My Jobs</a></li>
+                     <li><hr class="dropdown-divider"></li>
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Inbox</h6></li>
                      <li><a href="/notifications/" class="dropdown-item">
                            <i class="fa-solid fa-bell me-2"></i>Notifications</a></li>
                      <li><a href="/messages/" class="dropdown-item {% if request.path.startswith('/messages') %}active{% endif %}">
                            <i class="fa-solid fa-comments me-2"></i>Messages{% if (nav_state or {}).get('messages_unread') %}<span class="badge rounded-pill bg-primary ms-2">{{ nav_state.messages_unread }}</span>{% endif %}</a></li>
                      <li><a href="/alert/" class="dropdown-item {% if request.path.startswith('/alert') %}active{% endif %}">
                            <i class="fa-solid fa-satellite-dish me-2"></i>My Alerts</a></li>
-                     <li><a href="/settings" class="dropdown-item">
-                           <i class="fa-solid fa-sliders me-2"></i>Settings</a></li>
                      <li><hr class="dropdown-divider"></li>
                      <li><a href="/account/logout" class="dropdown-item text-danger fw-bold">
                            <i class="fa-solid fa-power-off me-2"></i>Logout</a></li>
                      {% else %}
+                     <li><h6 class="dropdown-header text-uppercase small fw-bold">Welcome</h6></li>
                      <li><a href="/account/register" class="dropdown-item fw-bold">Register</a></li>
                      <li><a href="/account/login" class="dropdown-item">Login</a></li>
                      {% endif %}
@@ -474,10 +492,11 @@
       { label: 'Settings', url: '/settings', icon: 'fa-sliders', keywords: ['settings'] },
       {% endif %}
       {% if current_user.is_authenticated and not current_user.is_admin() and current_user.has_permission('rule.tag_any') %}
-      { label: 'Bulk Tag', url: '/rule/bulk_tag', icon: 'fa-tags', keywords: ['bulk tag'] },
       { label: 'Manage Tags', url: '/tags/admin/list', icon: 'fa-tag', keywords: ['manage tags', 'tags'] },
       { label: 'Rule Validation', url: '/tags/admin/validation', icon: 'fa-shield-virus', keywords: ['rule validation', 'quarantine', 'false positive'] },
-      { label: 'Platform Tags', url: '/account/admin/bulk_parse_fields', icon: 'fa-display', keywords: ['platform tags', 'bulk parse'] },
+      { label: 'Platforms coverage', url: '/coverage/platforms', icon: 'fa-desktop', keywords: ['platforms', 'windows', 'linux', 'cloud', 'coverage'] },
+      { label: 'Malware & tools coverage', url: '/coverage/malware', icon: 'fa-virus', keywords: ['malware', 'families', 'tools', 'ransomware', 'coverage'] },
+      { label: 'Rule actions', url: '/rule-actions/', icon: 'fa-list-check', keywords: ['rule actions', 'bulk', 'platform tags', 'field parser', 'malware'] },
       {% endif %}
       {% if current_user.is_authenticated and current_user.is_admin() %}
       { label: 'Admin: Users', url: '/account/admin/all_users', icon: 'fa-users', keywords: ['admin users'] },
@@ -489,10 +508,8 @@
       { label: 'Admin: Tags', url: '/tags/admin/list', icon: 'fa-tag', keywords: ['admin tags'] },
       { label: 'Admin: Rule Validation', url: '/tags/admin/validation', icon: 'fa-shield-virus', keywords: ['rule validation', 'quarantine', 'false positive'] },
       { label: 'Admin: ATT&CK', url: '/attack/admin/list', icon: 'fa-crosshairs', keywords: ['admin attack'] },
-      { label: 'Admin: Duplicates', url: '/admin/similar_rules', icon: 'fa-code-compare', keywords: ['duplicates'] },
       { label: 'Admin: Roles & Permissions', url: '/admin/roles/list', icon: 'fa-user-shield', keywords: ['roles', 'permissions', 'tagger'] },
       { label: 'Trash', url: '/rule/trash', icon: 'fa-trash-can-arrow-up', keywords: ['trash', 'deleted rules'] },
-      { label: 'Bulk Tag', url: '/rule/bulk_tag', icon: 'fa-tags', keywords: ['bulk tag'] },
       { label: 'Connectors', url: '/connector/list', icon: 'fa-plug', keywords: ['connectors'] },
       { label: 'Velociraptor', url: '/velociraptor/list', icon: 'fa-diagram-project', keywords: ['velociraptor'] },
       { label: 'MISP', url: '/misp/list', icon: 'fa-share-nodes', keywords: ['misp', 'threat intelligence'] },
@@ -502,7 +519,7 @@
       { label: 'Logs', url: '/admin/logs', icon: 'fa-list-ul', keywords: ['logs'] },
       { label: 'Admin: User Connections', url: '/admin/logs/connections', icon: 'fa-right-to-bracket', keywords: ['login', 'logout', 'connections', 'sign in', 'sign out'] },
       { label: 'Admin: API Activity', url: '/admin/logs/api', icon: 'fa-code', keywords: ['api', 'api logs', 'api requests'] },
-      { label: 'Server Settings', url: '/admin/settings', icon: 'fa-sliders', keywords: ['server settings'] },
+      { label: 'Server', url: '/admin/settings', icon: 'fa-server', keywords: ['server', 'server settings', 'backups', 'submodules', 'env', 'cache'] },
       { label: 'Admin: Media', url: '/admin/media', icon: 'fa-images', keywords: ['media', 'images', 'uploads', 'files', 'avatars'] },
       { label: 'CVE Response Kits', url: '/vulnerability/', icon: 'fa-bug-slash', keywords: ['cve', 'vulnerability', 'ghsa', 'response kit', 'vulnerabilities'] },
       { label: 'Admin: Configuration', url: '/admin/configuration', icon: 'fa-sliders', keywords: ['configuration', 'settings', 'config', 'hardcoded', 'json', 'lists'] },

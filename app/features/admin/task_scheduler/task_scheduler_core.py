@@ -1174,7 +1174,7 @@ def _estimate(task):
             return q.count(), 'bad rules'
         if task.task_type in ('relink_rules',):
             return _active().filter(Rule.format.in_(p.get('formats') or [])).count(), 'rules'
-        if task.task_type == 'reparse_rule_metadata':
+        if task.task_type in ('reparse_rule_metadata', 'detect_rule_malware'):
             f = p.get('formats')
             q = Rule.query
             if isinstance(f, str) and f.strip() and f != 'ALL':

@@ -3,7 +3,7 @@ from flask import url_for
 from flask_login import current_user
 from flask_wtf import FlaskForm
 from markupsafe import escape
-from wtforms import  BooleanField, ValidationError, SelectField
+from wtforms import BooleanField, ValidationError, SelectField
 from wtforms.fields import StringField, SubmitField, TextAreaField
 from wtforms.validators import  InputRequired, DataRequired
 

@@ -1,0 +1,16 @@
+{#
+    Tabs between the three admin integration pages (Connectors, Velociraptor, MISP): one
+    "Integrations" entry in the admin menus, these tabs on each page. Emits only the <a> items,
+    so a page puts them in the same row as anav.admin_nav_toggle() — as macros/logs_nav.html.
+#}
+{% macro integrations_nav_items(active) %}
+    <a href="/connector/list" class="dr-nav__item {% if active == 'connectors' %}active{% endif %}">
+        <i class="fa-solid fa-plug"></i><span>Connectors</span>
+    </a>
+    <a href="/velociraptor/list" class="dr-nav__item {% if active == 'velociraptor' %}active{% endif %}">
+        <img src="{{ url_for('static', filename='custom-icon/velociraptor-remove-bg.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;"><span>Velociraptor</span>
+    </a>
+    <a href="/misp/list" class="dr-nav__item {% if active == 'misp' %}active{% endif %}">
+        <img src="{{ url_for('static', filename='custom-icon/misp.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;"><span>MISP</span>
+    </a>
+{% endmacro %}
