@@ -25,8 +25,9 @@
                   </a>
                   <ul class="dropdown-menu">
                      <li><h6 class="dropdown-header text-uppercase small fw-bold">Bundles</h6></li>
-                     <li><a href="/bundle/list" class="dropdown-item {% if request.path == '/bundle/list' %}active{% endif %}">
-                           <i class="fa-solid fa-rocket me-2"></i>Explore Bundles</a></li>
+                     <li><a href="/bundle/list" class="dropdown-item dropdown-item--featured {% if request.path == '/bundle/list' %}active{% endif %}">
+                           <span class="ddf-icon"><i class="fa-solid fa-rocket"></i></span>
+                           <span><span class="ddf-title">Explore Bundles</span><span class="ddf-sub">Ready-made sets of rules</span></span></a></li>
                      {% if current_user.is_authenticated %}
                      <li><a href="/bundle/create" class="dropdown-item {% if request.path == '/bundle/create' %}active{% endif %}">
                            <i class="fa-solid fa-folder-plus me-2"></i>Create Bundle</a></li>
@@ -48,8 +49,10 @@
                   </a>
                   <ul class="dropdown-menu">
                      <li><h6 class="dropdown-header text-uppercase small fw-bold">Rule explorer</h6></li>
-                     <li><a class="dropdown-item {% if request.path == '/rule/rules_list' %}active{% endif %}"
-                           href="/rule/rules_list"><i class="fa-solid fa-rocket me-2"></i>Explore Rules</a></li>
+                     <li><a class="dropdown-item dropdown-item--featured {% if request.path == '/rule/rules_list' %}active{% endif %}"
+                           href="/rule/rules_list">
+                           <span class="ddf-icon"><i class="fa-solid fa-rocket"></i></span>
+                           <span><span class="ddf-title">Explore Rules</span><span class="ddf-sub">Search every detection rule</span></span></a></li>
                      <li><a class="dropdown-item {% if request.path == '/rule/formats' %}active{% endif %}"
                            href="/rule/formats"><i class="fa-solid fa-layer-group me-2"></i>Rule Formats</a></li>
                      <li><hr class="dropdown-divider"></li>
