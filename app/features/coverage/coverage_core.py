@@ -40,7 +40,16 @@ def coverage_data(kind: str) -> dict:
         item['formats'] = [{'name': f, 'count': c} for f, c in sorted(per.items(), key=lambda x: -x[1])]
     total = _active().count()
     covered = _active().filter(conf['column'].isnot(None)).count()
+    rows = (_active().filter(conf['column'].isnot(None), Rule.source.isnot(None), Rule.source != '')
+            .with_entities(Rule.source, func.count(Rule.id)).group_by(Rule.source)
+            .order_by(func.count(Rule.id).desc()).limit(10).all())
+    sources = []
+    for source, n in rows:
+        url = source if source.startswith(('http://', 'https://')) else None
+        label = source.split('://', 1)[-1].removeprefix('www.').removeprefix('github.com/').rstrip('/') if url else source
+        sources.append({'source': source, 'label': label[:80], 'url': url, 'rules': n})
     return {
+        'sources': sources,
         'kind': kind,
         'filter': conf['filter'],
         'rules_total': total,

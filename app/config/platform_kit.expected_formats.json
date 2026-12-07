@@ -1,0 +1,14 @@
+{
+  "label": "Platform page \u2014 formats expected",
+  "category": "Coverage",
+  "description": "Formats a platform page (Coverage \u2192 Platforms) checks for: a format in this list with no rule for it is shown as a gap. Formats outside the list still appear when a rule exists.",
+  "public": true,
+  "value": [
+    "sigma",
+    "elastic",
+    "splunk",
+    "kql",
+    "wazuh",
+    "suricata"
+  ]
+}
