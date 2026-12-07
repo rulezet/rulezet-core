@@ -194,7 +194,7 @@ httpx==0.28.1
     #   anthropic
     #   huggingface-hub
     #   openai
-huggingface-hub==1.18.0
+huggingface-hub==2.5.0
     # via
     #   sentence-transformers
     #   tokenizers
