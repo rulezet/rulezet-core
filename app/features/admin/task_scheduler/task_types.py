@@ -360,7 +360,6 @@ TASK_TYPES = {
             {'key': 'limit', 'type': 'number', 'label': 'Rule pages to warm (most voted first, at most 5000)', 'default': 200},
         ],
     },
-    'detect_rule_malware': 'Reads the title, description and metadata of each rule again and updates the malware families and tools it names (setting rule.malware_families) — the Malware filter of the rules list follows. Run it after changing the setting.',
     'git_cache_pull': {
         'label': 'Git clone cache — pull every kept clone',
         'icon': 'fa-solid fa-code-pull-request',
@@ -574,6 +573,7 @@ _DESCRIPTIONS = {
     'relink_rules': 'Looks again for links between rules already imported (Wazuh parents, Kunai shared hashes, YARA rules a condition names) and adds the missing ones.',
     'bad_rules_retry': 'Tries every bad rule again: YARA rules naming another rule are imported linked to it, any rule now valid is imported for its owner, the others get a fresh error message.',
     'reparse_rule_metadata': 'Reads references, platforms, TLP / PAP and the other metadata again from each rule\'s text; tags and filters follow. Clear the caches after to see new figures on the home page.',
+    'detect_rule_malware': 'Reads the title, description and metadata of each rule again and updates the malware families and tools it names (setting rule.malware_families) — the Malware filter of the rules list follows. Run it after changing the setting.',
     'git_cache_pull': 'Runs git pull on every repository clone kept on the server, so the next import or update reads the latest files.',
     'rule_git_mirror_sync': 'Pushes the rules of each Rulesets mirror to its git repository (one commit per sync).',
     'native_tags_import': 'Reads the tags written inside each rule (its own format\'s tag field) and attaches them as Rulezet tags.',
