@@ -1,0 +1,38 @@
+/* Coverage pages (Platforms, Malware & tools): coverage/coverage.html + js/coverage/CoveragePage.js */
+.cov-card {
+    position: relative; height: 100%; padding: 1rem 1.1rem;
+    background: var(--card-bg-color); border: 1px solid var(--border-color);
+    border-left: 4px solid var(--brand); border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.04);
+}
+.cov-card__head { display: flex; align-items: center; gap: .75rem; }
+.cov-card__icon {
+    width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+.cov-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.min-w-0 { min-width: 0; }
+
+.cov-bar { height: 5px; border-radius: 999px; background: var(--light-bg-color); margin-top: .75rem; overflow: hidden; }
+.cov-bar span { display: block; height: 100%; border-radius: 999px; background: var(--brand); }
+
+.cov-chip {
+    font-size: .72rem; padding: .15rem .5rem; border-radius: 999px;
+    border: 1px solid var(--border-color); background: var(--light-bg-color); color: var(--subtle-text-color);
+}
+.cov-chip b { color: var(--text-color); font-weight: 600; text-transform: uppercase; }
+.cov-chip--link { text-decoration: none; color: var(--text-color); }
+.cov-chip--link span { color: var(--subtle-text-color); margin-left: .2rem; }
+.cov-chip--link:hover { border-color: var(--brand); }
+
+.cov-more {
+    border: 0; background: transparent; padding: 0; margin-top: .6rem;
+    font-size: .78rem; font-weight: 600; color: var(--brand);
+}
+.cov-sort {
+    font-size: .78rem; font-weight: 600; padding: .32rem .75rem; border: 0; border-radius: 7px;
+    background: transparent; color: var(--subtle-text-color);
+}
+.cov-sort.on { background: rgba(13,110,253,.1); color: #0d6efd; }
+.cov-toggle { display: flex; align-items: center; gap: .75rem; cursor: pointer; user-select: none; }

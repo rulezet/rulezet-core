@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}{{ page.title }} coverage | Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/account/user_detail.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/chart-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/coverage/coverage.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="container-fluid mt-3 px-4" id="coverage-app" data-kind="{{ kind }}" v-cloak>
+
+    <div class="explorer-banner mb-4">
+        <i class="fa-solid {{ page.icon }} banner-watermark"></i>
+        <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb mb-0" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;">
+                <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
+                <li class="breadcrumb-item text-muted">Coverage</li>
+                <li class="breadcrumb-item active text-muted" aria-current="page">{{ page.title }}</li>
+            </ol>
+        </nav>
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="banner-icon"><i class="fa-solid {{ page.icon }}"></i></div>
+            <div><h2 class="fw-bold mb-1">{{ page.title }}</h2><div class="banner-accent"></div></div>
+        </div>
+        <p class="text-muted mb-0" style="max-width:640px;font-size:.95rem;">{{ page.text }}</p>
+    </div>
+
+    <coverage-page kind="{{ kind }}" label="{{ page.title }}"></coverage-page>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+    import CoveragePage from '/static/js/coverage/CoveragePage.js'
+    Vue.createApp({ delimiters: ['[[', ']]'] })
+       .component('coverage-page', CoveragePage)
+       .mount('#coverage-app')
+</script>
+{% endblock %}
