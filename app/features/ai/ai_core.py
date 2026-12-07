@@ -1029,6 +1029,13 @@ def check_rate_limit(user_id, agent_key, max_per_hour):
 
 # ─── AgentResult / AIAgent ────────────────────────────────────────────────────
 
+# What a user is told when an AI call fails (the technical detail stays in the AI log)
+USER_ERRORS = {
+    'failed': "Unable to use Rulezy right now. Please try again later.",
+    'busy':   "Rulezy is busy right now. Please try again in a moment.",
+}
+
+
 @dataclass
 class AgentResult:
     ok: bool
@@ -1121,6 +1128,11 @@ class AIAgent(ABC):
             # apart without re-deriving it from `error` text — the chatbot
             # route uses this to pick an HTTP status, for example.
             result.meta.setdefault('status', status)
+            # A user never sees what went wrong on the AI server (model, URL,
+            # memory, raw JSON…): only the AI log (admins) keeps it, in
+            # error_message and result.meta['detail'].
+            if status in USER_ERRORS and result.error and result.error != "Cancelled.":
+                result.meta.setdefault('detail', result.error)
             provider_ = ctx['provider']
             usage = getattr(ctx['client'], 'usage', None)
             has_usage = bool(usage and (usage['input_tokens'] or usage['output_tokens']))
@@ -1139,7 +1151,7 @@ class AIAgent(ABC):
                     content=result.content,
                     model_used=result.model_used,
                     status=status,
-                    error_message=result.error,
+                    error_message=result.meta.get('detail') or result.error,
                     is_public=True,
                     flagged_reason=flagged_reason,
                     latency_ms=int((time.monotonic() - started) * 1000),
@@ -1149,6 +1161,8 @@ class AIAgent(ABC):
             except Exception as e:
                 db.session.rollback()
                 print(f"[ai_core] failed to write AIExecutionLog: {e}")
+            if 'detail' in result.meta:
+                result.error = USER_ERRORS[status]
             return result
 
         if agent_config is not None and not agent_config.enabled:

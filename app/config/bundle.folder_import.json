@@ -1,0 +1,11 @@
+{
+    "label": "Bundle folder import",
+    "category": "Bundles",
+    "description": "Import a folder into a bundle (Edit Structure → Import a folder, bundle_folder_import.py): file_extensions — files that are not rules but are brought into the bundle tree as plain files (README, notes, configs); a .yml / .json that holds a rule is imported as a rule. max_files / max_total_mb — limits of one import (werkzeug refuses more than 1000 form parts, keep max_files under it).",
+    "public": true,
+    "value": {
+        "file_extensions": [".md", ".txt", ".json", ".yaml", ".yml"],
+        "max_files": 900,
+        "max_total_mb": 25
+    }
+}

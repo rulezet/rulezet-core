@@ -6941,3 +6941,57 @@ def handle_purge_unverified_users(job, app):
     log_job(job, (f"{report['candidates']} account(s) would be deleted." if dry_run else
                   f"{report['deleted']} account(s) deleted, {report['logs_private']} log entr(ies) made private.")
             + f" {report['kept_protected']} kept (admin, system account or the account running this).", level='success', event='done')
+
+
+# ─── Bundle: import a folder (bundle_folder_import.py) ───────────────────────
+# The rules (and plain files) kept in the review window of Edit Structure →
+# Import a folder, added to the bundle; the invalid rules picked go to the
+# user's bad rules. One rule at a time, progress = rules processed.
+
+@register_handler('bundle_folder_import')
+def handle_bundle_folder_import(job, app):
+    from app.core.db_class.bundle import Bundle
+    from app.features.bundle.bundle_folder_import import add_folder_to_bundle, save_bad_rules
+
+    payload = job.payload or {}
+    data = payload.get('data') or {}
+    user = db.session.get(User, job.created_by)
+    bundle = db.session.get(Bundle, payload.get('bundle_id'))
+    if not user or not bundle:
+        raise RuntimeError("The bundle or the user no longer exists.")
+    if user.id != bundle.user_id and not user.is_admin():
+        raise RuntimeError("You can no longer edit this bundle.")
+    name = (data.get('bundle') or {}).get('name') or 'folder'
+    rules = data.get('rules') or []
+    job.total = len(rules)
+    db.session.commit()
+    log_job(job, f"Importing the folder {name} into bundle '{bundle.name}': {len(rules)} rule(s), "
+                 f"{len(data.get('folder_files') or [])} file(s).", event='started')
+
+    bad = save_bad_rules(payload.get('bad_rules') or [], user)
+    if bad:
+        log_job(job, f"{bad} invalid rule(s) saved to the bad rules.")
+
+    def progress(n):
+        job.done = n
+        if n % 10 == 0 or n == len(rules):
+            db.session.commit()
+
+    report = add_folder_to_bundle(bundle, data, user, progress=progress)
+    job.done = len(rules)
+    db.session.commit()
+    for item in report['skipped'][:50]:
+        log_job(job, f"Skipped “{item.get('title')}”: {item.get('reason')}", level='warning')
+    # the summary the review window shows (GET /bundle/<id>/import_folder/status/<job>);
+    # the folder itself is no longer needed in the payload
+    job.payload = {"bundle_id": bundle.id, "report": {
+        "added": report['added'], "created": len(report['created']), "updated": len(report['updated']),
+        "reused": len(report['reused']), "files": report['files'], "bad_rules": bad,
+        "skipped": [{"title": i.get('title'), "reason": i.get('reason')} for i in report['skipped'][:100]],
+        "skipped_count": len(report['skipped']),
+    }}
+    db.session.commit()
+    log_job(job, f"{report['added']} rule(s) added to the bundle — {len(report['created'])} created, "
+                 f"{len(report['updated'])} updated, {len(report['reused'])} already on Rulezet, "
+                 f"{report['files']} file(s), {len(report['skipped'])} skipped"
+                 + (f", {bad} to the bad rules" if bad else "") + ".", level='success', event='done')

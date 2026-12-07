@@ -1,0 +1,215 @@
+/*
+  bundle-import.css — the import review modals: "Import from JSON" on the create page
+  (BundleJsonImport.js, .bji-*) and "Import a folder" on the edit page (BundleFolderImport.js,
+  .bfi-*, which reuses the .bji-* modal).
+*/
+/* ── Admin "Import from JSON" (BundleJsonImport.js) ── */
+.bji-toggle {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 18px; border: 0; background: transparent; color: var(--text-color);
+    font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .05em;
+}
+.bji-file { cursor: pointer; }
+.bji-h {
+    font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--subtle-text-color); margin: 1rem 0 .5rem;
+}
+.bji-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .5rem; }
+.bji-kpi {
+    border: 1px solid var(--border-color); border-radius: 10px; padding: .6rem .75rem;
+    display: flex; flex-direction: column; background: var(--light-bg-color);
+}
+.bji-kpi strong { font-size: 1.2rem; color: #0d6efd; }
+.bji-kpi span { font-size: .72rem; color: var(--subtle-text-color); }
+.bji-kpi--warn strong { color: #997404; }
+.bji-kpi--err strong { color: #dc3545; }
+.bji-meta { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .8rem; color: var(--subtle-text-color); }
+.bji-meta i { margin-right: .3rem; }
+.bji-desc { white-space: pre-wrap; font-size: .8rem; max-height: 200px; overflow: auto; margin: .5rem 0 0; color: var(--text-color); }
+.bji-rules { border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; }
+.bji-rule + .bji-rule { border-top: 1px solid var(--border-color); }
+.bji-rule-head {
+    width: 100%; display: flex; align-items: center; gap: .6rem; text-align: left;
+    padding: .55rem .75rem; border: 0; background: var(--card-bg-color); color: var(--text-color); font-size: .84rem;
+}
+.bji-rule-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bji-rule-err { color: #dc3545; font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bji-badge {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: .3rem;
+    padding: .1rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 600;
+}
+.bji-badge--create   { background: rgba(25, 135, 84, .12); color: #198754; }
+.bji-badge--existing { background: rgba(255, 193, 7, .18); color: #997404; }
+.bji-badge--invalid  { background: rgba(220, 53, 69, .12); color: #dc3545; }
+.bji-badge--update { background: rgba(13, 110, 253, .12); color: #0d6efd; }
+.bji-kpi--upd strong { color: #0d6efd; }
+.bji-rule-changes { color: var(--subtle-text-color); font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bji-existing {
+    border: 1px solid rgba(255, 193, 7, .5); background: rgba(255, 193, 7, .08);
+    border-radius: 10px; padding: .75rem 1rem; margin-top: 1rem; font-size: .84rem; color: var(--text-color);
+}
+.bji-mode {
+    display: flex; gap: .6rem; align-items: flex-start; margin-top: .5rem; cursor: pointer;
+    padding: .5rem .65rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--card-bg-color);
+}
+.bji-mode input { margin-top: .25rem; }
+.bji-mode small { display: block; color: var(--subtle-text-color); }
+
+/* ── Import a folder (BundleFolderImport.js): opened from the structure editor ── */
+.bfi-title { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+.bfi-title__icon {
+    width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0d6efd, #0a58ca); color: #fff; font-size: 1.1rem;
+}
+.bfi-bar { display: flex; align-items: center; gap: .8rem; margin-bottom: .6rem; }
+.bfi-views { display: flex; gap: .25rem; padding: 0 1rem; border-bottom: 1px solid var(--border-color); }
+.bfi-view {
+    display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .9rem; margin-bottom: -1px;
+    border: 0; border-bottom: 2px solid transparent; background: none; color: var(--subtle-text-color); font-size: .85rem; font-weight: 600;
+}
+.bfi-view:hover { color: var(--text-color); }
+.bfi-view--on { color: #0d6efd; border-bottom-color: #0d6efd; }
+.bfi-view__n { padding: 0 .45rem; border-radius: 999px; background: var(--light-bg-color); font-size: .72rem; }
+.bfi-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--light-bg-color); border: 1px solid var(--border-color); flex-shrink: 0; }
+.bfi-seg button {
+    display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .75rem; border: 0; border-radius: 8px;
+    background: none; color: var(--subtle-text-color); font-size: .8rem; font-weight: 600;
+}
+.bfi-seg button b { font-weight: 700; color: var(--text-color); }
+.bfi-seg button.on { background: var(--card-bg-color); color: #0d6efd; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.bfi-seg button:disabled { opacity: .45; }
+.bfi-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
+.bfi-chip {
+    display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .7rem; border-radius: 999px;
+    border: 1px solid var(--border-color); background: var(--card-bg-color); color: var(--subtle-text-color); font-size: .76rem;
+}
+.bfi-chip b { color: var(--text-color); }
+.bfi-chip:disabled { opacity: .4; }
+.bfi-chip--on { border-color: #0d6efd; background: rgba(13, 110, 253, .08); color: #0d6efd; }
+.bfi-chip--create.bfi-chip--on   { border-color: #198754; background: rgba(25, 135, 84, .1); color: #198754; }
+.bfi-chip--existing.bfi-chip--on { border-color: #997404; background: rgba(255, 193, 7, .14); color: #997404; }
+.bfi-chip--invalid.bfi-chip--on  { border-color: #dc3545; background: rgba(220, 53, 69, .08); color: #dc3545; }
+.bfi-list__head {
+    display: flex; align-items: center; gap: .8rem; padding: .5rem .8rem;
+    background: var(--light-bg-color); border-bottom: 1px solid var(--border-color);
+}
+.bfi-list__hint { margin-left: auto; font-size: .74rem; color: var(--subtle-text-color); }
+.bfi-more {
+    display: block; width: 100%; padding: .6rem; border: 0; border-top: 1px solid var(--border-color);
+    background: var(--light-bg-color); color: #0d6efd; font-size: .8rem; font-weight: 600;
+}
+.bfi-st--bad { background: rgba(220, 53, 69, .08); color: #dc3545; }
+.bfi-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; margin-bottom: .7rem; font-size: .78rem; color: var(--subtle-text-color); }
+.bfi-legend i { font-size: .5rem; margin-right: .35rem; vertical-align: middle; }
+.bfi-legend b { color: var(--text-color); margin-left: .2rem; }
+.bfi-legend .bfi-tn--new i { color: #198754; }
+.bfi-legend .bfi-tn--updated i { color: #0d6efd; }
+.bfi-legend .bfi-tn--linked i { color: #997404; }
+.bfi-legend .bfi-tn--stays i { color: #6f42c1; }
+.bfi-legend .bfi-tn--existing i { color: var(--border-color); }
+.bfi-tree {
+    border: 1px solid var(--border-color); border-radius: 12px; padding: .5rem .4rem;
+    max-height: 55vh; overflow: auto; background: var(--card-bg-color);
+}
+.bfi-tn__row {
+    display: flex; align-items: center; gap: .4rem; padding: .22rem .5rem; border-radius: 6px;
+    font-size: .82rem; color: var(--subtle-text-color); cursor: default; white-space: nowrap;
+}
+.bfi-tn__row:hover { background: var(--light-bg-color); }
+.bfi-tn__chev { width: 12px; font-size: .62rem; transition: transform .15s; cursor: pointer; flex-shrink: 0; }
+.bfi-tn__chev--open { transform: rotate(90deg); }
+.bfi-tn__icon { width: 16px; text-align: center; font-size: .8rem; flex-shrink: 0; }
+.bfi-tn__row .fa-folder, .bfi-tn__row .fa-folder-open { color: #f0ad4e; }
+.bfi-tn__name { overflow: hidden; text-overflow: ellipsis; }
+.bfi-tn__children { margin-left: 1.05rem; padding-left: .35rem; border-left: 1px dashed var(--border-color); }
+.bfi-tn__count { font-size: .68rem; font-weight: 700; color: #198754; }
+.bfi-tn__tag { margin-left: auto; padding: 0 .5rem; border-radius: 999px; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.bfi-tn--new .bfi-tn__name, .bfi-tn--updated .bfi-tn__name, .bfi-tn--linked .bfi-tn__name,
+.bfi-tn--stays .bfi-tn__name, .bfi-tn--replaced .bfi-tn__name { color: var(--text-color); font-weight: 600; }
+.bfi-tn--new .bfi-tn__tag      { background: rgba(25, 135, 84, .12); color: #198754; }
+.bfi-tn--updated .bfi-tn__tag,
+.bfi-tn--replaced .bfi-tn__tag { background: rgba(13, 110, 253, .12); color: #0d6efd; }
+.bfi-tn--linked .bfi-tn__tag   { background: rgba(255, 193, 7, .18); color: #997404; }
+.bfi-tn--stays .bfi-tn__tag    { background: rgba(111, 66, 193, .12); color: #6f42c1; }
+.bfi-check-all { display: inline-flex; align-items: center; gap: .45rem; font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; margin: 0; }
+.bfi-search {
+    flex: 1; display: flex; align-items: center; gap: .5rem; padding: .35rem .75rem;
+    border: 1px solid var(--border-color); border-radius: 999px; background: var(--card-bg-color);
+}
+.bfi-search i { color: var(--subtle-text-color); font-size: .8rem; }
+.bfi-search input { flex: 1; border: 0; outline: 0; background: none; color: var(--text-color); font-size: .82rem; }
+.bfi-list { border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; }
+.bfi-row + .bfi-row { border-top: 1px solid var(--border-color); }
+.bfi-row__head { display: flex; align-items: center; gap: .65rem; padding: .55rem .8rem; background: var(--card-bg-color); }
+.bfi-row--off .bfi-row__title { color: var(--subtle-text-color); }
+.bfi-row__main {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start;
+    border: 0; background: none; padding: 0; color: var(--text-color); text-align: left;
+}
+.bfi-row__title { font-weight: 600; font-size: .85rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bfi-row__path { color: var(--subtle-text-color); font-size: .72rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bfi-row__chev { color: var(--subtle-text-color); font-size: .75rem; transition: transform .15s; }
+.bfi-row__chev--open { transform: rotate(180deg); }
+.bfi-row__err { padding: 0 .8rem .5rem 3.2rem; color: #dc3545; font-size: .74rem; background: var(--card-bg-color); }
+.bfi-row__body { padding: .8rem; background: var(--light-bg-color); }
+.bfi-row__excerpt {
+    margin: 0; padding: .8rem 1rem; max-height: 260px; overflow: auto; white-space: pre-wrap;
+    font-size: .76rem; background: var(--light-bg-color); color: var(--text-color);
+}
+.bfi-fmt {
+    flex-shrink: 0; min-width: 52px; text-align: center; padding: .1rem .45rem; border-radius: 6px;
+    font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+    background: rgba(13, 110, 253, .1); color: #0d6efd;
+}
+.bfi-fmt--file { background: rgba(108, 117, 125, .14); color: var(--subtle-text-color); }
+.bfi-st {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap;
+    padding: .12rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 600;
+}
+.bfi-st--create   { background: rgba(25, 135, 84, .12); color: #198754; }
+.bfi-st--update   { background: rgba(13, 110, 253, .12); color: #0d6efd; }
+.bfi-st--existing { background: rgba(255, 193, 7, .18); color: #997404; }
+.bfi-st--invalid  { background: rgba(220, 53, 69, .12); color: #dc3545; }
+.bfi-st--in, .bfi-st--file { background: rgba(108, 117, 125, .14); color: var(--subtle-text-color); }
+.bfi-empty {
+    display: flex; flex-direction: column; align-items: center; gap: .7rem; text-align: center;
+    padding: 2.5rem 1rem; color: var(--subtle-text-color); font-size: .88rem;
+}
+.bfi-empty > i { font-size: 1.8rem; }
+.bfi-empty--error > i { color: #dc3545; }
+.bfi-empty--small { padding: 1.2rem; }
+
+/* the import running (background job), then its summary */
+.bfi-job { padding: .5rem .25rem; }
+.bfi-job__head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.2rem; }
+.bfi-job__icon {
+    width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 1.3rem;
+    background: rgba(13, 110, 253, .1); color: #0d6efd;
+}
+.bfi-job__icon--done { background: rgba(25, 135, 84, .12); color: #198754; }
+.bfi-job__icon--failed, .bfi-job__icon--cancelled { background: rgba(220, 53, 69, .1); color: #dc3545; }
+.bfi-job__title { font-weight: 700; font-size: 1.05rem; color: var(--text-color); }
+.bfi-job__sub { font-size: .84rem; color: var(--subtle-text-color); margin-top: .15rem; }
+.bfi-job__bar { height: 10px; border-radius: 999px; background: var(--light-bg-color); overflow: hidden; border: 1px solid var(--border-color); }
+.bfi-job__bar > div { height: 100%; border-radius: 999px; transition: width .6s ease; background: linear-gradient(90deg, #0d6efd, #0a58ca); }
+.bfi-job__bar > .bfi-job__fill--pending { animation: bfi-pulse 1.2s ease-in-out infinite; }
+.bfi-job__bar > .bfi-job__fill--failed, .bfi-job__bar > .bfi-job__fill--cancelled { background: #dc3545; }
+@keyframes bfi-pulse { 50% { opacity: .4; } }
+.bfi-job__count { margin-top: .45rem; font-size: .82rem; color: var(--subtle-text-color); }
+.bfi-job__count strong { color: var(--text-color); }
+.bfi-job__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .6rem; margin-top: 1rem; }
+.bfi-job__stat {
+    padding: .75rem .9rem; border-radius: 12px; border: 1px solid var(--border-color); background: var(--card-bg-color);
+    display: flex; flex-direction: column; gap: .1rem;
+}
+.bfi-job__stat strong { font-size: 1.4rem; line-height: 1.1; color: var(--text-color); }
+.bfi-job__stat span { font-size: .75rem; color: var(--subtle-text-color); }
+.bfi-job__stat--green strong { color: #198754; }
+.bfi-job__stat--blue strong { color: #0d6efd; }
+.bfi-job__stat--gold strong { color: #997404; }
+.bfi-job__stat--red strong { color: #dc3545; }
+.bfi-job__skipped { margin-top: .8rem; font-size: .8rem; }
+.bfi-job__skipped summary { cursor: pointer; color: var(--subtle-text-color); }
+.bfi-job__skipped div { padding: .2rem 0 .2rem 1rem; color: var(--text-color); }

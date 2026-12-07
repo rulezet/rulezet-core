@@ -303,9 +303,9 @@ export default {
         layoutUrl:   { type: String, default: '' },
     },
 
-    emits: ['tree-saved', 'tree-ready'],
+    emits: ['tree-saved', 'tree-ready', 'import-folder'],
 
-    expose: ['addRules', 'setPreview', 'focusRule'],
+    expose: ['addRules', 'setPreview', 'focusRule', 'saveNow', 'loadTree'],
 
     template: `
     <div class="bse-wrapper" :class="{ 'bse-wrapper--grid': gridMode, 'bse-wrapper--layout-editing': layoutEditing }"
@@ -319,6 +319,10 @@ export default {
                 <i class="fas fa-check-circle"></i>Saved {{ lastSavedAt }}
             </span>
             <div class="bse-head__actions">
+                <button class="bse-layout-btn" @click="$emit('import-folder')"
+                        title="Add the rules and files of a folder on your computer">
+                    <i class="fas fa-folder-open"></i>Import a folder
+                </button>
                 <button v-if="gridMode" class="bse-layout-btn" :class="{ 'bse-layout-btn--active': layoutEditing }"
                         @click="toggleLayoutEditing"
                         :title="layoutEditing ? 'Back to editing the bundle' : 'Move, resize, show or hide the panels'">
@@ -451,6 +455,10 @@ export default {
                                 <button class="bse-action-btn" title="Create File"
                                     @click="prepareTarget(treeData, 'file')">
                                     <i class="fas fa-file-code"></i>
+                                </button>
+                                <button class="bse-action-btn" title="Import a folder from your computer"
+                                    @click="$emit('import-folder')">
+                                    <i class="fas fa-folder-open"></i>
                                 </button>
                             </div>
                         </div>
@@ -955,7 +963,7 @@ export default {
         // Manual save: cancel any pending auto-save then save immediately
         function saveNow() {
             clearTimeout(autoSaveTimer)
-            saveStructure()
+            return saveStructure()
         }
 
         // Traverse treeData and set content on the node matching id
@@ -1545,7 +1553,7 @@ export default {
             editorModeFor, docIcon, RULE_ICON,
             confirmAddFolder, confirmAddFile, cancelCreation,
             beginRename, confirmRename, cancelRename,
-            beginDelete, saveStructure, saveNow, onContentChange,
+            beginDelete, saveStructure, saveNow, loadTree, onContentChange,
             addRules, setPreview, focusRule,
             onExternalDropOnFolder, onRootDragOver, onRootDragLeave, onRootDrop, onTreeSortEnd,
             multiSelected, toggleMultiSelect, clearMultiSelect,
