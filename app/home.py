@@ -928,9 +928,8 @@ def UpdateVulnerabilities():
 @home_blueprint.route('/admin/similar_rules', methods=['GET'])
 @login_required
 def similar_rules():
-    if not current_user.is_admin():
-        return render_template('access_denied.html')
-    return render_template('admin/similar_rule_update.html')
+    """Moved: Rule actions › Similar rules (pairs, history, scans)."""
+    return redirect('/rule-actions/?module=similar')
 
 @home_blueprint.route("/history_logo")
 def history_logo() -> render_template:

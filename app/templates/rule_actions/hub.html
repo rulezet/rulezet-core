@@ -14,6 +14,11 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule_actions/hub.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/help-tip.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/collection-picker.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/chart-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/diff-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/report-modal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/similarity/duplicate-table.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/account/user-picker.css') }}">
 {% endblock %}
 
@@ -177,6 +182,25 @@
         </div>
     </div>
 
+    <!-- ══ 4 · Stats & history of the chosen module ═════════════════════════ -->
+    <div v-if="current && hasPanel" class="card border-0 shadow-sm rounded-3 mb-4 bpf-card" :style="{ '--brand': current.color }">
+        <div class="card-body p-4">
+            <div class="bpf-section-header mb-4">
+                <div class="bpf-section-icon"><span>4</span></div>
+                <div>
+                    <div class="bpf-section-title"><i :class="current.icon" class="me-2 bpf-brand"></i>[[ current.label ]] — stats &amp; history
+                        <help-tip title="Stats & history" :width="320"
+                            text="What this module has done: its figures and its past runs (yours; administrators see everyone's). Each run opens on its job page."></help-tip>
+                    </div>
+                    <div class="bpf-section-sub">Figures and past runs of this module.</div>
+                </div>
+            </div>
+            <quality-panel v-if="module === 'quality'" :csrf-token="csrfToken"></quality-panel>
+            <similar-panel v-else-if="module === 'similar'" :csrf-token="csrfToken"></similar-panel>
+            <job-history-panel v-else :key="module" :job-types="current.job_types" :csrf-token="csrfToken"></job-history-panel>
+        </div>
+    </div>
+
 </div>
 {% endblock %}
 
@@ -191,6 +215,9 @@ import MalwareDetector from '/static/js/admin/malwareDetector.js'
 import RuleList from '/static/js/rule/ruleList.js'
 import { TagsModule, DeleteModule, ExportModule, FolderModule } from '/static/js/rule_actions/userModules.js'
 import { QualityModule, OwnershipModule, AiAnalysisModule, SimilarModule } from '/static/js/rule_actions/jobModules.js'
+import QualityPanel from '/static/js/rule_actions/panels/qualityPanel.js'
+import SimilarPanel from '/static/js/rule_actions/panels/similarPanel.js'
+import JobHistoryPanel from '/static/js/rule_actions/panels/jobHistoryPanel.js'
 import HelpTip from '/static/js/components/help-tip.js'
 import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js'
 import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
@@ -201,6 +228,7 @@ const parseableFields    = {{ parseable_fields | tojson | safe }};
 const importedTagFormats = {{ imported_tag_formats | tojson | safe }};
 const metadataFormats    = {{ metadata_formats | tojson | safe }};
 const csrfToken          = '{{ csrf_token() }}';
+window.RA_USER_ID        = {{ current_user.id }};   // export of My rules by filters (userModules.js)
 
 // The modules this user may use (setting rule_actions.modules, filtered on the server by role)
 const MODULES = {{ modules | tojson }};
@@ -225,6 +253,9 @@ createApp({
         'ownership-module': OwnershipModule,
         'ai-analysis-module': AiAnalysisModule,
         'similar-module': SimilarModule,
+        'quality-panel': QualityPanel,
+        'similar-panel': SimilarPanel,
+        'job-history-panel': JobHistoryPanel,
         'help-tip': HelpTip,
         'tags-displays-list': TagsDisplaysList,
         'vulnerability-displays-list': VulnerabilityDisplaysList,
@@ -284,6 +315,9 @@ createApp({
         const module = ref(modules.some(m => m.key === params.get('module')) ? params.get('module')
                            : (modules.length === 1 ? modules[0].key : null));
         const current = computed(() => modules.find(m => m.key === module.value) || null);
+        // card 4: a module with its own panel, or with background jobs to list
+        const hasPanel = computed(() => !!current.value && (['quality', 'similar'].includes(current.value.key)
+                                                            || (current.value.job_types || []).length > 0));
         function selectModule(key) {
             module.value = key;
             const url = new URL(window.location.href);
@@ -302,7 +336,7 @@ createApp({
         return {
             USER_MODULES, canLiftAiCaps, extraFilters, fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
             scope, scopeKey, pickerOpen, isAllRules, isPicked, onSend, resetScope, mineScope,
-            modules, groups, module, current, selectModule,
+            modules, groups, module, current, hasPanel, selectModule,
             resumeJobUuid, onJobUuidChanged,
         };
     }

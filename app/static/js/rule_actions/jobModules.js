@@ -55,10 +55,7 @@ export const QualityModule = {
     },
     template: `
 <div>
-  <p class="text-muted small mb-0">
-    The score is computed again for each rule. Figures, the full report and the run history are on
-    <a href="/rule/quality/admin" target="_blank">Admin → Quality Score</a>.
-  </p>
+  <p class="text-muted small mb-0">The score is computed again for each rule. Figures and past runs: below.</p>
   ${LAUNCH('Compute', 'fa-gauge-high')}
 </div>`,
 }
@@ -146,15 +143,22 @@ export const SimilarModule = {
     props: scopeProps,
     emits: ['notify'],
     setup(props, { emit }) {
-        const r = useResolved('similar', props, { needIds: true })
+        const r = useResolved('similar', props)
         const busy = ref(false)
+        // every rule, nothing filtered: the whole-instance scan (mode "all"), as before;
+        // otherwise the rules counted for the scope (at most `max`)
+        const wholeInstance = () => props.scope.rule_ids === 'ALL' && !(props.scope.filters && Object.values(props.scope.filters).some(v => v))
         async function launch() {
+            if (!wholeInstance() && !r.ids.value.length) {
+                emit('notify', 'Too many rules for a partial scan — narrow them down, or use All rules.', 'warning-subtle'); return
+            }
             busy.value = true
             try {
+                const body = wholeInstance() ? { mode: 'all', selected_ids: [] } : { mode: 'partial', selected_ids: r.ids.value }
                 const res = await fetch('/rule/similar_rules/update', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': props.csrfToken },
-                    body: JSON.stringify({ mode: 'partial', selected_ids: r.ids.value }),
+                    body: JSON.stringify(body),
                 })
                 const d = await res.json()
                 if (res.status === 201 && d.session_uuid) window.location.href = `/rule/similar_loading/${d.session_uuid}`
@@ -165,14 +169,11 @@ export const SimilarModule = {
     },
     template: `
 <div>
-  <p class="text-muted small mb-0">
-    Opens the similarity session once it starts. Whole-instance scans and the history are on
-    <a href="/admin/similar_rules" target="_blank">Admin → Similar rules</a>.
-  </p>
+  <p class="text-muted small mb-0">Opens the similarity session once it starts. Pairs found, scans and history: below.</p>
   <div v-if="error" class="alert alert-warning small mb-0 mt-3"><i class="fa-solid fa-circle-info me-2"></i>[[ error ]]</div>
   <div v-else class="ra-launch mt-3">
     <div class="ra-launch__text"><i class="fa-solid fa-list-check me-2"></i>[[ summary ]]</div>
-    <button class="btn btn-primary btn-sm rounded-pill px-4" :disabled="busy || loading || !ids.length" @click="launch">
+    <button class="btn btn-primary btn-sm rounded-pill px-4" :disabled="busy || loading || !count" @click="launch">
       <i class="fa-solid me-1" :class="busy ? 'fa-spinner fa-spin' : 'fa-clone'"></i>Compare
     </button>
   </div>

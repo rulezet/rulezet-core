@@ -43,3 +43,14 @@ with `module_allowed(user, key)` — the browser's list is never trusted.
 4. Undo: undoable jobs keep the value before the change (`rule_action_batch`), "Undo" in My Jobs.
 
 Workflows (scheduled tasks) keep their own rule selection.
+
+## One section (2026-12-07)
+
+The pages Duplicates (`/admin/similar_rules`), Quality Score (`/rule/quality/admin`) and Bulk Tag
+(`/rule/bulk_tag`) are gone: their URLs redirect to their module, their menu entries are removed.
+Each module now has a 4th card, "Stats & history": `panels/qualityPanel.js` (figures, distribution,
+run history, Analyze all / Reset all), `panels/similarPanel.js` (running scans, pairs found, scan
+history, Scan new rules only), and `panels/jobHistoryPanel.js` for every module with `job_types`
+(its recent runs). Tag managers (rule.tag_any) tag any rule: `scope_any_permission`.
+AI → Rule analysis stays in the AI section (agent settings, requests).
+

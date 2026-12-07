@@ -43,6 +43,15 @@ def _user_may(user, m: dict) -> bool:
     return not perm or user.has_permission(perm)
 
 
+def own_only(user, m: dict) -> bool:
+    """Is this module limited to the user's own rules? (scope "own", not an admin, and not holding
+    the module's scope_any_permission — e.g. rule.tag_any lets a Tag manager tag any rule)"""
+    if m.get('scope') != 'own' or user.is_admin():
+        return False
+    lift = m.get('scope_any_permission')
+    return not (lift and user.has_permission(lift))
+
+
 def module_allowed(user, key: str) -> bool:
     """May this user run this module now (exists, switched on, right role)?"""
     m = get_module(key)
@@ -51,7 +60,7 @@ def module_allowed(user, key: str) -> bool:
 
 def modules_for(user) -> list[dict]:
     """The modules this user may use, in the setting's order — only what the page shows."""
-    keep = ('key', 'group', 'scope', 'label', 'icon', 'color', 'text', 'help')
+    keep = ('key', 'group', 'scope', 'label', 'icon', 'color', 'text', 'help', 'job_types')
     return [{k: m.get(k) for k in keep} for m in _modules() if _user_may(user, m)]
 
 
@@ -77,7 +86,7 @@ def scope_filters(user, key: str, rule_ids, filters=None) -> tuple[dict | None, 
     m = get_module(key)
     if not m or not _user_may(user, m):
         return None, 'This module is switched off or not available to you.'
-    own = m.get('scope') == 'own' and not user.is_admin()
+    own = own_only(user, m)
     if rule_ids == 'MINE':
         return {'user_id': user.id}, None
     if rule_ids == 'ALL':
@@ -127,7 +136,7 @@ def resolve_rule_ids(user, key: str, rule_ids) -> tuple[list[int] | None, int, s
         return None, 0, f'At most {MAX_RULES:,} rules at once.'
     q = _active().filter(Rule.id.in_(set(rule_ids)))
     total = None
-    if m.get('scope') == 'own' and not user.is_admin():
+    if own_only(user, m):
         total = q.count()
         q = q.filter(Rule.user_id == user.id)
     ids = [i for (i,) in q.with_entities(Rule.id).order_by(Rule.id).all()]

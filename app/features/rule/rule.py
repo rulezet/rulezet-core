@@ -6838,10 +6838,8 @@ def similarity():
 @rule_blueprint.route('/bulk_tag', methods=['GET'])
 @login_required
 def bulk_tag():
-    if current_user.is_admin() or current_user.has_permission('rule.tag_any'):
-        return render_template('jobs/bulk_tag.html')
-    else:
-        return render_template('access_denied.html'), 403
+    """Moved: Rule actions › Add / remove tags (Tag managers tag any rule there)."""
+    return redirect('/rule-actions/?module=tags')
 
 
 # ── Rule Scope (environment / "works for me") ─────────────────────────────────

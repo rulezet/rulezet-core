@@ -145,15 +145,30 @@ export const ExportModule = {
     props: scopeProps,
     emits: ['notify'],
     setup(props) {
-        const r = useResolved('export', props, { needIds: true })
-        const view = ref('download')
+        const r = useResolved('export', props)
+        const view = ref('main')
+        // the export window only follows start-view when it changes (and goes back to its main
+        // view when closed): through 'main' first, so Download / Add to bundle open where asked
         async function open(v) {
+            view.value = 'main'
+            await nextTick()
             view.value = v
             await nextTick()
             const el = document.getElementById('ra-export-modal')
             if (el) bootstrap.Modal.getOrCreateInstance(el).show()
         }
-        return { ...r, view, open }
+        // more rules than ids can carry: the export reads the same filters as the rules list
+        const filterQuery = computed(() => {
+            const q = new URLSearchParams()
+            if (props.scope.rule_ids === 'MINE') q.set('user_id', window.RA_USER_ID)
+            for (const [k, v] of Object.entries(props.scope.filters || {})) {
+                if (v === null || v === '' || v === false) continue
+                q.set(k === 'format' ? 'rule_type' : k, v === true ? 'true' : v)
+            }
+            return q.toString()
+        })
+        const useIds = computed(() => r.ids.value.length > 0)
+        return { ...r, view, open, filterQuery, useIds }
     },
     template: `
 <div>
@@ -161,16 +176,16 @@ export const ExportModule = {
   <div v-else class="ra-launch">
     <div class="ra-launch__text"><i class="fa-solid fa-list-check me-2"></i>[[ summary ]]</div>
     <div class="d-flex gap-2">
-      <button class="btn btn-outline-primary btn-sm rounded-pill px-3" :disabled="loading || !ids.length" @click="open('bundle')">
+      <button class="btn btn-outline-primary btn-sm rounded-pill px-3" :disabled="loading || !count" @click="open('bundle')">
         <i class="fa-solid fa-layer-group me-1"></i>Add to bundle
       </button>
-      <button class="btn btn-primary btn-sm rounded-pill px-4" :disabled="loading || !ids.length" @click="open('download')">
+      <button class="btn btn-primary btn-sm rounded-pill px-4" :disabled="loading || !count" @click="open('download')">
         <i class="fa-solid fa-download me-1"></i>Download
       </button>
     </div>
   </div>
-  <rule-export-action v-if="ids.length" :key="view + ids.length" :rule-ids="ids" :total-rules="ids.length"
-      :csrf-token="csrfToken" :current-user-is-authenticated="true" :start-view="view" modal-id="ra-export-modal">
+  <rule-export-action v-if="count" :key="count" :show-button="false" :rule-ids="useIds ? ids : null" :filter-query="useIds ? null : filterQuery" :total-rules="count"
+      :csrf-token="csrfToken" current-user-is-authenticated="True" :start-view="view" modal-id="ra-export-modal">
   </rule-export-action>
 </div>`,
 }
