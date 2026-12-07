@@ -1701,7 +1701,7 @@
                                         <option v-for="c in savedConfigs[opt.config_type] || []" :key="c.id" :value="c.id">[[ c.name ]]</option>
                                     </select>
                                     <p v-if="savedConfigs[opt.config_type] && !savedConfigs[opt.config_type].length" class="text-muted small mt-1 mb-0">
-                                        No saved config yet — create one on <a href="/account/admin/bulk_parse_fields" target="_blank">Bulk Parse Fields</a>.
+                                        No saved config yet — create one on <a href="/rule-actions/?module=platforms" target="_blank">Rule actions → Platform tags</a>.
                                     </p>
                                 </template>
                                 <template v-else>

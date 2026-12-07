@@ -1400,33 +1400,20 @@ def admin():
 @account_blueprint.route('/admin/bulk_parse_fields', methods=['GET'])
 @login_required
 def bulk_parse_fields_page():
-    # Full admins get both tabs (Base Fields + Platform Tags). A Tag manager
-    # (rule.tag_any, non-admin) only ever sees the Platform Tags tab — the
-    # Base Fields tool and the admin quick-nav stay admin-only.
-    is_admin = current_user.is_admin()
-    if not is_admin and not current_user.has_permission('rule.tag_any'):
-        from flask import abort
-        abort(403)
-    from app.features.rule.field_parser_core import FIELD_META, PARSEABLE_FIELD_KEYS
-    imported_tag_formats = []
-    if is_admin:
-        from app.features.tags.imported_tags_core import FORMAT_TAG_SOURCES, format_rule_counts
-        counts = format_rule_counts()
-        imported_tag_formats = [{'format': fmt, 'where': where, 'rules': counts.get(fmt, 0)}
-                                for fmt, where in FORMAT_TAG_SOURCES.items()]
-    metadata_formats = []
-    if is_admin:
-        from app.features.rule.rule_metadata_core import FORMAT_METADATA_SOURCES, format_rule_counts as metadata_counts
-        counts = metadata_counts()
-        metadata_formats = [{'format': fmt, 'rules': n,
-                             'where': FORMAT_METADATA_SOURCES.get(fmt, 'well-known "# key: value" header comments')}
-                            for fmt, n in sorted(counts.items(), key=lambda kv: -kv[1])]
-    return render_template('admin/bulk_parse_fields.html',
-                           field_meta=FIELD_META,
-                           parseable_fields=PARSEABLE_FIELD_KEYS,
-                           imported_tag_formats=imported_tag_formats,
-                           metadata_formats=metadata_formats,
-                           is_admin=is_admin)
+    """Moved to the Rule actions page — old links and bookmarks land on the same module."""
+    from flask import redirect
+    args = request.args.to_dict()
+    if 'module' not in args:
+        args['module'] = 'platforms' if (args.get('job') or not current_user.is_admin()) else 'fields'
+    return redirect(url_for('rule_actions.hub', **args))
+
+
+def _module_refused(key):
+    """403 JSON when the Rule actions module `key` is switched off or not for this user, else None."""
+    from app.features.rule_actions.rule_actions_core import module_allowed
+    if module_allowed(current_user, key):
+        return None
+    return jsonify({'success': False, 'message': 'This module is switched off or not available to you.'}), 403
 
 
 @account_blueprint.route('/admin/bulk_parse_fields/test_extract', methods=['POST'])
@@ -1438,6 +1425,9 @@ def bulk_parse_fields_test_extract():
     whichever the field is currently configured with), so what you see here
     is guaranteed to match what the job would extract.
     """
+    refused = _module_refused('fields')
+    if refused:
+        return refused
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Admin only'}), 403
     from app.features.rule.field_parser_core import locate_field_match
@@ -1459,6 +1449,9 @@ def bulk_parse_fields_test_extract():
 @account_blueprint.route('/admin/bulk_parse_fields/trigger', methods=['POST'])
 @login_required
 def bulk_parse_fields_trigger():
+    refused = _module_refused('fields')
+    if refused:
+        return refused
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Admin only'}), 403
     from app.features.jobs.jobs_core import create_job
@@ -1498,6 +1491,9 @@ def bulk_parse_fields_trigger_platform_tags():
     scanning, since a tag could still be deleted in the gap between this
     request and the job actually running.
     """
+    refused = _module_refused('platforms')
+    if refused:
+        return refused
     if not current_user.is_admin() and not current_user.has_permission('rule.tag_any'):
         return jsonify({'success': False, 'message': 'Admin or Tag manager only'}), 403
     from app.features.jobs.jobs_core import create_job
@@ -1549,6 +1545,9 @@ def bulk_parse_fields_trigger_platform_tags():
 def bulk_parse_fields_imported_tags_preview():
     """Live preview for the Imported Tags tab: the exact extraction the job
     (and every new rule) uses, on pasted rule content."""
+    refused = _module_refused('imported')
+    if refused:
+        return refused
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Admin only'}), 403
     from app.features.tags.imported_tags_core import extract_native_tags, FORMAT_TAG_SOURCES
@@ -1568,6 +1567,9 @@ def bulk_parse_fields_trigger_imported_tags():
     """Queue the `import_native_tags` job: re-parse existing rules of the
     selected formats and attach their author's tags as public Imported tags
     owned by the admin launching it (GitHub #70)."""
+    refused = _module_refused('imported')
+    if refused:
+        return refused
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Admin only'}), 403
     from app.features.jobs.jobs_core import create_job
@@ -1603,6 +1605,9 @@ def bulk_parse_fields_trigger_imported_tags():
 @login_required
 def bulk_parse_fields_rule_metadata_preview():
     """Live preview for the References & metadata tab: the exact extraction every rule gets."""
+    refused = _module_refused('metadata')
+    if refused:
+        return refused
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Admin only'}), 403
     from app.features.rule.rule_metadata_core import extract_rule_metadata, display_metadata
@@ -1621,6 +1626,9 @@ def bulk_parse_fields_rule_metadata_preview():
 def bulk_parse_fields_trigger_rule_metadata():
     """Queue the `reparse_rule_metadata` job: read references and other metadata again from
     the text of existing rules (only those two columns are written)."""
+    refused = _module_refused('metadata')
+    if refused:
+        return refused
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Admin only'}), 403
     from app.features.jobs.jobs_core import create_job
@@ -1650,6 +1658,9 @@ def bulk_parse_fields_trigger_rule_metadata():
 def bulk_parse_fields_trigger_malware():
     """Queue the `detect_rule_malware` job: look again for malware families and tools
     (setting rule.malware_families) in every rule — only Rule.malware is written."""
+    refused = _module_refused('malware')
+    if refused:
+        return refused
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Admin only'}), 403
     from app.features.jobs.jobs_core import create_job
@@ -1676,6 +1687,9 @@ def bulk_parse_fields_trigger_malware():
 @login_required
 def bulk_parse_fields_malware_try():
     """What the detection finds in a pasted title / description (nothing saved)."""
+    refused = _module_refused('malware')
+    if refused:
+        return refused
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Admin only'}), 403
     from app.features.rule.malware_core import detect_malware, malware_badges, encode_malware
@@ -1688,6 +1702,9 @@ def bulk_parse_fields_malware_try():
 @login_required
 def bulk_parse_fields_malware_stats():
     """Rules naming a malware family / tool, per kind and top families (grouped on the stored column)."""
+    refused = _module_refused('malware')
+    if refused:
+        return refused
     if not current_user.is_admin():
         return jsonify({'success': False, 'message': 'Admin only'}), 403
     from app.features.rule.rule_core import get_malware_usage_with_filter, _active

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% import 'macros/admin_nav.html' as anav %}
-{% block title %}Bulk Field Parser — Rulezet{% endblock %}
+{% block title %}Rule actions — Rulezet{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/theme-bridge.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/rule_metadata.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/ruleMetadataExtractor.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/malwareDetector.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin/bulkParseFields.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule_actions/hub.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/help-tip.css') }}">
 {% endblock %}
 
@@ -20,45 +20,30 @@
 
     <!-- Banner -->
     <div class="explorer-banner mb-4">
-        <i class="fa-solid fa-wand-magic-sparkles banner-watermark"></i>
+        <i class="fa-solid fa-layer-group banner-watermark"></i>
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb mb-0" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.03em;">
                 <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
-                <li class="breadcrumb-item active text-muted" aria-current="page">{% if is_admin %}Bulk Field Parser{% else %}Platform Tags{% endif %}</li>
+                <li class="breadcrumb-item active text-muted" aria-current="page">Rule actions</li>
             </ol>
         </nav>
         <div class="d-flex align-items-center gap-3 mb-3">
-            <div class="banner-icon">
-                <i class="fa-solid fa-wand-magic-sparkles"></i>
-            </div>
-            <div>
-                <h2 class="fw-bold mb-1">{% if is_admin %}Bulk Field Parser{% else %}Platform Tags{% endif %}</h2>
-                <div class="banner-accent"></div>
-            </div>
+            <div class="banner-icon"><i class="fa-solid fa-layer-group"></i></div>
+            <div><h2 class="fw-bold mb-1">Rule actions</h2><div class="banner-accent"></div></div>
         </div>
-        {% if is_admin %}
         <p class="text-muted mb-0" style="max-width:680px;font-size:.95rem;">
-            One place to re-read rules in bulk: pick the rules, pick what to extract
-            (fields and CVEs, platform tags, imported tags, references &amp; metadata, malware &amp; tools),
-            then launch — every module runs as a background job you can follow here or in My Jobs.
+            One place to act on rules in bulk: pick the rules, pick a module, then launch.
+            You only see the modules your role allows; each one runs as a background job you can follow here or in My Jobs.
         </p>
-        {% else %}
-        <p class="text-muted mb-0" style="max-width:680px;font-size:.95rem;">
-            Detect the platform(s) a rule targets from its title/description/content
-            and tag it automatically, using a saved pattern config.
-        </p>
-        {% endif %}
     </div>
 
-    {% if is_admin %}
     <div class="d-flex align-items-center gap-2 mb-3">
-        {{ anav.admin_nav_toggle() }}
+        {% if is_admin %}{{ anav.admin_nav_toggle() }}{% endif %}
         <a href="/jobs/list" class="btn btn-primary btn-sm shadow-sm fw-bold rounded-pill px-4 ms-auto">
             <i class="fas fa-tasks me-2"></i>My Jobs
         </a>
     </div>
-    {{ anav.admin_nav_panel('bulk_parse_fields') }}
-    {% endif %}
+    {% if is_admin %}{{ anav.admin_nav_panel('rule_actions') }}{% endif %}
 
     <!-- ══ 1 · Rules ══════════════════════════════════════════════════════ -->
     <div class="card border-0 shadow-sm rounded-3 mb-4 bpf-card">
@@ -109,15 +94,17 @@
             <div class="bpf-section-header mb-3">
                 <div class="bpf-section-icon"><span>2</span></div>
                 <div>
-                    <div class="bpf-section-title">What to extract
+                    <div class="bpf-section-title">Action
                         <help-tip title="Modules" :width="340"
-                            text="Each module reads something from the rules' text and writes it in Rulezet. It runs as a background job: follow it here or in My Jobs, the page can be closed. Hover the ? of a module for what it changes."></help-tip>
+                            text="Each module acts on the rules above and runs as a background job: follow it here or in My Jobs, the page can be closed. Only the modules your role allows are listed — an administrator switches modules on or off in Admin → Configuration (rule_actions.modules). Hover the ? of a module for what it changes."></help-tip>
                     </div>
                     <div class="bpf-section-sub">One module at a time, on the rules above.</div>
                 </div>
             </div>
+            <div v-for="g in groups" :key="g.name" class="mb-3">
+            <div class="bpf-group-title">[[ g.name ]]</div>
             <div class="bpf-modules">
-                <button v-for="m in modules" :key="m.key" type="button" class="bpf-module"
+                <button v-for="m in g.modules" :key="m.key" type="button" class="bpf-module"
                         :class="{ 'bpf-module--on': module === m.key }" :style="{ '--brand': m.color }"
                         :title="'Use ' + m.label + ' on ' + scope.summary.toLowerCase()"
                         @click="selectModule(m.key)">
@@ -126,6 +113,7 @@
                     <span class="bpf-module__text">[[ m.text ]]</span>
                     <i v-if="module === m.key" class="fa-solid fa-circle-check bpf-module__check"></i>
                 </button>
+            </div>
             </div>
         </div>
     </div>
@@ -143,17 +131,14 @@
                 </div>
             </div>
 
-            {% if is_admin %}
             <field-parser-updater v-if="module === 'fields'" :embedded="true" :scope="scope"
                 :csrf-token="csrfToken" :field-meta="fieldMeta" :parseable-fields="parseableFields" @notify="notify">
             </field-parser-updater>
-            {% endif %}
 
             <platform-tags-module v-if="module === 'platforms'" :scope="scope" :csrf-token="csrfToken"
                 :resume-job-uuid="resumeJobUuid" @job-uuid-changed="onJobUuidChanged" @notify="notify">
             </platform-tags-module>
 
-            {% if is_admin %}
             <imported-tags-extractor v-if="module === 'imported'" :key="'imp-' + scopeKey" :scope="scope"
                 :csrf-token="csrfToken" :formats="importedTagFormats" @notify="notify">
             </imported-tags-extractor>
@@ -164,7 +149,6 @@
 
             <malware-detector v-if="module === 'malware'" :scope="scope" :csrf-token="csrfToken" @notify="notify">
             </malware-detector>
-            {% endif %}
         </div>
     </div>
 
@@ -189,22 +173,10 @@ const fieldMeta          = {{ field_meta | tojson | safe }};
 const parseableFields    = {{ parseable_fields | tojson | safe }};
 const importedTagFormats = {{ imported_tag_formats | tojson | safe }};
 const metadataFormats    = {{ metadata_formats | tojson | safe }};
-const isAdmin            = {{ is_admin | tojson }};
 const csrfToken          = '{{ csrf_token() }}';
 
-// The modules of the page — a Tag manager (non-admin, rule.tag_any) only gets Platform tags.
-const MODULES = [
-    { key: 'fields', help: 'Fills empty fields (license, author, original UUID, description, version, title) from what the rule text says, by keywords or your own regex. Overwrite is off per field unless you tick it. The CVE re-scan adds missing CVE ids (merge, never removes). Test on a pasted rule first, save configs for later.',    admin: true,  label: 'Fields & CVEs',           icon: 'fa-solid fa-wand-magic-sparkles', color: '#0d6efd',
-      text: 'License, author, original UUID, version… by keywords or regex, and a CVE re-scan.' },
-    { key: 'platforms', help: 'Adds platform tags (Windows, Linux, macOS…) to rules whose title / description / content match a saved pattern config. Build or pick a config, then launch. Rules that already have the tag are skipped — safe to run again.', admin: false, label: 'Platform tags',           icon: 'fa-solid fa-display',             color: '#0a58ca',
-      text: 'Tag the platforms a rule targets (Windows, Linux…) from a saved pattern config.' },
-    { key: 'imported', help: 'Reads the tags written inside each rule in its own format (YARA rule tags, Sigma tags, Suricata metadata…) and attaches them as public Imported tags. Pick the formats to scan. Tags already attached are not duplicated.',  admin: true,  label: 'Imported tags',           icon: 'fa-solid fa-user-tag',            color: '#6f42c1',
-      text: "Attach the tags written in the rule's own format (YARA tags, Sigma tags…) as Imported tags." },
-    { key: 'metadata', help: 'Reads references, platforms, TLP / PAP and every other metadata key again from the rule text (rule_references, extra_metadata, platforms columns). Useful after an extractor update. The rule text and its edit date are not touched.',  admin: true,  label: 'References & metadata',   icon: 'fa-solid fa-book-bookmark',       color: '#198754',
-      text: 'Read references, platforms, TLP / PAP and the other metadata again from the rule text.' },
-    { key: 'malware', help: 'Looks for malware families and tools (setting rule.malware_families + MISP galaxies) in the title, description and metadata; feeds the Malware filter and the rule page. Re-running only adds new names — nothing already assigned is removed, no duplicate — unless you switch Replace on.',   admin: true,  label: 'Malware & tools',         icon: 'fa-solid fa-virus',               color: '#C62828',
-      text: 'Find the malware families and tools a rule names (Emotet, LockBit, Mimikatz…) for the Malware filter.' },
-].filter(m => isAdmin || !m.admin);
+// The modules this user may use (setting rule_actions.modules, filtered on the server by role)
+const MODULES = {{ modules | tojson }};
 
 createApp({
     delimiters: ['[[', ']]'],
@@ -245,9 +217,15 @@ createApp({
 
         // ── 2 · Module, kept in ?module= (reload / share lands on the same one) ──
         const modules = MODULES;
+        const groups = [];
+        for (const m of modules) {
+            let g = groups.find(x => x.name === (m.group || 'Other'));
+            if (!g) groups.push(g = { name: m.group || 'Other', modules: [] });
+            g.modules.push(m);
+        }
         const params = new URLSearchParams(window.location.search);
         const module = ref(modules.some(m => m.key === params.get('module')) ? params.get('module')
-                           : (params.get('job') ? 'platforms' : null));
+                           : (modules.length === 1 ? modules[0].key : null));
         const current = computed(() => modules.find(m => m.key === module.value) || null);
         function selectModule(key) {
             module.value = key;
@@ -267,7 +245,7 @@ createApp({
         return {
             fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
             scope, scopeKey, pickerOpen, isAllRules, onSend, resetScope,
-            modules, module, current, selectModule,
+            modules, groups, module, current, selectModule,
             resumeJobUuid, onJobUuidChanged,
         };
     }
