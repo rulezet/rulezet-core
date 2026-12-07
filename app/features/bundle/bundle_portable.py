@@ -170,12 +170,13 @@ def parse_bundle_json(raw) -> tuple[dict | None, str | None]:
     return data, None
 
 
-def _analyse_rules(data) -> list:
+def _analyse_rules(data, user=None) -> list:
     """One entry per exported rule: ref, rule_dict, preview, action
-    (create | update | existing | invalid | trash)."""
+    (create | update | existing | invalid | trash). A rule `user` may not edit
+    (neither owner nor admin) is never updated, only linked."""
     out = []
     for i, raw in enumerate(data.get("rules") or []):
-        ref = str((raw or {}).get("uuid") or f"#{i}") if isinstance(raw, dict) else f"#{i}"
+        ref = str((raw or {}).get("uuid") or (raw or {}).get("ref") or f"#{i}") if isinstance(raw, dict) else f"#{i}"
         rule_dict, error = normalize_rule_json(raw)
         if error:
             out.append({"ref": ref, "rule_dict": None, "action": "invalid", "changes": [],
@@ -186,7 +187,9 @@ def _analyse_rules(data) -> list:
         existing = preview["existing"]
         changes = []
         if existing and existing["kind"] == "uuid" and preview["valid"]:
-            changes = rule_changes(rule_dict, db.session.get(Rule, existing["id"]))
+            target = db.session.get(Rule, existing["id"])
+            if user is None or user.is_admin() or target.user_id == user.id:
+                changes = rule_changes(rule_dict, target)
         if existing and existing["kind"] == "trash":
             action = "trash"
         elif changes:
@@ -198,6 +201,7 @@ def _analyse_rules(data) -> list:
         else:
             action = "invalid"
         out.append({"ref": ref, "rule_dict": rule_dict, "action": action, "title": rule_dict["title"],
+                    "folder_path": raw.get("folder_path"),
                     "error": preview["error"], "preview": preview, "changes": changes,
                     "bundle_description": raw.get("bundle_description")})
     return out
@@ -242,7 +246,7 @@ def preview_bundle_import(data: dict, user) -> dict:
 
     b = data["bundle"]
     name = str(b.get("name")).strip()[:255]
-    rules = _analyse_rules(data)
+    rules = _analyse_rules(data, user)
     tag_names = [t for t in (b.get("tags") or []) if isinstance(t, str)]
     known = _known_tag_names(tag_names)
     counts = {a: sum(1 for r in rules if r["action"] == a)
@@ -272,7 +276,8 @@ def preview_bundle_import(data: dict, user) -> dict:
         },
         "rules": [{
             "ref": r["ref"], "title": r["title"], "action": r["action"], "error": r["error"],
-            "preview": r["preview"], "changes": r["changes"],
+            "preview": r["preview"], "changes": r["changes"], "folder_path": r.get("folder_path"),
+            "format": (r.get("rule_dict") or {}).get("format"),
         } for r in rules],
         "counts": counts,
         "structure": _count_tree(data.get("structure")),
@@ -332,10 +337,13 @@ def _remap_release_snapshot(snap, rule_ids_by_ref):
     return {"bundle": snap.get("bundle") or {}, "rules": rules, "tree": remap(snap.get("tree"))}
 
 
-def _import_rules(data, user, report):
-    """Create / update / reuse every exported rule → {ref: rule id}, {rule id: description}."""
+def _import_rules(data, user, report, progress=None):
+    """Create / update / reuse every exported rule → {ref: rule id}, {rule id: description}.
+    progress(n): called after each rule (the folder import job shows it)."""
     rule_ids_by_ref, descriptions = {}, {}
-    for r in _analyse_rules(data):
+    for n, r in enumerate(_analyse_rules(data, user), start=1):
+        if progress:
+            progress(n)
         if r["action"] == "create":
             new_rule, message = create_rule_from_portable(r["rule_dict"], user, record_activity=False)
             if new_rule:

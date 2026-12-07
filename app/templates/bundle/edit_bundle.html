@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/base/detail_rule_section_card.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/bundle/bundle-edit.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/base/detail_rule_nav.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/rule-import-preview.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/bundle/bundle-import.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -111,7 +113,8 @@
                 :bundle-id="bundleId"
                 :csrf-token="csrfToken"
                 @tree-ready="onTreeReady"
-                @tree-saved="onTreeSaved">
+                @tree-saved="onTreeSaved"
+                @import-folder="$refs.folderImport.pick()">
 
                 <template #rule-selector>
                     <bundle-rule-selector
@@ -125,6 +128,11 @@
                 </template>
 
             </bundle-structure-editor>
+            <!-- Import a folder: opened from the editor's header, adds rules + plain files to the tree -->
+            <bundle-folder-import ref="folderImport" :bundle-id="bundleId" :csrf-token="csrfToken"
+                                  bundle-name="{{ bundle.name }}"
+                                  :before-import="() => $refs.structureEditor.saveNow()"
+                                  @imported="$refs.structureEditor.loadTree()"></bundle-folder-import>
         </div>
 
         <!-- ══════════════════════════════════════════════
@@ -378,6 +386,7 @@ import BundleRuleSelector    from '/static/js/bundle/BundleRuleSelector.js'
 import VulnerabilityInput    from '/static/js/vulnerability/vulnerabilityInput.js'
 import TagCreateModal        from '/static/js/tags/tagCreateModal.js'
 import TagSuggest            from '/static/js/ai/TagSuggest.js'
+import BundleFolderImport    from '/static/js/bundle/BundleFolderImport.js'
 import SmartEditor           from '/static/js/components/smart-editor.js'
 import FormatChip from '/static/js/rule/formatChip.js'
 import PaginationComponent   from '/static/js/rule/paginationComponent.js'
@@ -398,6 +407,7 @@ createApp({
         'vulnerability-input':     VulnerabilityInput,
         'tag-create-modal':        TagCreateModal,
         'tag-suggest':             TagSuggest,
+        'bundle-folder-import':    BundleFolderImport,
         'smart-editor':            SmartEditor,
         'format-chip':             FormatChip,
         'pagination-component':    PaginationComponent,

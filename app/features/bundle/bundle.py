@@ -2914,6 +2914,95 @@ def import_bundle_json():
                     "url": url_for("bundle.detail", bundle_id=bundle.id)})
 
 
+def _folder_import_bundle(bundle_id):
+    """The bundle a folder is imported into, or an error response: owner or admin."""
+    bundle = BundleModel.get_bundle_by_id(as_db_id(bundle_id))
+    if not bundle:
+        return None, (jsonify({"success": False, "message": "Bundle not found."}), 404)
+    if current_user.id != bundle.user_id and not current_user.is_admin():
+        return None, (jsonify({"success": False, "message": "You can't edit this bundle."}), 403)
+    return bundle, None
+
+
+@bundle_blueprint.route("/<int:bundle_id>/import_folder/preview", methods=['POST'])
+@login_required
+def import_folder_preview(bundle_id):
+    """A folder picked on the edit page (files + their paths): every rule
+    found in it and what importing it would do — nothing written."""
+    from .bundle_folder_import import read_folder, mark_in_bundle, max_request_bytes
+    from .bundle_portable import preview_bundle_import
+    bundle, err = _folder_import_bundle(bundle_id)
+    if err:
+        return err
+    # refuse an oversized upload before it is read (the app has no global limit)
+    request.max_content_length = max_request_bytes()
+    if (request.content_length or 0) > request.max_content_length:
+        return jsonify({"success": False, "message": "The folder is too heavy."}), 413
+    try:
+        paths = json.loads(request.form.get('paths') or '[]')
+    except (TypeError, ValueError):
+        paths = []
+    data, error = read_folder(request.files.getlist('files'), paths)
+    if error:
+        return jsonify({"success": False, "message": error}), 400
+    if not data["rules"] and not data["folder_files"]:
+        return jsonify({"success": False, "message": "Nothing to import in this folder: no rule (YARA, Sigma, Suricata…) "
+                                                     "and no Markdown, text, JSON or YAML file."}), 400
+    preview = mark_in_bundle(preview_bundle_import(data, current_user), bundle, current_user)
+    preview["files"] = [{"ref": f["ref"], "path": f["path"], "name": f["name"], "size": f["size"],
+                         "excerpt": f["content"][:1500]} for f in data["folder_files"]]
+    return jsonify({"success": True, "preview": preview, "bundle_json": json.dumps(data)})
+
+
+@bundle_blueprint.route("/<int:bundle_id>/import_folder", methods=['POST'])
+@login_required
+def import_folder(bundle_id):
+    """Add the rules kept in the review to the bundle: new ones created under
+    the user, the ones already here linked (and updated when the user may
+    edit them), placed in the tree like in the folder."""
+    from .bundle_folder_import import keep_only
+    from .bundle_portable import parse_bundle_json
+    bundle, err = _folder_import_bundle(bundle_id)
+    if err:
+        return err
+    body = json_object() or {}
+    data, error = parse_bundle_json(body.get('bundle_json'))
+    if error:
+        return jsonify({"success": False, "message": error}), 400
+    data, bad = keep_only(data, body.get('refs'), body.get('bad_refs'))
+    if not data["rules"] and not data["folder_files"] and not bad:
+        return jsonify({"success": False, "message": "Keep at least one rule or file."}), 400
+    # every rule is checked and written one by one (a few hundred take a while):
+    # a background job, followed in the review window; one at a time per user
+    from app.core.db_class.job import BackgroundJob
+    from app.features.jobs.jobs_core import create_job
+    if BackgroundJob.query.filter(BackgroundJob.job_type == 'bundle_folder_import',
+                                  BackgroundJob.created_by == current_user.id,
+                                  BackgroundJob.status.in_(('pending', 'running', 'paused'))).first():
+        return jsonify({"success": False, "message": "One of your folder imports is still running — wait for it to finish."}), 409
+    job = create_job('bundle_folder_import',
+                     {"bundle_id": bundle.id, "data": data, "bad_rules": bad},
+                     f"Import the folder {data['bundle'].get('name')} into bundle {bundle.name}"[:255],
+                     current_user.id, total=len(data["rules"]))
+    if not job:
+        return jsonify({"success": False, "message": "The import could not be started."}), 500
+    return jsonify({"success": True, "job_uuid": job.uuid})
+
+
+@bundle_blueprint.route("/<int:bundle_id>/import_folder/status/<job_uuid>", methods=['GET'])
+@login_required
+def import_folder_status(bundle_id, job_uuid):
+    """Progress of a folder import job and, once done, its summary — for the
+    review window (no logs, no technical error: those stay on the job page)."""
+    from app.core.db_class.job import BackgroundJob
+    job = BackgroundJob.query.filter_by(uuid=str(job_uuid)[:36], job_type='bundle_folder_import').first()
+    if not job or (job.payload or {}).get('bundle_id') != bundle_id \
+            or (job.created_by != current_user.id and not current_user.is_admin()):
+        return jsonify({"success": False, "message": "Import not found."}), 404
+    return jsonify({"success": True, "status": job.status, "done": job.done or 0, "total": job.total or 0,
+                    "report": (job.payload or {}).get('report')})
+
+
 # ─── AI tag suggestions (same engine as rules: app/features/ai/tag_suggest_core.py) ───
 
 def _tag_suggest_bundle():

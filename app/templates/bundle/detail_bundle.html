@@ -1048,7 +1048,6 @@
             async function init() {
                 detail_page_1_is_loading.value = false
                 await Promise.all([
-                    fetchCurrentUser(),
                     fetchBundle(),
                     fetchBundleTags(),
                     fetchBundleVulnerabilities()
@@ -1439,15 +1438,8 @@
              *          #########################
              */
 
-            const is_admin = ref(false)
-
-            async function fetchCurrentUser() {
-                const res = await fetch('/rule/get_current_user')
-                if (res) {
-                    const data = await res.json();
-                    is_admin.value = data.user
-                }
-            }
+            // set by the server: a second fetchCurrentUser below used to shadow the one that filled it
+            const is_admin = ref({{ (current_user.is_authenticated and current_user.is_admin()) | tojson }})
 
             async function update(id) {
                 const params = new URLSearchParams({
@@ -2172,13 +2164,7 @@
 
             });
 
-            async function fetchCurrentUser() {
-                const res = await fetch('/rule/get_current_user')
-                const data = await res.json()
-                current_user_is_admin.value = data.user
-            }
-
-            const current_user_is_admin = ref(false);
+            const current_user_is_admin = is_admin;
 
             return {
                 csrfToken,
