@@ -1,19 +1,18 @@
 """
-Tests for opening /rule/bulk_tag and its supporting /jobs/create job types
-to non-admin users holding rule.tag_any (the "Tag manager" role), while
-making sure they cannot see or reach any OTHER admin page/action:
+Tests for bulk tagging by non-admin users holding rule.tag_any (the "Tag manager" role),
+while making sure they cannot see or reach any OTHER admin page/action:
 
-- /rule/bulk_tag itself: admin OR rule.tag_any may view it, everyone else
-  gets access_denied.
-- The full admin nav panel embedded in that page (links to Users, Trash,
+- /rule/bulk_tag moved to Rule actions (module "tags"): a plain user tags only their own
+  rules there, a Tag manager any rule.
+- The full admin nav panel embedded in the Rule actions page (links to Users, Trash,
   Connectors, Logs, ...) must never render for a non-admin, even one with
   rule.tag_any — only admins get it.
 - /jobs/create must only accept 'bulk_add_tag_to_rules'/
   'bulk_remove_tag_from_rules' from a rule.tag_any non-admin; every other
   job_type (e.g. 'db_backup', 'connector_pull', 'delete_github_rules')
   must still 403 for them, exactly as it already does for a plain user.
-- Sidebar's "Bulk Tag" link appears for a non-admin Tag manager (profile
-  dropdown + global search NAV_PAGES) without exposing the admin mega-menu.
+- Sidebar's "Rule actions" link appears for a non-admin Tag manager without exposing
+  the admin mega-menu.
 """
 
 from app.core.db_class.job import BackgroundJob
@@ -37,53 +36,56 @@ def _make_tag_manager(app):
     return user
 
 
-def test_plain_user_gets_access_denied(app, client):
+def test_bulk_tag_url_moved_to_rule_actions(app, client):
     with app.app_context():
         _login(client, "t@t.t")
         res = client.get("/rule/bulk_tag")
-        assert res.status_code == 403
-        assert b"Access Denied" in res.data or b"access" in res.data.lower()
-        # Never the real page content
-        assert b"Bulk Tag Rules" not in res.data
+        assert res.status_code == 302
+        assert res.headers["Location"].endswith("/rule-actions/?module=tags")
 
 
-def test_tag_manager_can_view_bulk_tag_page(app, client):
+def test_plain_user_tags_only_their_own_rules(app, client):
+    """Add / remove tags in Rule actions: a plain user only reaches their own rules."""
+    with app.app_context():
+        user = _login(client, "t@t.t")
+        res = client.post("/rule-actions/resolve", json={"module": "tags", "rule_ids": "ALL"})
+        assert res.status_code == 200
+        from app.core.db_class.rule import Rule
+        from app.features.rule.rule_core import _active
+        assert res.get_json()["count"] == _active().filter(Rule.user_id == user.id).count()
+
+
+def test_tag_manager_tags_any_rule(app, client):
+    """rule.tag_any lifts the own-rules limit of the tags module (what /rule/bulk_tag allowed)."""
     with app.app_context():
         _make_tag_manager(app)
         _login(client, "neo@admin.admin")
-        res = client.get("/rule/bulk_tag")
+        res = client.post("/rule-actions/resolve", json={"module": "tags", "rule_ids": "ALL"})
         assert res.status_code == 200
-        assert b"Bulk Tag Rules" in res.data
+        from app.features.rule.rule_core import _active
+        assert res.get_json()["count"] == _active().count()
+        assert res.get_json()["refused"] == 0
 
 
-def test_admin_can_still_view_bulk_tag_page(app, client):
-    with app.app_context():
-        _login(client, "admin@admin.admin")
-        res = client.get("/rule/bulk_tag")
-        assert res.status_code == 200
-        assert b"Bulk Tag Rules" in res.data
-
-
-def test_tag_manager_does_not_see_full_admin_nav_on_bulk_tag_page(app, client):
+def test_tag_manager_does_not_see_full_admin_nav_on_rule_actions(app, client):
     """The embedded admin nav panel links to Users/Trash/Connectors/Logs/etc
     — a non-admin Tag manager must not see (or be able to click into) any
     of that, only admins get the panel."""
     with app.app_context():
         _make_tag_manager(app)
         _login(client, "neo@admin.admin")
-        res = client.get("/rule/bulk_tag")
+        res = client.get("/rule-actions/?module=tags")
         assert res.status_code == 200
-        # Admin-nav-panel-only entries that must never reach a non-admin
         assert b"adminNavPanel" not in res.data
         assert b"/account/admin/all_users" not in res.data
         assert b"/connector/list" not in res.data
         assert b"/admin/logs" not in res.data
 
 
-def test_admin_still_sees_full_admin_nav_on_bulk_tag_page(app, client):
+def test_admin_still_sees_full_admin_nav_on_rule_actions(app, client):
     with app.app_context():
         _login(client, "admin@admin.admin")
-        res = client.get("/rule/bulk_tag")
+        res = client.get("/rule-actions/?module=tags")
         assert res.status_code == 200
         assert b"adminNavPanel" in res.data
 
@@ -140,26 +142,18 @@ def test_jobs_create_still_works_for_admin_on_any_job_type(app, client):
         assert res.status_code == 200
 
 
-def test_sidebar_shows_bulk_tag_link_for_tag_manager(app, client):
+def test_sidebar_shows_rule_actions_link_for_tag_manager(app, client):
     with app.app_context():
         _make_tag_manager(app)
         _login(client, "neo@admin.admin")
         res = client.get("/rule/rules_list")
         assert res.status_code == 200
-        assert b'href="/rule/bulk_tag"' in res.data
-
-
-def test_sidebar_hides_bulk_tag_link_for_plain_user(app, client):
-    with app.app_context():
-        _login(client, "t@t.t")
-        res = client.get("/rule/rules_list")
-        assert res.status_code == 200
+        assert b'href="/rule-actions/"' in res.data
         assert b'href="/rule/bulk_tag"' not in res.data
 
 
 def test_sidebar_admin_mega_menu_absent_for_tag_manager(app, client):
-    """A non-admin Tag manager gets the standalone Bulk Tag link, never the
-    full Admin dropdown that Bulk Tag lives inside for admins."""
+    """A non-admin Tag manager gets the Tag Manager menu, never the full Admin dropdown."""
     with app.app_context():
         _make_tag_manager(app)
         _login(client, "neo@admin.admin")
