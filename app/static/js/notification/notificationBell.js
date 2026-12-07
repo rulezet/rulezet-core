@@ -17,7 +17,7 @@
  *     2. The user has read it (clicked on it)
  */
 
-const { createApp, ref, computed, onMounted } = Vue
+const { createApp, ref, computed, onMounted, watch } = Vue
 
 function csrf() {
     return document.getElementById('csrf_token')?.value || ''
@@ -191,6 +191,13 @@ const NotificationBell = {
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') refreshCount()
             })
+            // Browser tab title "(3) Rulezet — …": seen from another tab. A light count
+            // request every minute keeps it current while the user is elsewhere.
+            const baseTitle = document.title.replace(/^\(\d+\+?\)\s*/, '')
+            watch(unreadCount, n => {
+                document.title = n > 0 ? `(${n > 99 ? '99+' : n}) ${baseTitle}` : baseTitle
+            }, { immediate: true })
+            setInterval(refreshCount, 60000)
         })
 
         return {
