@@ -420,7 +420,8 @@ def apply_rule_metadata(rule) -> None:
     found = extract_rule_metadata(rule.format, rule.to_string)
     rule.rule_references = found["references"] or None
     rule.extra_metadata = found["extra"] or None
-    rule.platforms = encode_platforms(detect_platforms(found["extra"]))
+    if not rule.is_locked("platforms"):
+        rule.platforms = encode_platforms(detect_platforms(found["extra"]))
 
 
 def clean_references(value) -> list[str]:
@@ -684,8 +685,7 @@ def platform_badges(column: str | None) -> list[dict]:
     for t in tokens:
         label, _, detail = t.partition(":")
         p = info.get(label)
-        if not p:
-            continue
+        p = p or {"icon": "fa-solid fa-desktop", "color": "#6c757d"}     # a platform added by hand
         badge = out.setdefault(label, {"label": label, "icon": p["icon"], "color": p["color"], "details": []})
         if detail and detail not in badge["details"]:
             badge["details"].append(detail)
@@ -700,3 +700,62 @@ def format_rule_counts() -> dict[str, int]:
     rows = (db.session.query(func.lower(Rule.format), func.count(Rule.id))
             .filter(Rule.is_deleted == False).group_by(func.lower(Rule.format)).all())  # noqa: E712
     return {fmt: n for fmt, n in rows if fmt}
+
+
+# ── Fields set by hand (create / edit form) ─────────────────────────────────
+# The form sends, per field, {"mode": "auto" | "manual", "values": ["Windows", "Windows:Sysmon", …]}.
+# manual: the values are kept as typed and the field is locked (Rule.locked_fields) — the detection
+# on save and the bulk jobs leave it alone; auto: unlocked and read again from the rule.
+HAND_FIELDS = ("platforms", "malware")
+MAX_HAND_VALUES, MAX_HAND_VALUE_LEN = 40, 80
+
+
+def clean_hand_values(values) -> list[str]:
+    """'Name' or 'Name:Detail', trimmed, no '|', deduplicated; a 'Name:Detail' brings its 'Name'
+    (the filters look for '|Name|')."""
+    out = []
+    for v in values if isinstance(values, list) else []:
+        if not isinstance(v, str):
+            continue
+        name, sep, detail = (part.strip() for part in v.replace("|", " ").partition(":"))
+        if not name:
+            continue
+        for token in ([name, f"{name}:{detail}"] if sep and detail else [name]):
+            token = token[:MAX_HAND_VALUE_LEN]
+            if token not in out:
+                out.append(token)
+    return out[:MAX_HAND_VALUES]
+
+
+def hand_state(rule, field: str) -> dict:
+    """What the form starts from: the current values and whether they were set by hand."""
+    column = getattr(rule, field, None) if rule else None
+    return {"mode": "manual" if rule and rule.is_locked(field) else "auto",
+            "values": [t for t in (column or "").split("|") if t]}
+
+
+def apply_hand_fields(rule, form_dict) -> None:
+    """Applies the <field>_state values the create / edit form sent (after the text, title and
+    description, whose events read the automatic values first)."""
+    import json
+    for field in HAND_FIELDS:
+        raw = form_dict.get(f"{field}_state")
+        if not raw:
+            continue
+        try:
+            state = json.loads(raw) if isinstance(raw, str) else raw
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(state, dict):
+            continue
+        if state.get("mode") == "manual":
+            tokens = clean_hand_values(state.get("values"))
+            setattr(rule, field, ("|" + "|".join(tokens) + "|")[:500] if tokens else None)
+            rule.set_locked(field, True)
+        elif rule.is_locked(field):
+            rule.set_locked(field, False)
+            if field == "platforms":
+                rule.platforms = encode_platforms(detect_platforms(extract_rule_metadata(rule.format, rule.to_string)["extra"]))
+            else:
+                from app.features.rule.malware_core import detect_malware, encode_malware
+                rule.malware = encode_malware(detect_malware(rule.title, rule.description, rule.extra_metadata))

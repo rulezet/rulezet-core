@@ -96,6 +96,18 @@ class Rule(db.Model):
     # References added by hand (create / edit form), on top of the ones in the text — never
     # overwritten by the events below. all_references = both, the rule's own first.
     manual_references = db.Column(db.JSON, nullable=True)
+    # Fields set by hand on the create / edit form, "|platforms|malware|": the detection (the `set`
+    # events below, the bulk jobs) leaves them alone until the owner puts them back to automatic.
+    locked_fields = db.Column(db.String(100), nullable=True)
+
+    def is_locked(self, field: str) -> bool:
+        return f'|{field}|' in (self.locked_fields or '')
+
+    def set_locked(self, field: str, locked: bool) -> None:
+        fields = [f for f in (self.locked_fields or '').split('|') if f and f != field]
+        if locked:
+            fields.append(field)
+        self.locked_fields = ('|' + '|'.join(sorted(fields)) + '|') if fields else None
 
     @property
     def all_references(self):
@@ -386,13 +398,23 @@ def compute_rule_metadata(rule_format, content):
 def _rule_to_string_set(target, value, oldvalue, initiator):
     target.content_hash = compute_rule_content_hash(value)
     target.corpus_identifier = compute_rule_corpus_identifier(target.format, value)
-    target.rule_references, target.extra_metadata, target.platforms = compute_rule_metadata(target.format, value)
+    _apply_rule_metadata(target, target.format, value)
     _refresh_malware(target, extra=target.extra_metadata)
+
+
+def _apply_rule_metadata(target, rule_format, content):
+    """References, other metadata and platforms read from the text — platforms only when they
+    were not set by hand (Rule.locked_fields)."""
+    target.rule_references, target.extra_metadata, platforms = compute_rule_metadata(rule_format, content)
+    if not target.is_locked('platforms'):
+        target.platforms = platforms
 
 
 def _refresh_malware(target, title=None, description=None, extra=None):
     """Rule.malware from the title, description and metadata (the value being set is passed:
-    the attribute still holds the old one inside a 'set' event)."""
+    the attribute still holds the old one inside a 'set' event). Not when set by hand."""
+    if target.is_locked('malware'):
+        return
     from app.features.rule.malware_core import detect_malware, encode_malware
     target.malware = encode_malware(detect_malware(
         title if title is not None else target.title,
@@ -418,7 +440,7 @@ def _rule_format_set(target, value, oldvalue, initiator):
     # format (add_rule_core sets format first today, but nothing enforces that).
     if target.to_string:
         target.corpus_identifier = compute_rule_corpus_identifier(value, target.to_string)
-        target.rule_references, target.extra_metadata, target.platforms = compute_rule_metadata(value, target.to_string)
+        _apply_rule_metadata(target, value, target.to_string)
         _refresh_malware(target, extra=target.extra_metadata)
 
 

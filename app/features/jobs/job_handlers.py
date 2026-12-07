@@ -5751,7 +5751,7 @@ def handle_db_backup(job, app):
 
     job.done = 1
     db.session.commit()
-    log_job(job, 'Backup complete — see /admin/get_backups to download it.', level='success', event='done')
+    log_job(job, 'Backup complete — the dump is in the backup folder on the server.', level='success', event='done')
 
 
 @register_handler('db_backup_rotate')
@@ -6720,14 +6720,15 @@ def handle_reparse_rule_metadata(job, app):
         while _should_pause(job):
             import time; time.sleep(2)
 
-        rows = (q.with_entities(Rule.id, Rule.format, Rule.to_string, Rule.rule_references, Rule.extra_metadata, Rule.platforms, Rule.user_id)
+        rows = (q.with_entities(Rule.id, Rule.format, Rule.to_string, Rule.rule_references, Rule.extra_metadata, Rule.platforms, Rule.user_id, Rule.locked_fields)
                 .offset(offset).limit(FIELD_PARSE_BATCH).all())
         if not rows:
             break
-        for rule_id, fmt, content, old_refs, old_extra, old_platforms, owner_id in rows:
+        for rule_id, fmt, content, old_refs, old_extra, old_platforms, owner_id, locked in rows:
             found = extract_rule_metadata(fmt, content)
             refs, extra = found['references'] or None, found['extra'] or None
-            platforms = encode_platforms(detect_platforms(extra))
+            # platforms set by hand on the rule's form stay as they are
+            platforms = old_platforms if '|platforms|' in (locked or '') else encode_platforms(detect_platforms(extra))
             with_refs += bool(refs)
             with_extra += bool(extra)
             if refs != old_refs or extra != old_extra or platforms != old_platforms:
@@ -6781,7 +6782,8 @@ def handle_detect_rule_malware(job, app):
     last_id = int(payload.get('_resume_offset', 0) or 0)     # here: the last rule id done
     replace = payload.get('replace') in (True, 'true', 1)
 
-    base = Rule.query
+    # malware set by hand on the rule's form (Rule.locked_fields) is left alone
+    base = Rule.query.filter(db.or_(Rule.locked_fields.is_(None), ~Rule.locked_fields.contains('|malware|')))
     if formats != 'ALL':
         base = base.filter(func.lower(Rule.format).in_([str(f).lower() for f in formats or []] or ['']))
     rule_ids = payload.get('rule_ids', 'ALL')

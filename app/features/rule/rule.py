@@ -122,6 +122,7 @@ def rule() -> render_template:
 
     if form.validate_on_submit():
         form_dict = form_to_dict(form)
+        form_dict.update(_posted_hand_states())
         rule_dict = fill_all_void_field(form_dict)
 
         # try to compile or verify the syntax of the rule (in the format choose)
@@ -583,6 +584,17 @@ def rule_voters(rule_id):
 
 
 
+def _hand_states(rule):
+    """Platforms / malware as the edit form starts from them (macros/classification_fields.html)."""
+    from app.features.rule.rule_metadata_core import hand_state
+    return {f: json.dumps(hand_state(rule, f)) for f in ('platforms', 'malware')}
+
+
+def _posted_hand_states():
+    """<field>_state posted by the classification pickers (rule_metadata_core.apply_hand_fields)."""
+    return {f'{f}_state': request.form.get(f'{f}_state') for f in ('platforms', 'malware') if request.form.get(f'{f}_state')}
+
+
 @rule_blueprint.route("/edit_rule/<int:rule_id>", methods=['GET' , 'POST'])
 @login_required
 def edit_rule(rule_id) -> render_template:
@@ -647,7 +659,7 @@ def edit_rule(rule_id) -> render_template:
         form.original_uuid.data = rule.original_uuid
         form.references.data = "\n".join(rule.manual_references or [])
         from app.features.rule.rule_format.deep_validate import is_deep_validation_configured
-        return render_template("rule/edit_rule.html", form=form, rule=rule, restricted_edit=True,
+        return render_template("rule/edit_rule.html", form=form, rule=rule, hand_states=_hand_states(rule), restricted_edit=True,
                                deep_validation_available=is_deep_validation_configured())
 
     if is_owner_or_admin:
@@ -664,6 +676,7 @@ def edit_rule(rule_id) -> render_template:
         if form.validate_on_submit():
             
             form_dict = form_to_dict(form)
+            form_dict.update(_posted_hand_states())
 
             form_dict['to_string'] = form_dict['to_string'].replace('\r\n', '\n').replace('\r', '\n')
             # EditRuleForm has no author field — preserve the rule's existing
@@ -678,6 +691,7 @@ def edit_rule(rule_id) -> render_template:
                 form.to_string.errors.append(f"Syntax Error: {error}")
                 from app.features.rule.rule_format.deep_validate import is_deep_validation_configured
                 return render_template("rule/edit_rule.html",error=error, form=form, rule=rule,
+                                       hand_states={**_hand_states(rule), **{k[:-6]: v for k, v in _posted_hand_states().items()}},
                                        deep_validation_available=is_deep_validation_configured())
             
             
@@ -734,7 +748,7 @@ def edit_rule(rule_id) -> render_template:
             form.references.data = "\n".join(rule.manual_references or [])
 
         from app.features.rule.rule_format.deep_validate import is_deep_validation_configured
-        return render_template("rule/edit_rule.html", form=form, rule=rule,
+        return render_template("rule/edit_rule.html", form=form, rule=rule, hand_states=_hand_states(rule),
                                deep_validation_available=is_deep_validation_configured())
     else:
         return render_template("access_denied.html"), 403

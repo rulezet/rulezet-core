@@ -1,0 +1,28 @@
+/* classification-picker.js — platforms / malware of a rule set by hand (create / edit form) */
+.clp { position: relative; border: 1px solid var(--border-color); border-radius: 10px; padding: .7rem .85rem; background: var(--card-bg-color); }
+.clp--manual { border-color: rgba(13,110,253,.45); }
+.clp__head { display: flex; align-items: center; gap: .5rem; font-size: .85rem; }
+.clp__head > i { color: #0d6efd; }
+.clp__label { font-weight: 600; color: var(--text-color); }
+.clp__mode { font-size: .7rem; font-weight: 600; padding: .1rem .5rem; border-radius: 999px; background: var(--light-bg-color); color: var(--subtle-text-color); }
+.clp__mode--manual { background: rgba(13,110,253,.1); color: #0d6efd; }
+.clp__btn { border: 0; background: transparent; font-size: .78rem; font-weight: 600; color: #0d6efd; padding: 0; }
+.clp__auto { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .5rem; }
+.clp__chip { font-size: .75rem; padding: .15rem .55rem; border-radius: 999px; border: 1px solid var(--border-color); background: var(--light-bg-color); color: var(--text-color); }
+.clp__chip--edit { display: inline-flex; align-items: center; gap: .3rem; border-color: rgba(13,110,253,.35); }
+.clp__chip--edit button { border: 0; background: transparent; padding: 0; color: var(--subtle-text-color); font-size: .7rem; }
+.clp__box { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .5rem; padding: .35rem .5rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg-color); cursor: text; }
+.clp__input { flex: 1; min-width: 140px; border: 0; outline: 0; background: transparent; color: var(--text-color); font-size: .85rem; }
+.clp__menu { position: absolute; left: .85rem; right: .85rem; z-index: 20; margin-top: .25rem; padding: .25rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg-color); box-shadow: 0 8px 24px rgba(0,0,0,.08); }
+.clp__opt { display: flex; align-items: center; width: 100%; border: 0; background: transparent; text-align: left; padding: .35rem .5rem; border-radius: 6px; font-size: .82rem; color: var(--text-color); }
+.clp__opt:hover { background: var(--light-bg-color); }
+.clp__count { margin-left: auto; font-size: .72rem; color: var(--subtle-text-color); }
+.clp__new { margin-left: .4rem; font-size: .65rem; font-weight: 700; text-transform: uppercase; color: #0d6efd; }
+.clp__hint { font-size: .75rem; color: var(--subtle-text-color); }
+
+/* the closed section around the two pickers (macros/classification_fields.html) */
+.clp-section { border: 1px dashed var(--border-color); border-radius: 10px; padding: .6rem .9rem; }
+.clp-section[open] { border-style: solid; }
+.clp-section__summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--text-color); list-style-position: inside; }
+.clp-section__summary i { color: #0d6efd; margin: 0 .4rem 0 .2rem; }
+.clp-section__sub { font-weight: 400; font-size: .75rem; color: var(--subtle-text-color); margin-left: .4rem; }

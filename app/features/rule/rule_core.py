@@ -877,6 +877,8 @@ def add_rule_core(form_dict, user, record_activity: bool = True) -> tuple[bool, 
         if form_dict.get("references"):
             from app.features.rule.rule_metadata_core import set_manual_references
             set_manual_references(new_rule, form_dict.get("references"))
+        from app.features.rule.rule_metadata_core import apply_hand_fields
+        apply_hand_fields(new_rule, form_dict)
 
         db.session.add(new_rule)
         db.session.flush()
@@ -1059,6 +1061,8 @@ def edit_rule_core(form_dict, id) -> tuple[bool, Rule]:
     if "references" in form_dict:
         from app.features.rule.rule_metadata_core import set_manual_references
         set_manual_references(rule, form_dict.get("references"))
+    from app.features.rule.rule_metadata_core import apply_hand_fields
+    apply_hand_fields(rule, form_dict)
 
 
     if "tags" in form_dict:
