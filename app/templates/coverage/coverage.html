@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 {% block title %}{{ page.title }} coverage | Rulezet{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/account/user_detail.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/components/chart-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/base/detail_rule_section_card.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/rule-kit.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/coverage/coverage.css') }}">
-<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 {% endblock %}
 {% block content %}
-<div class="container-fluid mt-3 px-4" id="coverage-app" data-kind="{{ kind }}" v-cloak>
+<div class="container mt-4 mb-5" id="coverage-app" data-kind="{{ kind }}" v-cloak>
 
     <div class="explorer-banner mb-4">
         <i class="fa-solid {{ page.icon }} banner-watermark"></i>
