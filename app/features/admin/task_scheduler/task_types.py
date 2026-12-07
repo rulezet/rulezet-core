@@ -218,6 +218,13 @@ TASK_TYPES = {
         'target_picker': 'format_filter_only',
         'format_key': 'formats',
     },
+    'detect_rule_malware': {
+        'label': 'Malware & tools — detect them again in every rule (Emotet, LockBit, Mimikatz…)',
+        'icon': 'fa-solid fa-virus',
+        'job_type': 'detect_rule_malware',
+        'target_picker': 'format_filter_only',
+        'format_key': 'formats',
+    },
     'git_sources_update': {
         'label': 'Git Sources — check for updates (choose repositories)',
         'icon': 'fa-brands fa-git-alt',
@@ -353,6 +360,7 @@ TASK_TYPES = {
             {'key': 'limit', 'type': 'number', 'label': 'Rule pages to warm (most voted first, at most 5000)', 'default': 200},
         ],
     },
+    'detect_rule_malware': 'Reads the title, description and metadata of each rule again and updates the malware families and tools it names (setting rule.malware_families) — the Malware filter of the rules list follows. Run it after changing the setting.',
     'git_cache_pull': {
         'label': 'Git clone cache — pull every kept clone',
         'icon': 'fa-solid fa-code-pull-request',

@@ -1140,8 +1140,9 @@ def _render_detail_rule(rule):
         from app.core.db_class.rule import RuleVote as _RV
         _rv = _RV.query.filter_by(rule_id=rule.id, user_id=current_user.id).first()
         current_user_vote = _rv.vote_type if _rv else None
+    from app.features.rule.malware_core import malware_badges
     return render_template("rule/detail_rule/detail_rule.html", rule=rule, rule_content=rule.to_string,
-                           card=_rule_card(rule),
+                           card=_rule_card(rule), rule_malware=malware_badges(rule.malware),
                            rule_misp_object=parts['rule_misp_object'], rule_misp_event=parts['rule_misp_event'],
                            rule_velociraptor_artifact=parts['rule_velociraptor_artifact'],
                            rule_to_json=rule_to_json, active_tab=active_tab,
@@ -5712,6 +5713,7 @@ def _data_table_filter_kwargs(args):
         vulnerabilities=_csv_arg('vulnerabilities', args),
         licenses=_csv_arg('licenses', args),
         platforms=_csv_arg('platforms', args),
+        malware=_csv_arg('malware', args),
         tags=_csv_arg('tags', args),
         editor_names=_csv_arg('editors', args),
         bundle_id=args.get('bundle_id', None, type=int),
@@ -6259,6 +6261,13 @@ def get_rules_licenses_usage():
 
     return jsonify([{"name": s.license, "count": s.count} for s in licenses])
 
+
+@rule_blueprint.route('/get_rules_malware_usage')
+@memory_cache.cached(timeout=60, query_string=True)
+def get_rules_malware_usage():
+    """Malware kinds (Ransomware, Stealer…) and their families, scoped to rules matching every other active filter."""
+    filters = RuleModel.parse_facet_filters(request.args, exclude=['malware'])
+    return jsonify(RuleModel.get_malware_usage_with_filter(filters=filters))
 
 @rule_blueprint.route('/get_rules_platforms_usage')
 @memory_cache.cached(timeout=60, query_string=True)

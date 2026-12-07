@@ -2568,6 +2568,7 @@ def parse_facet_filters(args, exclude=()) -> dict:
         'branch':          _csv('branches'),
         'license':         _csv('licenses'),
         'platforms':       _csv('platforms'),
+        'malware':         _csv('malware'),
         'tags':            _csv('tags'),
         'vulnerabilities': _csv('vulnerabilities'),
         'attacks':         _csv('attacks'),
@@ -2581,7 +2582,7 @@ def parse_facet_filters(args, exclude=()) -> dict:
     return filters
 
 
-def filter_rules(search=None, search_field="all", author=None, sort_by=None, rule_type=None, vulnerabilities: list[str] | None = None, source=None, user_id=None, license=None, tags: list[str] | None = None, exact_match=False, editor_names: list[str] | None = None, bundle_id=None, attacks: list[str] | None = None, status=None, workspace_uuid=None, exclude_workspace_uuid=None, ids: list[int] | None = None, branch: str | None = None, platforms: list[str] | None = None) -> Rule:
+def filter_rules(search=None, search_field="all", author=None, sort_by=None, rule_type=None, vulnerabilities: list[str] | None = None, source=None, user_id=None, license=None, tags: list[str] | None = None, exact_match=False, editor_names: list[str] | None = None, bundle_id=None, attacks: list[str] | None = None, status=None, workspace_uuid=None, exclude_workspace_uuid=None, ids: list[int] | None = None, branch: str | None = None, platforms: list[str] | None = None, malware: list[str] | None = None) -> Rule:
     """Filter the rules with specific field targeting"""
     query = _active()
 
@@ -2590,6 +2591,12 @@ def filter_rules(search=None, search_field="all", author=None, sort_by=None, rul
         tokens = [str(p).replace('|', ' ').replace('%', '').replace('_', '\\_').strip() for p in platforms if str(p).strip()]
         if tokens:
             query = query.filter(or_(*[Rule.platforms.like(f'%|{t}|%', escape='\\') for t in tokens]))
+
+    # Malware kind ("Ransomware") or one family ("Ransomware:LockBit"), from Rule.malware (trigram index)
+    if malware:
+        tokens = [str(p).replace('|', ' ').replace('%', '').replace('_', '\\_').strip() for p in malware if str(p).strip()]
+        if tokens:
+            query = query.filter(or_(*[Rule.malware.like(f'%|{t}|%', escape='\\') for t in tokens]))
 
     if ids:
         query = query.filter(Rule.id.in_(ids))
@@ -4233,7 +4240,7 @@ def build_rules_data_table_query(search=None, sort=None,
                          status=None, workspace_uuid=None, exclude_workspace_uuid=None,
                          ids=None, has_cve=False, quality_score_min=None, quality_score_max=None,
                          has_ai_analysis=False, has_relations=False, branch=None,
-                         has_tags=False, has_license=False, has_attack=False, platforms=None,
+                         has_tags=False, has_license=False, has_attack=False, platforms=None, malware=None,
                          org_badge=False):
     """Unpaginated query behind get_rules_data_table — also used wherever the
     exact RuleList filter set must be applied server-side (e.g. bundle from
@@ -4259,6 +4266,7 @@ def build_rules_data_table_query(search=None, sort=None,
         branch=branch,
         ids=ids,
         platforms=platforms,
+        malware=malware,
     )
 
     if ids:
@@ -4304,6 +4312,7 @@ def build_rules_data_table_query(search=None, sort=None,
 
 
 from app.features.rule.rule_metadata_core import platform_badges  # noqa: E402
+from app.features.rule.malware_core import malware_badges  # noqa: E402
 
 def serialize_rules_for_data_table(rules: list, current_user_obj=None) -> list:
     """Build the exact per-rule dict shape /rule/data_table returns
@@ -4358,6 +4367,7 @@ def serialize_rules_for_data_table(rules: list, current_user_obj=None) -> list:
             d['cves'] = []
         d['attacks'] = attacks_by_rule.get(r.id, [])
         d['platforms'] = platform_badges(r.platforms)
+        d['malware'] = malware_badges(r.malware)
         d['user_vote'] = votes_map.get(r.id)
         d['linked_rules_count'] = relations_count_by_rule.get(r.id, 0)
         items.append(d)
@@ -5810,6 +5820,27 @@ def get_platforms_usage_with_filter(filters: dict = None) -> list[dict]:
             counts[token] = counts.get(token, 0) + n
     out = []
     for badge in platform_badges('|' + '|'.join(t for t in counts if ':' not in t) + '|'):
+        label = badge['label']
+        details = sorted(((t.split(':', 1)[1], c) for t, c in counts.items() if t.startswith(label + ':')), key=lambda x: -x[1])
+        out.append({**badge, 'name': label, 'count': counts[label],
+                    'details': [{'name': f'{label}:{d}', 'label': d, 'count': c} for d, c in details]})
+    return sorted(out, key=lambda b: -b['count'])
+
+
+def get_malware_usage_with_filter(filters: dict = None) -> list[dict]:
+    """Malware kinds and their families with the number of rules, scoped to rules matching every
+    OTHER active filter ('malware' excluded) — same shape as get_platforms_usage_with_filter.
+    Grouped on the stored column: a few hundred distinct values, not one row per rule."""
+    base_ids = filter_rules(**(filters or {})).order_by(None).with_entities(Rule.id).subquery()
+    rows = (db.session.query(Rule.malware, func.count(Rule.id))
+            .filter(Rule.id.in_(db.session.query(base_ids)), Rule.malware.isnot(None))
+            .group_by(Rule.malware).all())
+    counts = {}
+    for column, n in rows:
+        for token in {t for t in (column or '').split('|') if t}:
+            counts[token] = counts.get(token, 0) + n
+    out = []
+    for badge in malware_badges('|' + '|'.join(t for t in counts if ':' not in t) + '|'):
         label = badge['label']
         details = sorted(((t.split(':', 1)[1], c) for t, c in counts.items() if t.startswith(label + ':')), key=lambda x: -x[1])
         out.append({**badge, 'name': label, 'count': counts[label],

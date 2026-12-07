@@ -13,6 +13,13 @@ const MultiPlatformFilter = {
         modelValue: { type: Array, default: () => [] },
         placeholder: { type: String, default: 'Windows, Linux…' },
         apiEndpoint: { type: String, default: '/rule/get_rules_platforms_usage' },
+        // wording, so the same filter serves the Malware & tools filter (kind → family)
+        searchPlaceholder: { type: String, default: 'Search a platform…' },
+        // the trigger's icon and colour (the Malware filter: virus, red)
+        icon: { type: String, default: 'fa-solid fa-desktop' },
+        color: { type: String, default: '#0d6efd' },
+        emptyTitle: { type: String, default: 'No platform found' },
+        emptyText: { type: String, default: "Platforms come from the rules' metadata (os, platform, integration, log source…)." },
         userId: { type: Number, default: null },
         sourceRules: { type: String, default: '' },
         filterContext: { type: String, default: '' },
@@ -64,7 +71,7 @@ const MultiPlatformFilter = {
         })
 
         // a value's look: its platform's logo and colour ("Windows:Sysmon" → Windows)
-        const look = (value) => byName.value[String(value).split(':')[0]] || { icon: 'fa-solid fa-desktop', color: '#6c757d' }
+        const look = (value) => byName.value[String(value).split(':')[0]] || { icon: props.icon, color: '#6c757d' }
         const labelOf = (value) => String(value).replace(':', ' · ')
 
         function toggle(value) {
@@ -87,7 +94,7 @@ const MultiPlatformFilter = {
         <div class="form-control mf-trigger d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
              data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
              style="cursor: pointer; min-height: 48px; border-radius: 12px;">
-            <i class="fa-solid fa-desktop text-primary opacity-75 ms-1 me-1"></i>
+            <i :class="icon" class="opacity-75 ms-1 me-1" :style="{ color: color }"></i>
             <span v-if="!selected.length" class="text-muted small fw-bold">[[ placeholder ]]</span>
             <span v-for="v in selected.slice(0, 2)" :key="v" class="mpf-chip" :style="{ '--brand': look(v).color }">
                 <i :class="look(v).icon"></i><span>[[ labelOf(v) ]]</span>
@@ -120,16 +127,16 @@ const MultiPlatformFilter = {
                 </button>
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-light border-0"><i class="fa-solid fa-magnifying-glass"></i></span>
-                    <input type="text" v-model="search" class="form-control bg-light border-0 shadow-none" placeholder="Search a platform…">
+                    <input type="text" v-model="search" class="form-control bg-light border-0 shadow-none" :placeholder="searchPlaceholder">
                 </div>
             </div>
 
             <div class="custom-tag-scroll pe-2" style="max-height: 420px; overflow-y: auto;">
                 <div v-if="isLoading && !platforms.length" class="text-center py-3 text-muted small"><i class="fa-solid fa-spinner fa-spin me-1"></i>Loading…</div>
                 <div v-else-if="!platforms.length || (filtered && !filtered.length)" class="text-center py-4">
-                    <i class="fa-solid fa-desktop fa-2x text-muted opacity-25 mb-2"></i>
-                    <h6 class="text-muted fw-bold">No platform found</h6>
-                    <p class="small text-muted opacity-75 mb-0">Platforms come from the rules' metadata (os, platform, integration, log source…).</p>
+                    <i :class="icon" class="fa-2x text-muted opacity-25 mb-2"></i>
+                    <h6 class="text-muted fw-bold">[[ emptyTitle ]]</h6>
+                    <p class="small text-muted opacity-75 mb-0">[[ emptyText ]]</p>
                 </div>
 
                 <!-- search: platforms and details together -->

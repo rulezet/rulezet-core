@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/ansi-terminal.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/rule_metadata.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/ruleMetadataExtractor.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin/malwareDetector.css') }}">
 <!-- Reuses the blog editor's step-progress bar (.blog-stepper/.blog-step*)
      for the Platform Tags 3-step wizard below — same look, no reason to
      duplicate ~100 lines of CSS for an identical component. -->
@@ -69,6 +70,9 @@
         </a>
         <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-rule-metadata" role="tab">
             <i class="fas fa-book-bookmark"></i><span>References &amp; metadata</span>
+        </a>
+        <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-malware" role="tab">
+            <i class="fas fa-virus"></i><span>Malware &amp; tools</span>
         </a>
         <span class="dr-nav__sep"></span>
         {{ anav.admin_nav_toggle() }}
@@ -275,6 +279,11 @@
                 @notify="notify">
             </rule-metadata-extractor>
         </div>
+
+        <!-- TAB — Malware families & tools named in each rule (malware_core.py) -->
+        <div class="tab-pane fade" id="pane-malware" role="tabpanel">
+            <malware-detector :csrf-token="csrfToken" @notify="notify"></malware-detector>
+        </div>
         {% endif %}
 
     </div>
@@ -290,6 +299,7 @@ import BulkImportRunner from '/static/js/tags/manage/BulkImportRunner.js'
 import PlatformTagConfigEditor from '/static/js/admin/platformTagConfigEditor.js'
 import ImportedTagsExtractor from '/static/js/admin/importedTagsExtractor.js'
 import RuleMetadataExtractor from '/static/js/admin/ruleMetadataExtractor.js'
+import MalwareDetector from '/static/js/admin/malwareDetector.js'
 import RuleList from '/static/js/rule/ruleList.js'
 import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js'
 import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
@@ -309,6 +319,7 @@ createApp({
         'platform-tag-config-editor': PlatformTagConfigEditor,
         'imported-tags-extractor': ImportedTagsExtractor,
         'rule-metadata-extractor': RuleMetadataExtractor,
+        'malware-detector': MalwareDetector,
         'rule-list': RuleList,
         'tags-displays-list': TagsDisplaysList,
         'vulnerability-displays-list': VulnerabilityDisplaysList,

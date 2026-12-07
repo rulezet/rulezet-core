@@ -89,6 +89,10 @@ class Rule(db.Model):
     # platforms named in the metadata, "|Windows|Windows:Sysmon|AWS|" (rule_metadata_core.detect_platforms):
     # the rules list's Platform filter / column
     platforms       = db.Column(db.String(500), nullable=True, index=True)
+    # malware families / tools named in the title, description or metadata, "|Ransomware|Ransomware:LockBit|"
+    # (malware_core.detect_malware, setting rule.malware_families): the rules list's Malware filter.
+    # Trigram index (migration c3a7e5d91b42) for the LIKE '%|…|%' filter.
+    malware         = db.Column(db.String(500), nullable=True)
     # References added by hand (create / edit form), on top of the ones in the text — never
     # overwritten by the events below. all_references = both, the rule's own first.
     manual_references = db.Column(db.JSON, nullable=True)
@@ -383,6 +387,29 @@ def _rule_to_string_set(target, value, oldvalue, initiator):
     target.content_hash = compute_rule_content_hash(value)
     target.corpus_identifier = compute_rule_corpus_identifier(target.format, value)
     target.rule_references, target.extra_metadata, target.platforms = compute_rule_metadata(target.format, value)
+    _refresh_malware(target, extra=target.extra_metadata)
+
+
+def _refresh_malware(target, title=None, description=None, extra=None):
+    """Rule.malware from the title, description and metadata (the value being set is passed:
+    the attribute still holds the old one inside a 'set' event)."""
+    from app.features.rule.malware_core import detect_malware, encode_malware
+    target.malware = encode_malware(detect_malware(
+        title if title is not None else target.title,
+        description if description is not None else target.description,
+        extra if extra is not None else target.extra_metadata))
+
+
+@event.listens_for(Rule.title, 'set')
+def _rule_title_set(target, value, oldvalue, initiator):
+    if value != oldvalue:
+        _refresh_malware(target, title=value or '')
+
+
+@event.listens_for(Rule.description, 'set')
+def _rule_description_set(target, value, oldvalue, initiator):
+    if value != oldvalue:
+        _refresh_malware(target, description=value or '')
 
 
 @event.listens_for(Rule.format, 'set')
@@ -392,6 +419,7 @@ def _rule_format_set(target, value, oldvalue, initiator):
     if target.to_string:
         target.corpus_identifier = compute_rule_corpus_identifier(value, target.to_string)
         target.rule_references, target.extra_metadata, target.platforms = compute_rule_metadata(value, target.to_string)
+        _refresh_malware(target, extra=target.extra_metadata)
 
 
 class FormatRule(db.Model):

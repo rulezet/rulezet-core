@@ -1645,6 +1645,58 @@ def bulk_parse_fields_trigger_rule_metadata():
     return jsonify({'success': True, 'job': job.to_json(), 'message': 'References & metadata job queued!'})
 
 
+@account_blueprint.route('/admin/bulk_parse_fields/trigger_malware', methods=['POST'])
+@login_required
+def bulk_parse_fields_trigger_malware():
+    """Queue the `detect_rule_malware` job: look again for malware families and tools
+    (setting rule.malware_families) in every rule — only Rule.malware is written."""
+    if not current_user.is_admin():
+        return jsonify({'success': False, 'message': 'Admin only'}), 403
+    from app.features.jobs.jobs_core import create_job
+    data    = request.get_json(silent=True) or {}
+    formats = data.get('formats', 'ALL')
+    if formats != 'ALL' and not (isinstance(formats, list) and formats and all(isinstance(f, str) for f in formats)):
+        return jsonify({'success': False, 'message': 'Select at least one format.'}), 400
+    scope = 'all formats' if formats == 'ALL' else ', '.join(formats)
+    job = create_job(job_type='detect_rule_malware', label=f'Malware & tools detection ({scope})',
+                     payload={'formats': formats}, created_by=current_user.id)
+    if not job:
+        return jsonify({'success': False, 'message': 'Failed to create job'}), 500
+    log_activity('admin.detect_rule_malware', f'Triggered malware & tools detection ({scope})',
+                 target_type='job', target_id=job.id, target_uuid=job.uuid)
+    return jsonify({'success': True, 'job': job.to_json(), 'message': 'Malware & tools job queued!'})
+
+
+@account_blueprint.route('/admin/bulk_parse_fields/malware_try', methods=['POST'])
+@login_required
+def bulk_parse_fields_malware_try():
+    """What the detection finds in a pasted title / description (nothing saved)."""
+    if not current_user.is_admin():
+        return jsonify({'success': False, 'message': 'Admin only'}), 403
+    from app.features.rule.malware_core import detect_malware, malware_badges, encode_malware
+    data = request.get_json(silent=True) or {}
+    title, description = str(data.get('title') or '')[:2000], str(data.get('description') or '')[:20000]
+    return jsonify({'success': True, 'badges': malware_badges(encode_malware(detect_malware(title, description, None)))})
+
+
+@account_blueprint.route('/admin/bulk_parse_fields/malware_stats', methods=['GET'])
+@login_required
+def bulk_parse_fields_malware_stats():
+    """Rules naming a malware family / tool, per kind and top families (grouped on the stored column)."""
+    if not current_user.is_admin():
+        return jsonify({'success': False, 'message': 'Admin only'}), 403
+    from app.features.rule.rule_core import get_malware_usage_with_filter, _active
+    from app.core.db_class.rule import Rule
+    from app.features.rule.malware_core import _defs
+    kinds = get_malware_usage_with_filter({})
+    d = _defs()
+    return jsonify({'success': True,
+                    'rules_total': _active().count(),
+                    'rules_with': _active().filter(Rule.malware.isnot(None)).count(),
+                    'families_known': d['count'],
+                    'kinds': kinds})
+
+
 @account_blueprint.route('/admin/bulk_parse_fields/configs', methods=['GET'])
 @login_required
 def bulk_parse_fields_configs_list():

@@ -6752,6 +6752,87 @@ def handle_reparse_rule_metadata(job, app):
                  f'{with_extra} with other metadata, {markings} with their TLP / PAP tag set from the text.', level='success', event='done')
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# detect_rule_malware — fill / refresh Rule.malware (malware families and tools
+# named in the title, description and metadata: malware_core.detect_malware)
+# for existing rules. New and edited rules get it from the ORM events; this job
+# catches up after the setting rule.malware_families changed.
+#
+# Built for 600 000+ rules: keyset pages on the primary key (no OFFSET), only
+# the columns it reads (never to_string), one executemany UPDATE per page with
+# only the rows whose value changed, no ORM events, last_modif untouched.
+# ─────────────────────────────────────────────────────────────────────────────
+MALWARE_BATCH = 2000
+
+
+@register_handler('detect_rule_malware')
+def handle_detect_rule_malware(job, app):
+    """Payload: formats : 'ALL' | list[str] | str — rule formats to scan (deleted rules too:
+    a rule restored from the trash comes back with its value)."""
+    from sqlalchemy import func, bindparam
+    from app.features.rule.malware_core import detect_malware, encode_malware
+
+    payload = job.payload or {}
+    formats = payload.get('formats', 'ALL')
+    if isinstance(formats, str) and formats != 'ALL':
+        formats = [formats] if formats.strip() else 'ALL'
+    last_id = int(payload.get('_resume_offset', 0) or 0)     # here: the last rule id done
+
+    base = Rule.query
+    if formats != 'ALL':
+        base = base.filter(func.lower(Rule.format).in_([str(f).lower() for f in formats or []] or ['']))
+
+    if job.total == 0:
+        job.total = base.count()
+        db.session.commit()
+        scope = 'all formats' if formats == 'ALL' else ', '.join(formats)
+        log_job(job, f'Starting — looking for malware families and tools in {job.total} rule(s) ({scope}).',
+                level='info', event='start')
+    else:
+        log_job(job, f'Resuming after rule #{last_id}.', level='info', event='resume')
+
+    table = Rule.__table__
+    stmt = table.update().where(table.c.id == bindparam('_id')).values(malware=bindparam('_malware'))
+    changed = with_malware = 0
+    done = job.done or 0
+    batch_num = 0
+    while True:
+        if _is_cancelled(job):
+            log_job(job, 'Cancelled.', level='warning', event='cancelled')
+            return
+        while _should_pause(job):
+            import time; time.sleep(2)
+        rows = (base.with_entities(Rule.id, Rule.title, Rule.description, Rule.extra_metadata, Rule.malware)
+                .filter(Rule.id > last_id).order_by(Rule.id.asc()).limit(MALWARE_BATCH).all())
+        if not rows:
+            break
+        updates = []
+        for rule_id, title, description, extra, old in rows:
+            value = encode_malware(detect_malware(title, description, extra))
+            with_malware += bool(value)
+            if value != old:
+                updates.append({'_id': rule_id, '_malware': value})
+        if updates:
+            db.session.execute(stmt, updates)
+            changed += len(updates)
+        last_id = rows[-1][0]
+        done += len(rows)
+        job.done = done
+        _save_offset(job, last_id)
+        db.session.commit()
+        batch_num += 1
+        if batch_num % 10 == 0:
+            log_job(job, f'{done}/{job.total} rules read, {changed} updated.', level='info', event='progress')
+
+    try:
+        from app import memory_cache
+        memory_cache.clear()          # the Malware filter's counts are cached for a minute
+    except Exception:
+        pass
+    log_job(job, f'Done — {done} rules read, {with_malware} name a malware family or a tool, {changed} updated.',
+            level='success', event='done')
+
+
 @register_handler('disabled_upstream_rules')
 def handle_disabled_upstream_rules(job, app):
     """Suricata / Sagan rules commented out where they come from but imported as active (issue #62) —

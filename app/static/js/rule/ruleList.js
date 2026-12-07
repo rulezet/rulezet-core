@@ -570,6 +570,24 @@ export default {
                         </multi-platform-filter>
                     </div>
 
+                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('malware')">
+                        <span class="rl-fp-multi-label">
+                            <i class="fa-solid fa-virus" style="color:#C62828"></i> Malware & tools
+                        </span>
+                        <multi-platform-filter data-tour="rl-fp-malware" v-model="selectedMalware"
+                            api-endpoint="/rule/get_rules_malware_usage"
+                            placeholder="LockBit, Mimikatz…"
+                            icon="fa-solid fa-virus" color="#C62828"
+                            search-placeholder="Search a malware family or tool…"
+                            empty-title="No malware or tool found"
+                            empty-text="Families and tools named in the rules' title, description and metadata (Emotet, LockBit, Mimikatz…)."
+                            :user-id="numericUserId"
+                            :source-rules="source || ''"
+                            :filter-context="facetContextParams"
+                            @change="onFilterChange">
+                        </multi-platform-filter>
+                    </div>
+
                     <div class="rl-fp-multi-item" v-if="!isFilterHidden('tags')">
                         <span class="rl-fp-multi-label">
                             <i class="fa-solid fa-tags text-primary"></i> Tags
@@ -770,7 +788,7 @@ export default {
                     </span>
                     <span v-if="hasOrgBadge(rule)" role="button" tabindex="0"
                           class="rz-org-rule-badge rz-org-rule-badge--click" :data-rz-pop-title="orgOwners.label"
-                          :data-rz-pop-text="'From a ' + orgOwners.label + ' repository or written by a ' + orgOwners.label + ' member. Click: show every ' + orgOwners.label + ' rule.'"
+                          :data-rz-pop-text="'From a ' + orgOwners.label + ' git repository. Click: show every ' + orgOwners.label + ' rule.'"
                           @click.stop="filterByOrgBadge" @keydown.enter.stop="filterByOrgBadge">
                         <img v-if="orgOwners.logo" :src="orgOwners.logo" alt="">{{ orgOwners.label }}
                     </span>
@@ -1030,6 +1048,36 @@ export default {
                         </div>
                     </div>
 
+                    <!-- Malware & tools (Ransomware · LockBit, Hacktool · Mimikatz…): kind, colour and families -->
+                    <div data-tour="rl-card-malware" v-if="colVisible.malware && rule.malware && rule.malware.length" class="rl-platforms mb-2" @click.stop>
+                        <div v-for="p in rule.malware" :key="p.label" class="dropdown vdl-item d-inline-block">
+                            <button type="button" class="rl-platform" data-bs-toggle="dropdown" aria-expanded="false" :style="{ '--brand': p.color }"
+                                    :title="(p.details.length ? p.label + ': ' + p.details.join(', ') : p.label) + ' — click for options'">
+                                <i :class="p.icon"></i><span>{{ p.label }}</span>
+                                <small v-if="p.details.length" class="rl-platform__detail">{{ p.details.join(' · ') }}</small>
+                                <i class="fa-solid fa-caret-down rl-platform__caret"></i>
+                            </button>
+                            <ul class="dropdown-menu vdl-menu">
+                                <li>
+                                    <button type="button" class="vdl-menu-item w-100 border-0 bg-transparent text-start"
+                                            :disabled="selectedMalware.includes(p.label)" @click="filterByMalware(p.label)">
+                                        <i class="fas fa-filter"></i>
+                                        <span v-if="selectedMalware.includes(p.label)">Already filtering on {{ p.label }}</span>
+                                        <span v-else>Add {{ p.label }} to filter</span>
+                                    </button>
+                                </li>
+                                <li v-for="d in p.details" :key="d">
+                                    <button type="button" class="vdl-menu-item w-100 border-0 bg-transparent text-start"
+                                            :disabled="selectedMalware.includes(p.label + ':' + d)" @click="filterByMalware(p.label + ':' + d)">
+                                        <i class="fas fa-filter"></i>
+                                        <span v-if="selectedMalware.includes(p.label + ':' + d)">Already filtering on {{ p.label }} · {{ d }}</span>
+                                        <span v-else>Add {{ p.label }} · {{ d }} to filter</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
                     <!-- Tags -->
                     <div data-tour="rl-card-tags" class="mb-3" @click.stop>
                         <tags-displays-list object-type="rule" :object-id="rule.id" :max-visible="3"
@@ -1221,6 +1269,7 @@ export default {
                         <th v-show="colVisible.cves" class="dt-th" style="width:130px;">CVEs</th>
                         <th v-show="colVisible.attacks" class="dt-th" style="width:160px;">ATT&amp;CK</th>
                         <th v-show="colVisible.platforms" class="dt-th" style="width:150px;">Platforms</th>
+                        <th v-show="colVisible.malware" class="dt-th" style="width:170px;">Malware</th>
                         <th v-show="colVisible.created"
                             class="dt-th dt-th--sortable" style="width:110px;"
                             :class="{ 'dt-th--sorted': sortKey === 'creation_date' }"
@@ -1468,6 +1517,38 @@ export default {
                             </ul>
                                     </div>
                                     <span v-if="(!rule.platforms || !rule.platforms.length) && !hasOrgBadge(rule)" class="text-muted small">—</span>
+                                </div>
+                            </td>
+
+                            <td v-show="colVisible.malware" class="dt-td">
+                                <div class="rl-platforms rl-platforms--table">
+                                    <div v-for="p in (rule.malware || [])" :key="p.label" class="dropdown vdl-item d-inline-block" @click.stop>
+                                        <button type="button" class="rl-platform rl-platform--logo" data-bs-toggle="dropdown" aria-expanded="false"
+                                                data-bs-popper-config='{"strategy":"fixed"}' :style="{ '--brand': p.color }"
+                                                :title="(p.details.length ? p.label + ': ' + p.details.join(', ') : p.label) + ' — click for options'">
+                                            <i :class="p.icon"></i>
+                                            <small v-if="p.details.length">{{ p.details[0] }}<template v-if="p.details.length > 1"> +{{ p.details.length - 1 }}</template></small>
+                                        </button>
+                                        <ul class="dropdown-menu vdl-menu">
+                                <li>
+                                    <button type="button" class="vdl-menu-item w-100 border-0 bg-transparent text-start"
+                                            :disabled="selectedMalware.includes(p.label)" @click="filterByMalware(p.label)">
+                                        <i class="fas fa-filter"></i>
+                                        <span v-if="selectedMalware.includes(p.label)">Already filtering on {{ p.label }}</span>
+                                        <span v-else>Add {{ p.label }} to filter</span>
+                                    </button>
+                                </li>
+                                <li v-for="d in p.details" :key="d">
+                                    <button type="button" class="vdl-menu-item w-100 border-0 bg-transparent text-start"
+                                            :disabled="selectedMalware.includes(p.label + ':' + d)" @click="filterByMalware(p.label + ':' + d)">
+                                        <i class="fas fa-filter"></i>
+                                        <span v-if="selectedMalware.includes(p.label + ':' + d)">Already filtering on {{ p.label }} · {{ d }}</span>
+                                        <span v-else>Add {{ p.label }} · {{ d }} to filter</span>
+                                    </button>
+                                </li>
+                            </ul>
+                                    </div>
+                                    <span v-if="!rule.malware || !rule.malware.length" class="text-muted small">—</span>
                                 </div>
                             </td>
 
@@ -1904,6 +1985,7 @@ export default {
         const selectedBranches = ref(_arr('branches',        init.branches || ''))
         const selectedLicenses = ref(_arr('licenses',        init.licenses || ''))
         const selectedPlatforms = ref(_arr('platforms',      init.platforms || ''))
+        const selectedMalware  = ref(_arr('malware',         init.malware || ''))
         const selectedVulns    = ref(_arr('vulnerabilities', init.vulnerabilities || ''))
         const selectedAttacks  = ref(_arr('attacks',         init.attacks         || ''))
         const personFilter     = ref({
@@ -1994,7 +2076,7 @@ export default {
             ? props.defaultView
             : (localStorage.getItem('rz-list-view') || 'card')
         const viewMode    = ref(_isPhone ? 'card' : (props.syncUrl ? _p('view', _defaultView) : _defaultView))   // embedded list (bundle…): its own default, not the page's ?view=
-        const _hasUrlFilters = ['tags','sources','branches','licenses','platforms','vulnerabilities','attacks','authors','editors',
+        const _hasUrlFilters = ['tags','sources','branches','licenses','platforms','malware','vulnerabilities','attacks','authors','editors',
                                 'rule_type','search_field','exact_match','person_mode','scope','org_badge']
                                .some(k => _url.has(k))
         const filtersOpen = ref(_hasUrlFilters)
@@ -2010,6 +2092,7 @@ export default {
             { key: 'cves',        label: 'CVEs' },
             { key: 'attacks',     label: 'ATT&CK' },
             { key: 'platforms',   label: 'Platforms' },
+            { key: 'malware',     label: 'Malware' },
             { key: 'created',     label: 'Created' },
             { key: 'votes',       label: 'Votes' },
             { key: 'quality',     label: 'Quality' },
@@ -2158,6 +2241,7 @@ export default {
             (isFilterHidden('branches') ? 0 : selectedBranches.value.length) +
             (isFilterHidden('licenses') ? 0 : selectedLicenses.value.length) +
             (isFilterHidden('platforms') ? 0 : selectedPlatforms.value.length) +
+            (isFilterHidden('malware') ? 0 : selectedMalware.value.length) +
             (isFilterHidden('vulnerabilities') ? 0 : selectedVulns.value.length) +
             (isFilterHidden('attacks') ? 0 : selectedAttacks.value.length) +
             (isFilterHidden('person') ? 0 : personFilter.value.values.length) +
@@ -2191,6 +2275,7 @@ export default {
             _upd('branches',        selectedBranches.value.join(',')|| null)
             _upd('licenses',        selectedLicenses.value.join(',')|| null)
             _upd('platforms',       selectedPlatforms.value.join(',')|| null)
+            _upd('malware',         selectedMalware.value.join(',')  || null)
             _upd('vulnerabilities', selectedVulns.value.join(',')   || null)
             _upd('attacks',         selectedAttacks.value.join(',') || null)
             if (personFilter.value.values.length) {
@@ -2261,6 +2346,7 @@ export default {
             if (selectedBranches.value.length)   params.set('branches', selectedBranches.value.join(','))
             if (selectedLicenses.value.length)   params.set('licenses', selectedLicenses.value.join(','))
             if (selectedPlatforms.value.length)  params.set('platforms', selectedPlatforms.value.join(','))
+            if (selectedMalware.value.length)    params.set('malware', selectedMalware.value.join(','))
             if (selectedVulns.value.length)      params.set('vulnerabilities', selectedVulns.value.join(','))
             if (selectedAttacks.value.length)    params.set('attacks', selectedAttacks.value.join(','))
             if (cveOnly.value)                    params.set('has_cve', 'true')
@@ -2336,6 +2422,12 @@ export default {
         // ── Filter change handlers ────────────────────────────────────────
         // Format chip "Add to filter" (formatChip.js): filter this list on it.
         // Platform chip "Add to filter": the platform ("Windows") or one detail ("Windows:Sysmon")
+        function filterByMalware(value) {
+            if (!value || selectedMalware.value.includes(value)) return
+            selectedMalware.value = [...selectedMalware.value, value]
+            filtersOpen.value = true
+            onFilterChange()
+        }
         function filterByPlatform(value) {
             if (!value || selectedPlatforms.value.includes(value)) return
             selectedPlatforms.value = [...selectedPlatforms.value, value]
@@ -2380,6 +2472,7 @@ export default {
             if (!isFilterHidden('branches'))        selectedBranches.value = []
             if (!isFilterHidden('licenses'))        selectedLicenses.value = []
             if (!isFilterHidden('platforms'))       selectedPlatforms.value = []
+            if (!isFilterHidden('malware'))         selectedMalware.value = []
             if (!isFilterHidden('vulnerabilities')) selectedVulns.value   = []
             if (!isFilterHidden('attacks'))         selectedAttacks.value = []
             if (!isFilterHidden('person'))          personFilter.value    = { mode: 'author', values: [] }
@@ -2834,6 +2927,7 @@ export default {
             else if (props.branch)             p.set('branches', props.branch)
             if (selectedLicenses.value.length) p.set('licenses', selectedLicenses.value.join(','))
             if (selectedPlatforms.value.length) p.set('platforms', selectedPlatforms.value.join(','))
+            if (selectedMalware.value.length)   p.set('malware', selectedMalware.value.join(','))
             if (selectedVulns.value.length)    p.set('vulnerabilities', selectedVulns.value.join(','))
             if (selectedAttacks.value.length)  p.set('attacks', selectedAttacks.value.join(','))
             if (personFilter.value.values.length) {
@@ -2854,6 +2948,7 @@ export default {
             selectedBranches.value.length > 0 ||
             selectedLicenses.value.length > 0 ||
             selectedPlatforms.value.length > 0 ||
+            selectedMalware.value.length > 0 ||
             selectedVulns.value.length > 0 ||
             selectedAttacks.value.length > 0 ||
             personFilter.value.values.length > 0 ||
@@ -2945,13 +3040,13 @@ export default {
             createIssue, previewOf,
             searchIdKind,
             orgOwners, hasOrgBadge, filterByOrgBadge,
-            contentSearch, ruleHref, filterByPlatform, linkedShown,
+            contentSearch, ruleHref, filterByPlatform, filterByMalware, linkedShown,
             // Data
             items, total, totalPages, loading, page, perPage, perPageModel,
             sortKey, sortDir, search,
             // Filters
             filtersOpen, ruleType, searchField, exactMatch, cardSort, qualityMin, qualityMax, onQualityRangeChange,
-            selectedTags, selectedSources, selectedBranches, selectedLicenses, selectedPlatforms, selectedVulns, selectedAttacks,
+            selectedTags, selectedSources, selectedBranches, selectedLicenses, selectedPlatforms, selectedMalware, selectedVulns, selectedAttacks,
             personFilter, onPersonFilterChange,
             scopeMine, aiAnalysisOnly, hasRelationsOnly, orgBadgeOnly, cveOnly, hasTagsOnly, hasLicenseOnly, hasAttackOnly, MASCOT_ENABLED,
             rulesFormats, activeFilterCount,
