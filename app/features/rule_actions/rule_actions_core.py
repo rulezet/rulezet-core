@@ -60,7 +60,7 @@ def module_allowed(user, key: str) -> bool:
 
 def modules_for(user) -> list[dict]:
     """The modules this user may use, in the setting's order — only what the page shows."""
-    keep = ('key', 'group', 'scope', 'label', 'icon', 'color', 'text', 'help', 'job_types')
+    keep = ('key', 'group', 'scope', 'label', 'icon', 'color', 'text', 'help', 'job_types', 'link')  # link: opens that page instead
     return [{k: m.get(k) for k in keep} for m in _modules() if _user_may(user, m)]
 
 

@@ -125,6 +125,7 @@
                     <span class="bpf-module__name">[[ m.label ]] <help-tip :title="m.label" :text="m.help" :width="340"></help-tip></span>
                     <span class="bpf-module__text">[[ m.text ]]</span>
                     <i v-if="module === m.key" class="fa-solid fa-circle-check bpf-module__check"></i>
+                    <i v-else-if="m.link" class="fa-solid fa-arrow-up-right-from-square bpf-module__check" style="opacity:.5;"></i>
                 </button>
             </div>
             </div>
@@ -312,13 +313,15 @@ createApp({
             g.modules.push(m);
         }
         const params = new URLSearchParams(window.location.search);
-        const module = ref(modules.some(m => m.key === params.get('module')) ? params.get('module')
+        const module = ref(modules.some(m => m.key === params.get('module') && !m.link) ? params.get('module')
                            : (modules.length === 1 ? modules[0].key : null));
         const current = computed(() => modules.find(m => m.key === module.value) || null);
         // card 4: a module with its own panel, or with background jobs to list
         const hasPanel = computed(() => !!current.value && (['quality', 'similar'].includes(current.value.key)
                                                             || (current.value.job_types || []).length > 0));
         function selectModule(key) {
+            const m = modules.find(x => x.key === key);
+            if (m && m.link) { window.location.href = m.link; return; }   // e.g. Create rules: its own page
             module.value = key;
             const url = new URL(window.location.href);
             url.searchParams.set('module', key);

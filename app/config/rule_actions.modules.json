@@ -5,6 +5,19 @@
   "public": false,
   "value": [
     {
+      "key": "create",
+      "group": "Manage",
+      "permission": null,
+      "scope": "any",
+      "access": "all",
+      "label": "Create rules",
+      "icon": "fa-solid fa-file-circle-plus",
+      "color": "#198754",
+      "text": "Write a new rule, or import some.",
+      "help": "Opens the Create rule page (editor, import from a file, a Git repository or another format). Does not use the rules picked above.",
+      "link": "/rule/create_rule"
+    },
+    {
       "key": "tags",
       "group": "Manage",
       "permission": null,
