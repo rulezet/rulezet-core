@@ -6768,25 +6768,32 @@ MALWARE_BATCH = 2000
 @register_handler('detect_rule_malware')
 def handle_detect_rule_malware(job, app):
     """Payload: formats : 'ALL' | list[str] | str — rule formats to scan (deleted rules too:
-    a rule restored from the trash comes back with its value)."""
+    a rule restored from the trash comes back with its value); rule_ids : 'ALL' | list[int];
+    replace : bool (default false) — false: only adds what is newly found, keeps what a rule
+    already has (no duplicate, nothing removed); true: the value is what is found now."""
     from sqlalchemy import func, bindparam
-    from app.features.rule.malware_core import detect_malware, encode_malware
+    from app.features.rule.malware_core import detect_malware, encode_malware, merge_malware
 
     payload = job.payload or {}
     formats = payload.get('formats', 'ALL')
     if isinstance(formats, str) and formats != 'ALL':
         formats = [formats] if formats.strip() else 'ALL'
     last_id = int(payload.get('_resume_offset', 0) or 0)     # here: the last rule id done
+    replace = payload.get('replace') in (True, 'true', 1)
 
     base = Rule.query
     if formats != 'ALL':
         base = base.filter(func.lower(Rule.format).in_([str(f).lower() for f in formats or []] or ['']))
+    rule_ids = payload.get('rule_ids', 'ALL')
+    if rule_ids != 'ALL':
+        base = base.filter(Rule.id.in_(rule_ids or [-1]))
 
     if job.total == 0:
         job.total = base.count()
         db.session.commit()
         scope = 'all formats' if formats == 'ALL' else ', '.join(formats)
-        log_job(job, f'Starting — looking for malware families and tools in {job.total} rule(s) ({scope}).',
+        log_job(job, f'Starting — looking for malware families and tools in {job.total} rule(s) ({scope}), '
+                     f'{"replacing" if replace else "adding to (nothing removed)"} what each rule has.',
                 level='info', event='start')
     else:
         log_job(job, f'Resuming after rule #{last_id}.', level='info', event='resume')
@@ -6808,7 +6815,8 @@ def handle_detect_rule_malware(job, app):
             break
         updates = []
         for rule_id, title, description, extra, old in rows:
-            value = encode_malware(detect_malware(title, description, extra))
+            found = detect_malware(title, description, extra)
+            value = encode_malware(found) if replace else merge_malware(old, found)
             with_malware += bool(value)
             if value != old:
                 updates.append({'_id': rule_id, '_malware': value})

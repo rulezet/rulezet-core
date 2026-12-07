@@ -1348,7 +1348,7 @@ export default {
                                 </div>
                             </td>
 
-                            <td class="dt-td" style="max-width:200px;word-break:break-word;">
+                            <td class="dt-td" style="min-width:190px;max-width:260px;word-break:break-word;">
                                 <a :href="ruleHref(rule)" class="dt-rule-title"
                                    v-html="highlight(rule.title)">
                                 </a>
