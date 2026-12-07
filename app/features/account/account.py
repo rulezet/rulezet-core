@@ -1481,7 +1481,7 @@ def bulk_parse_fields_trigger():
     )
     log_activity('admin.bulk_parse_fields', f'Triggered bulk field parse for {count} rules, fields: {", ".join(label_bits)}',
                  target_type='job', target_id=job.id)
-    return jsonify({'success': True, 'job_uuid': job.uuid})
+    return jsonify({'success': True, 'job_uuid': job.uuid, 'job': job.to_json()})
 
 
 @account_blueprint.route('/admin/bulk_parse_fields/trigger_platform_tags', methods=['POST'])
@@ -1655,11 +1655,16 @@ def bulk_parse_fields_trigger_malware():
     from app.features.jobs.jobs_core import create_job
     data    = request.get_json(silent=True) or {}
     formats = data.get('formats', 'ALL')
+    rule_ids = data.get('rule_ids', 'ALL')
     if formats != 'ALL' and not (isinstance(formats, list) and formats and all(isinstance(f, str) for f in formats)):
         return jsonify({'success': False, 'message': 'Select at least one format.'}), 400
-    scope = 'all formats' if formats == 'ALL' else ', '.join(formats)
+    if rule_ids != 'ALL' and not (isinstance(rule_ids, list) and all(isinstance(i, int) for i in rule_ids)):
+        return jsonify({'success': False, 'message': 'rule_ids must be "ALL" or a list of rule ids.'}), 400
+    scope = (f'{len(rule_ids)} selected rule(s)' if rule_ids != 'ALL'
+             else 'all formats' if formats == 'ALL' else ', '.join(formats))
     job = create_job(job_type='detect_rule_malware', label=f'Malware & tools detection ({scope})',
-                     payload={'formats': formats}, created_by=current_user.id)
+                     payload={'formats': formats, 'rule_ids': rule_ids, 'replace': bool(data.get('replace'))},
+                     created_by=current_user.id)
     if not job:
         return jsonify({'success': False, 'message': 'Failed to create job'}), 500
     log_activity('admin.detect_rule_malware', f'Triggered malware & tools detection ({scope})',

@@ -11,10 +11,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/rule_metadata.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/ruleMetadataExtractor.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/malwareDetector.css') }}">
-<!-- Reuses the blog editor's step-progress bar (.blog-stepper/.blog-step*)
-     for the Platform Tags 3-step wizard below — same look, no reason to
-     duplicate ~100 lines of CSS for an identical component. -->
-<link rel="stylesheet" href="{{ url_for('static', filename='css/blog/blog.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin/bulkParseFields.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/help-tip.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -40,9 +38,9 @@
         </div>
         {% if is_admin %}
         <p class="text-muted mb-0" style="max-width:680px;font-size:.95rem;">
-            Extract metadata from rule content and populate fields like
-            <code>license</code>, <code>author</code>, <code>original_uuid</code> and more —
-            using keyword detection or custom regex patterns, on selected or all rules.
+            One place to re-read rules in bulk: pick the rules, pick what to extract
+            (fields and CVEs, platform tags, imported tags, references &amp; metadata, malware &amp; tools),
+            then launch — every module runs as a background job you can follow here or in My Jobs.
         </p>
         {% else %}
         <p class="text-muted mb-0" style="max-width:680px;font-size:.95rem;">
@@ -52,240 +50,122 @@
         {% endif %}
     </div>
 
-    <!-- Tabs, with Admin navigation as one more item in the same row.
-         A Tag manager (non-admin, rule.tag_any) only ever gets the Platform
-         Tags tab — Base Fields and the admin quick-nav stay admin-only. -->
-    <div class="dr-nav mb-3" role="tablist">
-        {% if is_admin %}
-        <a class="dr-nav__item active" data-bs-toggle="tab" href="#pane-base-fields" role="tab">
-            <i class="fas fa-wand-magic-sparkles"></i><span>Base Fields</span>
-        </a>
-        {% endif %}
-        <a class="dr-nav__item {% if not is_admin %}active{% endif %}" data-bs-toggle="tab" href="#pane-platform-tags" role="tab">
-            <i class="fas fa-display"></i><span>Platform Tags</span>
-        </a>
-        {% if is_admin %}
-        <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-imported-tags" role="tab">
-            <i class="fas fa-user-tag"></i><span>Imported Tags</span>
-        </a>
-        <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-rule-metadata" role="tab">
-            <i class="fas fa-book-bookmark"></i><span>References &amp; metadata</span>
-        </a>
-        <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-malware" role="tab">
-            <i class="fas fa-virus"></i><span>Malware &amp; tools</span>
-        </a>
-        <span class="dr-nav__sep"></span>
+    {% if is_admin %}
+    <div class="d-flex align-items-center gap-2 mb-3">
         {{ anav.admin_nav_toggle() }}
-        {% endif %}
-
         <a href="/jobs/list" class="btn btn-primary btn-sm shadow-sm fw-bold rounded-pill px-4 ms-auto">
             <i class="fas fa-tasks me-2"></i>My Jobs
         </a>
     </div>
-    {% if is_admin %}
     {{ anav.admin_nav_panel('bulk_parse_fields') }}
     {% endif %}
 
-    <div class="tab-content">
+    <!-- ══ 1 · Rules ══════════════════════════════════════════════════════ -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4 bpf-card">
+        <div class="card-body p-4">
+            <div class="bpf-section-header">
+                <div class="bpf-section-icon"><span>1</span></div>
+                <div>
+                    <div class="bpf-section-title">Rules
+                        <help-tip title="Which rules" :width="340"
+                            text="The rules every module below works on.&#10;• All rules: the whole database (deleted rules included for the metadata and malware modules, so a rule restored from the trash comes back complete).&#10;• Choose rules: open the table, filter, tick rules and Confirm — or tick the header box and confirm &quot;all N matching&quot; (only the format filter is kept then)."></help-tip>
+                    </div>
+                    <div class="bpf-section-sub">All rules in one click — or <strong>Choose rules</strong>: filter, tick rules (or the header box for "all matching") and click <strong>Confirm</strong>.</div>
+                </div>
+                <div class="ms-auto d-flex align-items-center gap-2 flex-wrap">
+                    <!-- shortcut: every rule, without opening the table -->
+                    <button type="button" class="bpf-scope-btn" :class="{ 'bpf-scope-btn--on': isAllRules }" @click="resetScope"
+                            title="Work on every rule — no need to open the table">
+                        <i class="fa-solid" :class="isAllRules ? 'fa-circle-check' : 'fa-globe'"></i>All rules
+                    </button>
+                    <button type="button" class="bpf-scope-btn" :class="{ 'bpf-scope-btn--on': !isAllRules }" @click="pickerOpen = !pickerOpen"
+                            :title="pickerOpen ? 'Hide the rule table' : 'Open the rule table to filter and tick rules'">
+                        <i class="fa-solid" :class="!isAllRules ? 'fa-circle-check' : 'fa-list-check'"></i>
+                        [[ isAllRules ? 'Choose rules' : scope.summary ]]
+                        <i class="fa-solid ms-1" :class="pickerOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                    </button>
+                </div>
+            </div>
+            <div v-show="pickerOpen" class="mt-3">
+                <rule-list
+                    mode="select"
+                    default-view="table"
+                    :show-filters="true"
+                    :show-create="false"
+                    :can-vote="false"
+                    :can-favorite="false"
+                    :current-user-is-authenticated="true"
+                    :csrf-token="csrfToken"
+                    :hidden-columns="['description', 'cves', 'attacks', 'malware']"
+                    @send="onSend">
+                </rule-list>
+            </div>
+        </div>
+    </div>
 
-        {% if is_admin %}
-        <!-- TAB 1 — Base Fields (admin only) -->
-        <div class="tab-pane fade show active" id="pane-base-fields" role="tabpanel">
-            <field-parser-updater
-                :csrf-token="csrfToken"
-                :field-meta="fieldMeta"
-                :parseable-fields="parseableFields"
-                @notify="notify">
+    <!-- ══ 2 · Module ═════════════════════════════════════════════════════ -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4 bpf-card">
+        <div class="card-body p-4">
+            <div class="bpf-section-header mb-3">
+                <div class="bpf-section-icon"><span>2</span></div>
+                <div>
+                    <div class="bpf-section-title">What to extract
+                        <help-tip title="Modules" :width="340"
+                            text="Each module reads something from the rules' text and writes it in Rulezet. It runs as a background job: follow it here or in My Jobs, the page can be closed. Hover the ? of a module for what it changes."></help-tip>
+                    </div>
+                    <div class="bpf-section-sub">One module at a time, on the rules above.</div>
+                </div>
+            </div>
+            <div class="bpf-modules">
+                <button v-for="m in modules" :key="m.key" type="button" class="bpf-module"
+                        :class="{ 'bpf-module--on': module === m.key }" :style="{ '--brand': m.color }"
+                        :title="'Use ' + m.label + ' on ' + scope.summary.toLowerCase()"
+                        @click="selectModule(m.key)">
+                    <span class="bpf-module__icon"><i :class="m.icon"></i></span>
+                    <span class="bpf-module__name">[[ m.label ]] <help-tip :title="m.label" :text="m.help" :width="340"></help-tip></span>
+                    <span class="bpf-module__text">[[ m.text ]]</span>
+                    <i v-if="module === m.key" class="fa-solid fa-circle-check bpf-module__check"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ 3 · Settings & launch ══════════════════════════════════════════ -->
+    <div v-if="current" class="card border-0 shadow-sm rounded-3 mb-4 bpf-card" :style="{ '--brand': current.color }">
+        <div class="card-body p-4">
+            <div class="bpf-section-header mb-4">
+                <div class="bpf-section-icon"><span>3</span></div>
+                <div>
+                    <div class="bpf-section-title"><i :class="current.icon" class="me-2 bpf-brand"></i>[[ current.label ]] — settings &amp; launch
+                        <help-tip :title="current.label" :text="current.help" :width="340"></help-tip>
+                    </div>
+                    <div class="bpf-section-sub">On <strong>[[ scope.summary ]]</strong>. [[ current.text ]]</div>
+                </div>
+            </div>
+
+            {% if is_admin %}
+            <field-parser-updater v-if="module === 'fields'" :embedded="true" :scope="scope"
+                :csrf-token="csrfToken" :field-meta="fieldMeta" :parseable-fields="parseableFields" @notify="notify">
             </field-parser-updater>
-        </div>
-        {% endif %}
+            {% endif %}
 
-        <!-- TAB 2 — Platform Tags -->
-        <div class="tab-pane fade {% if not is_admin %}show active{% endif %}" id="pane-platform-tags" role="tabpanel">
+            <platform-tags-module v-if="module === 'platforms'" :scope="scope" :csrf-token="csrfToken"
+                :resume-job-uuid="resumeJobUuid" @job-uuid-changed="onJobUuidChanged" @notify="notify">
+            </platform-tags-module>
 
-            <!-- ── Step progress — same component as the blog editor's
-                 wizard (.blog-stepper/.blog-step*, css/blog/blog.css) ── -->
-            <div class="card border-0 shadow-sm rounded-3 mb-4 blog-stepper-card">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-                        <span class="fw-bold" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--subtle-text-color);">
-                            Platform tagging
-                        </span>
-                        <span class="fw-bold" style="font-size:.85rem;color:#0d6efd;">Step [[ platformCurrentStep ]] of [[ platformSteps.length ]]</span>
-                    </div>
-                    <div class="blog-stepper">
-                        <button v-for="(step, idx) in platformSteps" :key="step.key" type="button"
-                                class="blog-step"
-                                :class="{
-                                    'blog-step--active': platformCurrentStep === idx + 1,
-                                    'blog-step--done': step.done,
-                                    'blog-step--passed': platformCurrentStep > idx + 1,
-                                }"
-                                :disabled="platformJobRunning && idx + 1 !== 3"
-                                :style="(platformJobRunning && idx + 1 !== 3) ? 'opacity:.5;cursor:not-allowed;' : ''"
-                                @click="goToPlatformStep(idx + 1)">
-                            <span class="blog-step-circle">
-                                <i v-if="step.done && platformCurrentStep !== idx + 1" class="fa-solid fa-check"></i>
-                                <template v-else>[[ idx + 1 ]]</template>
-                            </span>
-                            <span class="blog-step-label">
-                                <span class="blog-step-title">[[ step.label ]]</span>
-                                <span class="blog-step-sub">[[ step.sub ]]</span>
-                            </span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <transition name="blog-step-fade" mode="out-in">
-
-            <!-- ═══ STEP 1 — Platform Tag Patterns ═══ -->
-            <div v-if="platformCurrentStep === 1" key="pstep1">
-                <platform-tag-config-editor
-                    class="mb-3"
-                    :csrf-token="csrfToken"
-                    @notify="notify"
-                    @config-selected="onPlatformConfigSelected">
-                </platform-tag-config-editor>
-                <div class="d-flex justify-content-end">
-                    <button type="button" class="btn btn-primary rounded-pill px-4 fw-semibold"
-                            :disabled="!selectedPlatformConfigId" @click="platformCurrentStep = 2">
-                        Continue to Select Rules<i class="fa-solid fa-arrow-right ms-2"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- ═══ STEP 2 — Select Rules. Same picker + "pick some rules, or
-                 check the header box and confirm 'all N matching this
-                 filter'" flow as the Base Fields tab below. Confirming only
-                 sets the scope (collapses this card into a one-line recap)
-                 — the actual trigger is step 3's Launch button. ═══ -->
-            <div v-else-if="platformCurrentStep === 2" key="pstep2">
-                <div class="card border-0 shadow-sm rounded-4 mb-3">
-                    <div class="card-body p-3">
-                        <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
-                            <small v-if="!platformPickerCollapsed" style="color:var(--subtle-text-color);font-size:.78rem;">
-                                Filter, pick rules (or check the header box for "select all matching"), click <strong>Confirm</strong>.
-                            </small>
-                            <span v-else class="badge rounded-pill" style="background:#0d6efd1a;color:#0d6efd;font-size:.72rem;">
-                                <i class="fa-solid fa-crosshairs me-1"></i>[[ platformScopeSummary ]]
-                            </span>
-                            <button v-if="platformPickerCollapsed" type="button"
-                                    class="btn btn-sm btn-link text-decoration-none ms-auto py-0"
-                                    @click="platformPickerCollapsed = false">
-                                <i class="fa-solid fa-pen me-1"></i>Change
-                            </button>
-                        </div>
-                        <rule-list
-                            v-if="!platformPickerCollapsed"
-                            mode="select"
-                            default-view="table"
-                            :show-filters="true"
-                            :show-create="false"
-                            :can-vote="false"
-                            :can-favorite="false"
-                            :current-user-is-authenticated="true"
-                            :csrf-token="csrfToken"
-                            @send="onPlatformSend">
-                        </rule-list>
-                    </div>
-                </div>
-                <div class="d-flex justify-content-between">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" @click="platformCurrentStep = 1">
-                        <i class="fa-solid fa-arrow-left me-2"></i>Back
-                    </button>
-                    <button type="button" class="btn btn-primary rounded-pill px-4 fw-semibold"
-                            :disabled="!platformPickerCollapsed" @click="platformCurrentStep = 3">
-                        Continue to Launch<i class="fa-solid fa-arrow-right ms-2"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- ═══ STEP 3 — Launch. No title, no idle hint, no progress
-                 fluff before it's running — one sentence (what will
-                 happen) + the button. Backup is a small link right next to
-                 it, not its own card. ═══ -->
-            <div v-else key="pstep3">
-                <bulk-import-runner
-                    class="mb-2"
-                    :csrf-token="csrfToken"
-                    endpoint="/account/admin/bulk_parse_fields/trigger_platform_tags"
-                    title=""
-                    :show-title="false"
-                    :description="platformRunnerDescription"
-                    icon="fa-solid fa-display"
-                    accent-color="#0d6efd"
-                    button-label="Launch"
-                    item-noun="rule"
-                    :payload="platformRunnerPayload"
-                    :show-idle-hint="false"
-                    :resume-job-uuid="platformResumeJobUuid"
-                    @job-uuid-changed="onPlatformJobUuidChanged"
-                    @job-running-changed="platformJobRunning = $event"
-                    @notify="notify">
-                </bulk-import-runner>
-                <div v-if="platformJobRunning" class="text-center mb-3">
-                    <small style="color:var(--subtle-text-color);font-size:.78rem;">
-                        <i class="fa-solid fa-lock me-1"></i>Job running — wait for it to finish before relaunching.
-                    </small>
-                </div>
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4"
-                            :disabled="platformJobRunning" @click="platformCurrentStep = 2">
-                        <i class="fa-solid fa-arrow-left me-2"></i>Back
-                    </button>
-                    <button class="btn btn-link btn-sm text-muted text-decoration-none px-0" type="button"
-                            :disabled="platformJobRunning"
-                            data-bs-toggle="collapse" data-bs-target="#backupCollapse">
-                        <i class="fa-solid fa-database me-1"></i>Backup database first
-                        <i class="fa-solid fa-chevron-down ms-1" style="font-size:.65rem;"></i>
-                    </button>
-                </div>
-                <div class="collapse" id="backupCollapse">
-                    <bulk-import-runner
-                        class="mb-3"
-                        :csrf-token="csrfToken"
-                        endpoint="/admin/backups/trigger"
-                        title="Backup Database"
-                        description="Runs backup/scripts/backup_rulezet.sh (your existing pg_dump script) right now. Download finished backups from /admin/get_backups."
-                        icon="fa-solid fa-database"
-                        accent-color="#0d6efd"
-                        button-label="Backup Now"
-                        item-noun="step">
-                    </bulk-import-runner>
-                </div>
-            </div>
-
-            </transition>
-        </div>
-
-        {% if is_admin %}
-        <!-- TAB 3 — Imported Tags (admin only): the rule author's own tags
-             (YARA rule tags, Sigma tags:, Kunai meta.tags…) attached as
-             public "Imported" tags — GitHub issue #70. -->
-        <div class="tab-pane fade" id="pane-imported-tags" role="tabpanel">
-            <imported-tags-extractor
-                :csrf-token="csrfToken"
-                :formats="importedTagFormats"
-                @notify="notify">
+            {% if is_admin %}
+            <imported-tags-extractor v-if="module === 'imported'" :key="'imp-' + scopeKey" :scope="scope"
+                :csrf-token="csrfToken" :formats="importedTagFormats" @notify="notify">
             </imported-tags-extractor>
-        </div>
 
-        <!-- TAB — References & metadata read from each rule's text (rule_metadata_core.py) -->
-        <div class="tab-pane fade" id="pane-rule-metadata" role="tabpanel">
-            <rule-metadata-extractor
-                :csrf-token="csrfToken"
-                :formats="metadataFormats"
-                @notify="notify">
+            <rule-metadata-extractor v-if="module === 'metadata'" :key="'meta-' + scopeKey" :scope="scope"
+                :csrf-token="csrfToken" :formats="metadataFormats" @notify="notify">
             </rule-metadata-extractor>
-        </div>
 
-        <!-- TAB — Malware families & tools named in each rule (malware_core.py) -->
-        <div class="tab-pane fade" id="pane-malware" role="tabpanel">
-            <malware-detector :csrf-token="csrfToken" @notify="notify"></malware-detector>
+            <malware-detector v-if="module === 'malware'" :scope="scope" :csrf-token="csrfToken" @notify="notify">
+            </malware-detector>
+            {% endif %}
         </div>
-        {% endif %}
-
     </div>
 
 </div>
@@ -295,190 +175,100 @@
 <script type="module">
 const { createApp, ref, computed, onMounted } = Vue;
 import FieldParserUpdater from '/static/js/admin/bulkParseFields.js'
-import BulkImportRunner from '/static/js/tags/manage/BulkImportRunner.js'
-import PlatformTagConfigEditor from '/static/js/admin/platformTagConfigEditor.js'
+import PlatformTagsModule from '/static/js/admin/platformTagsModule.js'
 import ImportedTagsExtractor from '/static/js/admin/importedTagsExtractor.js'
 import RuleMetadataExtractor from '/static/js/admin/ruleMetadataExtractor.js'
 import MalwareDetector from '/static/js/admin/malwareDetector.js'
 import RuleList from '/static/js/rule/ruleList.js'
+import HelpTip from '/static/js/components/help-tip.js'
 import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js'
 import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
 import { create_message } from '/static/js/toaster.js'
 
-const fieldMeta       = {{ field_meta | tojson | safe }};
-const parseableFields = {{ parseable_fields | tojson | safe }};
+const fieldMeta          = {{ field_meta | tojson | safe }};
+const parseableFields    = {{ parseable_fields | tojson | safe }};
 const importedTagFormats = {{ imported_tag_formats | tojson | safe }};
-const metadataFormats = {{ metadata_formats | tojson | safe }};
-const csrfToken       = '{{ csrf_token() }}';
+const metadataFormats    = {{ metadata_formats | tojson | safe }};
+const isAdmin            = {{ is_admin | tojson }};
+const csrfToken          = '{{ csrf_token() }}';
+
+// The modules of the page — a Tag manager (non-admin, rule.tag_any) only gets Platform tags.
+const MODULES = [
+    { key: 'fields', help: 'Fills empty fields (license, author, original UUID, description, version, title) from what the rule text says, by keywords or your own regex. Overwrite is off per field unless you tick it. The CVE re-scan adds missing CVE ids (merge, never removes). Test on a pasted rule first, save configs for later.',    admin: true,  label: 'Fields & CVEs',           icon: 'fa-solid fa-wand-magic-sparkles', color: '#0d6efd',
+      text: 'License, author, original UUID, version… by keywords or regex, and a CVE re-scan.' },
+    { key: 'platforms', help: 'Adds platform tags (Windows, Linux, macOS…) to rules whose title / description / content match a saved pattern config. Build or pick a config, then launch. Rules that already have the tag are skipped — safe to run again.', admin: false, label: 'Platform tags',           icon: 'fa-solid fa-display',             color: '#0a58ca',
+      text: 'Tag the platforms a rule targets (Windows, Linux…) from a saved pattern config.' },
+    { key: 'imported', help: 'Reads the tags written inside each rule in its own format (YARA rule tags, Sigma tags, Suricata metadata…) and attaches them as public Imported tags. Pick the formats to scan. Tags already attached are not duplicated.',  admin: true,  label: 'Imported tags',           icon: 'fa-solid fa-user-tag',            color: '#6f42c1',
+      text: "Attach the tags written in the rule's own format (YARA tags, Sigma tags…) as Imported tags." },
+    { key: 'metadata', help: 'Reads references, platforms, TLP / PAP and every other metadata key again from the rule text (rule_references, extra_metadata, platforms columns). Useful after an extractor update. The rule text and its edit date are not touched.',  admin: true,  label: 'References & metadata',   icon: 'fa-solid fa-book-bookmark',       color: '#198754',
+      text: 'Read references, platforms, TLP / PAP and the other metadata again from the rule text.' },
+    { key: 'malware', help: 'Looks for malware families and tools (setting rule.malware_families + MISP galaxies) in the title, description and metadata; feeds the Malware filter and the rule page. Re-running only adds new names — nothing already assigned is removed, no duplicate — unless you switch Replace on.',   admin: true,  label: 'Malware & tools',         icon: 'fa-solid fa-virus',               color: '#C62828',
+      text: 'Find the malware families and tools a rule names (Emotet, LockBit, Mimikatz…) for the Malware filter.' },
+].filter(m => isAdmin || !m.admin);
 
 createApp({
     delimiters: ['[[', ']]'],
     components: {
         'field-parser-updater': FieldParserUpdater,
-        'bulk-import-runner': BulkImportRunner,
-        'platform-tag-config-editor': PlatformTagConfigEditor,
+        'platform-tags-module': PlatformTagsModule,
         'imported-tags-extractor': ImportedTagsExtractor,
         'rule-metadata-extractor': RuleMetadataExtractor,
         'malware-detector': MalwareDetector,
         'rule-list': RuleList,
+        'help-tip': HelpTip,
         'tags-displays-list': TagsDisplaysList,
         'vulnerability-displays-list': VulnerabilityDisplaysList,
     },
     setup() {
         function notify(msg, cls = 'info-subtle') { create_message(msg, cls); }
 
-        const selectedPlatformConfigId = ref(null);
-        const selectedPlatformConfigName = ref(null);
-        function onPlatformConfigSelected({ id, name }) {
-            selectedPlatformConfigId.value   = id;
-            selectedPlatformConfigName.value = name;
-        }
-
-        // ── Platform Tags rule scope — same <rule-list mode="select"> +
-        //    @send pattern as the Base Fields tab (bulkParseFields.js's
-        //    onSend): confirming a plain pick sends a real id array;
-        //    checking the header box and confirming "select all N matching
-        //    this filter" sends the literal string 'ALL' instead, plus the
-        //    active filters (format included). Unlike Base Fields, @send
-        //    here only records the scope — the "Run" card's button below
-        //    is still the one trigger, since it also gates on a config
-        //    being selected. ────────────────────────────────────────────
-        const platformSelectionMode   = ref('ALL');   // 'ALL' | 'selection' — 'ALL' until the picker is ever confirmed
-        const platformSelectedIds     = ref([]);
-        const platformFormatFilter    = ref('');
-        // Collapses the picker into a one-line recap once Confirm has been
-        // clicked at least once — nothing to gain from keeping a whole rule
-        // table open once the scope is already decided; "Change" re-expands it.
-        const platformPickerCollapsed = ref(false);
-
-        function onPlatformSend(ids, filters) {
+        // ── 1 · Rules: 'ALL' (optionally one format, from "all matching" in the picker) or ids ──
+        const scope = ref({ rule_ids: 'ALL', format: '', summary: 'All rules' });
+        const scopeKey = ref(0);                // remounts the format-based modules when the scope changes
+        const pickerOpen = ref(false);          // the rule table opens on "Choose rules"
+        const isAllRules = computed(() => scope.value.rule_ids === 'ALL' && !scope.value.format);
+        function onSend(ids, filters) {
             if (ids === 'ALL') {
-                platformSelectionMode.value = 'ALL';
-                platformSelectedIds.value   = [];
-                platformFormatFilter.value  = (filters && filters.format) ? filters.format : '';
+                const fmt = (filters && filters.format) ? filters.format : '';
+                scope.value = { rule_ids: 'ALL', format: fmt, summary: fmt ? `All ${fmt} rules` : 'All rules' };
             } else {
-                platformSelectionMode.value = 'selection';
-                platformSelectedIds.value   = ids;
-                platformFormatFilter.value  = '';
+                scope.value = { rule_ids: ids, format: '', summary: `${ids.length} selected rule${ids.length === 1 ? '' : 's'}` };
             }
-            platformPickerCollapsed.value = true;
+            scopeKey.value++;
+            pickerOpen.value = false;
+        }
+        function resetScope() {
+            scope.value = { rule_ids: 'ALL', format: '', summary: 'All rules' };
+            scopeKey.value++;
+            pickerOpen.value = false;
         }
 
-        const platformScopeSummary = computed(() => {
-            if (platformSelectionMode.value === 'selection') {
-                return `${platformSelectedIds.value.length} selected rule${platformSelectedIds.value.length === 1 ? '' : 's'}`;
-            }
-            return platformFormatFilter.value ? `All rules (format=${platformFormatFilter.value})` : 'All rules';
-        });
-
-        const platformRunnerPayload = computed(() => ({
-            config_id:     selectedPlatformConfigId.value,
-            rule_ids:      platformSelectionMode.value === 'selection' ? platformSelectedIds.value : 'ALL',
-            format_filter: platformSelectionMode.value === 'ALL' ? (platformFormatFilter.value || null) : null,
-        }));
-
-        // Step 3 (Launch) is only reachable once both a config and a rule
-        // scope are actually set (platformPickerCollapsed only turns true
-        // once the picker's Confirm has fired at least once) — nothing
-        // useful to recap or run before that; also gates the "Continue to
-        // Launch" button and jumping to step 3 via the stepper itself.
-        const platformReadyToRun = computed(() =>
-            !!selectedPlatformConfigId.value && platformPickerCollapsed.value
-        );
-
-        // ── 3-step wizard (same single-panel-at-a-time pattern as the blog
-        //    editor) — Step 2 can't be reached before a config is picked,
-        //    Step 3 can't be reached before a scope is confirmed.
-        const platformCurrentStep = ref(1);
-        const platformSteps = computed(() => [
-            { key: 'config', label: 'Platform Tag Patterns', sub: selectedPlatformConfigName.value || 'Pick or build a config', done: !!selectedPlatformConfigId.value },
-            { key: 'rules',  label: 'Select Rules',           sub: platformPickerCollapsed.value ? platformScopeSummary.value : 'Choose which rules', done: platformPickerCollapsed.value },
-            { key: 'launch', label: 'Launch',                 sub: 'Run the job', done: false },
-        ]);
-        // Set by BulkImportRunner's 'job-running-changed' emit — while a
-        // job is actively running, step 1/2 are locked: must wait for it
-        // to finish before relaunching.
-        const platformJobRunning = ref(false);
-
-        function goToPlatformStep(n) {
-            if (platformJobRunning.value && n !== 3) return;
-            if (n === 2 && !selectedPlatformConfigId.value) return;
-            if (n === 3 && !platformReadyToRun.value) return;
-            platformCurrentStep.value = n;
-        }
-
-        // Real recap — the config actually loaded and the scope actually
-        // confirmed above, so the card reads as "here's what pressing this
-        // button will do", not a generic label. Falls back to a generic
-        // line when landing straight on step 3 via a resumed job (see
-        // platformResumeJobUuid below) — this session never picked a
-        // config, the job itself already carries its own real details.
-        const platformRunnerDescription = computed(() => {
-            if (!selectedPlatformConfigId.value) return 'Resumed job — see progress below.';
-            return `Config "${selectedPlatformConfigName.value}" — ${platformScopeSummary.value}. ` +
-                   `Already-tagged rules are skipped, safe to re-run.`;
-        });
-
-        // ── Job <-> URL sync — the job uuid lives in ?job=... while (and
-        //    after) it runs, so reloading this page reconnects to it
-        //    instead of losing track of an in-progress job. A ?job= param
-        //    present on load also jumps straight to step 3 to show it.
-        const platformResumeJobUuid = ref(null);
-
-        function initPlatformJobFromUrl() {
-            const uuid = new URLSearchParams(window.location.search).get('job');
-            if (!uuid) return;
-            platformResumeJobUuid.value = uuid;
-            platformCurrentStep.value   = 3;
-        }
-
-        function onPlatformJobUuidChanged(uuid) {
+        // ── 2 · Module, kept in ?module= (reload / share lands on the same one) ──
+        const modules = MODULES;
+        const params = new URLSearchParams(window.location.search);
+        const module = ref(modules.some(m => m.key === params.get('module')) ? params.get('module')
+                           : (params.get('job') ? 'platforms' : null));
+        const current = computed(() => modules.find(m => m.key === module.value) || null);
+        function selectModule(key) {
+            module.value = key;
             const url = new URL(window.location.href);
-            if (uuid) url.searchParams.set('job', uuid);
-            else url.searchParams.delete('job');
+            url.searchParams.set('module', key);
             history.replaceState(null, '', url);
         }
 
-        // ── Tab <-> URL sync — reload/share the page and land back on the
-        //    same tab instead of always resetting to the default one. Plain
-        //    Bootstrap tabs (data-bs-toggle="tab"), not a Vue-owned state, so
-        //    this just listens to Bootstrap's own shown/click events rather
-        //    than re-implementing tab switching.
-        function tabKeyFromPaneId(paneId) { return paneId.replace(/^pane-/, ''); }
-        function paneIdFromTabKey(key)    { return 'pane-' + key; }
-
-        function initTabFromUrl() {
-            const key = new URLSearchParams(window.location.search).get('tab');
-            if (!key) return;
-            const trigger = document.querySelector(`[data-bs-toggle="tab"][href="#${paneIdFromTabKey(key)}"]`);
-            if (trigger && window.bootstrap) window.bootstrap.Tab.getOrCreateInstance(trigger).show();
+        // ── a running Platform tags job survives a reload through ?job= ──
+        const resumeJobUuid = ref(params.get('job'));
+        function onJobUuidChanged(uuid) {
+            const url = new URL(window.location.href);
+            if (uuid) url.searchParams.set('job', uuid); else url.searchParams.delete('job');
+            history.replaceState(null, '', url);
         }
-
-        function wireTabUrlSync() {
-            document.querySelectorAll('[data-bs-toggle="tab"]').forEach(trigger => {
-                trigger.addEventListener('shown.bs.tab', (ev) => {
-                    const key = tabKeyFromPaneId(ev.target.getAttribute('href').slice(1));
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('tab', key);
-                    history.replaceState(null, '', url);
-                });
-            });
-        }
-
-        onMounted(() => {
-            wireTabUrlSync();
-            initTabFromUrl();
-            initPlatformJobFromUrl();
-        });
 
         return {
             fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
-            selectedPlatformConfigId, selectedPlatformConfigName, onPlatformConfigSelected,
-            platformReadyToRun, platformRunnerDescription,
-            platformSelectionMode, platformSelectedIds, platformFormatFilter, platformPickerCollapsed,
-            onPlatformSend, platformScopeSummary, platformRunnerPayload,
-            platformCurrentStep, platformSteps, goToPlatformStep,
-            platformResumeJobUuid, onPlatformJobUuidChanged, platformJobRunning,
+            scope, scopeKey, pickerOpen, isAllRules, onSend, resetScope,
+            modules, module, current, selectModule,
+            resumeJobUuid, onJobUuidChanged,
         };
     }
 }).mount('#main-container');

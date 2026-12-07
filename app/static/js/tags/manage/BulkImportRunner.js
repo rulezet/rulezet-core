@@ -179,8 +179,8 @@ export default {
   <div class="card-body p-4">
 
     <!-- Header -->
-    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-3">
-      <div>
+    <div class="d-flex align-items-center justify-content-between mb-3 gap-3">
+      <div class="flex-grow-1" style="min-width:0;">
         <h6 v-if="showTitle" class="fw-bold mb-1">
           <i :class="icon" class="me-2" :style="'color:' + accentColor"></i>[[ title ]]
         </h6>
