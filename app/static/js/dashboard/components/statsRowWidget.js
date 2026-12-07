@@ -70,7 +70,6 @@ const StatsRowWidget = {
         <div class="dw-statsrow">
             <div v-for="m in metrics()" :key="m.path" class="dw-statsrow-box"
                  :class="{ 'dw-statsrow-box--clickable': !!m.href }" @click="go(m)">
-                <i :class="'fa-solid ' + m.icon + ' dw-statsrow-icon'"></i>
                 <span class="dw-statsrow-label">[[ m.label ]]</span>
                 <span class="dw-statsrow-value">
                     <span v-if="values[m.path] === undefined && !loading" class="text-muted">—</span>
