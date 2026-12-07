@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import 'macros/rule_actions.html' as ra %}
 {% import 'macros/admin_nav.html' as anav %}
 {% block title %}Rule Quality Score — Rulezet{% endblock %}
 {% block head %}
@@ -141,18 +142,7 @@
                 </div>
             </div>
 
-            <rule-list
-                mode="select"
-                default-view="table"
-                fetch-url="/rule/data_table"
-                :sync-url="true"
-                :show-filters="true"
-                :show-export="false"
-                :csrf-token="csrfToken"
-                :current-user-is-authenticated="true"
-                :current-user-is-admin="true"
-                @send="submitQualityAnalysis">
-            </rule-list>
+            {{ ra.picker_moved('quality', 'Compute the quality score of chosen rules') }}
         </div>
     </div>
 
@@ -216,24 +206,18 @@
 <script type="module">
     const { createApp, ref, onMounted } = Vue;
     import { create_message, message_list } from '/static/js/toaster.js';
-    import RuleList from '/static/js/rule/ruleList.js';
     import ChartViewer from '/static/js/components/chart-viewer.js';
     import JobTracker from '/static/js/jobs/JobTracker.js';
     import PaginationComponent from '/static/js/rule/paginationComponent.js';
-    import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js';
-    import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js';
 
     const csrfToken = '{{ csrf_token() }}';
 
     createApp({
         delimiters: ['[[', ']]'],
         components: {
-            'rule-list': RuleList,
             'chart-viewer': ChartViewer,
             'job-tracker': JobTracker,
             'pagination-component': PaginationComponent,
-            'tags-displays-list': TagsDisplaysList,
-            'vulnerability-displays-list': VulnerabilityDisplaysList,
         },
         setup() {
             const activePanel = ref('analyze');
@@ -285,16 +269,6 @@
                 } finally {
                     launching.value = false;
                 }
-            }
-
-            async function submitQualityAnalysis(ids, filters) {
-                const payload = ids === 'ALL'
-                    ? { filters }
-                    : { filters: { rule_ids: ids } };
-                const label = ids === 'ALL'
-                    ? 'Analyze quality — all matching rules'
-                    : `Analyze quality — ${ids.length} rule(s)`;
-                await launchJob(payload, label);
             }
 
             async function analyzeAll() {
@@ -400,7 +374,7 @@
                 activePanel,
                 stats, activeJobUuid, activeJobLabel, launching, resetting,
                 goToScoreBucket,
-                submitQualityAnalysis, analyzeAll, resetAllScores, onJobDone, onJobFailed,
+                analyzeAll, resetAllScores, onJobDone, onJobFailed,
                 historyItems, historyPage, historyTotalPages, historyLoading, loadHistory, jobStatusBadgeClass,
                 deletingJobUuid, deleteHistoryJob,
                 csrfToken, message_list,

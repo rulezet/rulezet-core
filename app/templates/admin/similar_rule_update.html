@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import 'macros/rule_actions.html' as ra %}
 {% import 'macros/admin_nav.html' as anav %}
 {% block title %}Update Rule Similarities — Rulezet{% endblock %}
 {% block head %}
@@ -137,17 +138,7 @@
                         </button>
                     </div>
 
-                    <rule-list
-                        mode="select"
-                        default-view="table"
-                        fetch-url="/rule/data_table"
-                        :sync-url="false"
-                        :show-filters="true"
-                        :csrf-token="csrfToken"
-                        :current-user-is-authenticated="true"
-                        :current-user-is-admin="true"
-                        @send="submitSimilarity">
-                    </rule-list>
+                    {{ ra.picker_moved('similar', 'Compare chosen rules with the others') }}
 
                 </div>
             </div>
@@ -201,9 +192,6 @@
     import PaginationComponent from '/static/js/rule/paginationComponent.js';
     import DuplicateTable from '/static/js/rule/similarity/duplicateTable.js';
     import SimilarRulesFilter from '/static/js/rule/similarity/similarRulesFilter.js';
-    import RuleList from '/static/js/rule/ruleList.js';
-    import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js';
-    import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js';
 
     const csrfToken = '{{ csrf_token() }}';
 
@@ -213,9 +201,6 @@
             'pagination-component': PaginationComponent,
             'duplicate-table': DuplicateTable,
             'similar-rules-filter': SimilarRulesFilter,
-            'rule-list': RuleList,
-            'tags-displays-list': TagsDisplaysList,
-            'vulnerability-displays-list': VulnerabilityDisplaysList,
         },
         setup() {
             const fetch_all_pages = ref(false);
@@ -383,13 +368,6 @@
                 }
             }
 
-            async function submitSimilarity(ids) {
-                await _launchSimilarity({
-                    mode: ids === 'ALL' ? 'all' : 'partial',
-                    selected_ids: ids === 'ALL' ? [] : ids,
-                })
-            }
-
             async function runNewOnlyScan() {
                 await _launchSimilarity({ mode: 'new_only' })
             }
@@ -399,7 +377,7 @@
                 formatDate, formatTime, fetchHistory, changePage, goto,
                 handleBulkDeleteHistory, handleHistoryPerPageChange,
                 message_list, fetch_all_pages, running_sessions, fetchInProgress,
-                csrfToken, submitSimilarity, runNewOnlyScan,
+                csrfToken, runNewOnlyScan,
 
                 global_duplicates, global_page, global_total_pages, loading_global, fetchGlobalDuplicates,
                 global_min_score, global_format, global_source_mode, global_author_mode,

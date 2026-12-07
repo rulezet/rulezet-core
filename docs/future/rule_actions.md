@@ -36,9 +36,10 @@ with `module_allowed(user, key)` — the browser's list is never trusted.
 3. **Done (part)** — job modules (`static/js/rule_actions/jobModules.js`, `POST /rule-actions/run/job/<key>`,
    `JOB_MODULES` in rule_actions.py): Transfer ownership, Quality score, AI analysis (ai.use; run caps only for
    admins / ai.manage), and Similar rules (its own session page). They take any scope (ids, My rules, all
-   matching + filters). Still to do: validation and sample tests (panels with their own result views),
-   then remove the rule pickers of the old pages (Quality Score, Similar rules, AI → Rule analysis,
-   ownership in Requests) and link them to the hub — those pages keep their figures and history.
+   matching + filters). The rule pickers of Quality Score, Similar rules, AI → Rule analysis and
+   Requests → Manual Ownership are replaced by a link to the module (`macros/rule_actions.html`,
+   `picker_moved`); those pages keep their figures, history and whole-instance buttons.
+   Still to do: validation and sample tests (panels with their own result views).
 4. Undo: undoable jobs keep the value before the change (`rule_action_batch`), "Undo" in My Jobs.
 
 Workflows (scheduled tasks) keep their own rule selection.
