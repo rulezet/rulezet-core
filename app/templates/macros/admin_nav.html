@@ -11,14 +11,20 @@
 {% macro admin_nav_panel(active, requests_count=0, reports_count=0, jobs_count=0) %}
 <div class="collapse" id="adminNavPanel">
 
-<!-- Row 1 — Community -->
+<!-- Row 1 — People &amp; moderation -->
 <nav class="dr-nav mb-2">
-    <span class="dr-nav__label">Community</span>
+    <span class="dr-nav__label">People &amp; moderation</span>
 
     <a href="/account/admin/all_users"
        class="dr-nav__item {% if active == 'users' %}active{% endif %}">
         <i class="fa-solid fa-users"></i>
         <span>Users</span>
+    </a>
+
+    <a href="/admin/roles/list"
+       class="dr-nav__item {% if active == 'roles' %}active{% endif %}">
+        <i class="fa-solid fa-user-shield"></i>
+        <span>Roles &amp; Permissions</span>
     </a>
 
     <a href="/requests"
@@ -44,41 +50,6 @@
         <i class="fa-solid fa-comments"></i>
         <span>Messages</span>
     </a>
-
-    <a href="/blog/admin/"
-       class="dr-nav__item {% if active == 'blog' %}active{% endif %}">
-        <i class="fa-solid fa-newspaper"></i>
-        <span>Blog</span>
-    </a>
-
-    <a href="/admin/media"
-       class="dr-nav__item {% if active == 'media' %}active{% endif %}">
-        <i class="fa-solid fa-images"></i>
-        <span>Media</span>
-    </a>
-
-    <a href="/ai/admin/overview"
-       class="dr-nav__item {% if active == 'ai' %}active{% endif %}">
-        <i class="fa-solid fa-robot"></i>
-        <span>AI</span>
-        {% if ai_pending_requests() %}
-        <span class="dr-nav__badge dr-nav__badge--alert" title="AI analysis requests waiting">{{ ai_pending_requests() }}</span>
-        {% endif %}
-    </a>
-
-    <a href="/admin/roles/list"
-       class="dr-nav__item {% if active == 'roles' %}active{% endif %}">
-        <i class="fa-solid fa-user-shield"></i>
-        <span>Roles &amp; Permissions</span>
-    </a>
-
-    {% if is_official %}
-    <a href="/account/admin/instances"
-       class="dr-nav__item {% if active == 'instances' %}active{% endif %}">
-        <i class="fa-solid fa-earth-americas"></i>
-        <span>Instances</span>
-    </a>
-    {% endif %}
 </nav>
 
 <!-- Row 2 — Content -->
@@ -97,6 +68,12 @@
         <span>Tags</span>
     </a>
 
+    <a href="/tags/admin/validation"
+       class="dr-nav__item {% if active == 'validation' %}active{% endif %}">
+        <i class="fa-solid fa-shield-virus"></i>
+        <span>Rule Validation</span>
+    </a>
+
     <a href="/attack/admin/list"
        class="dr-nav__item {% if active == 'attack' %}active{% endif %}">
         <i class="fa-solid fa-crosshairs"></i>
@@ -109,45 +86,30 @@
         <span>Trash</span>
     </a>
 
-    <a href="/tags/admin/validation"
-       class="dr-nav__item {% if active == 'validation' %}active{% endif %}">
-        <i class="fa-solid fa-shield-virus"></i>
-        <span>Rule Validation</span>
+    <a href="/blog/admin/"
+       class="dr-nav__item {% if active == 'blog' %}active{% endif %}">
+        <i class="fa-solid fa-newspaper"></i>
+        <span>Blog</span>
     </a>
 
-    <a href="/rule-actions/"
-       class="dr-nav__item {% if active == 'rule_actions' %}active{% endif %}">
-        <i class="fa-solid fa-list-check"></i>
-        <span>Rule actions</span>
+    <a href="/admin/media"
+       class="dr-nav__item {% if active == 'media' %}active{% endif %}">
+        <i class="fa-solid fa-images"></i>
+        <span>Media</span>
     </a>
 </nav>
 
-<!-- Row 3 — System -->
-<nav class="dr-nav mb-4">
-    <span class="dr-nav__label">System</span>
+<!-- Row 3 — Automation &amp; AI -->
+<nav class="dr-nav mb-2">
+    <span class="dr-nav__label">Automation &amp; AI</span>
 
-    <a href="/admin/configuration"
-       class="dr-nav__item {% if active == 'configuration' %}active{% endif %}">
-        <i class="fa-solid fa-sliders"></i>
-        <span>Configuration</span>
-    </a>
-
-    <a href="/connector/list"
-       class="dr-nav__item {% if active == 'connectors' %}active{% endif %}">
-        <i class="fa-solid fa-plug"></i>
-        <span>Connectors</span>
-    </a>
-
-    <a href="/velociraptor/list"
-       class="dr-nav__item {% if active == 'velociraptor' %}active{% endif %}">
-        <img src="{{ url_for('static', filename='custom-icon/velociraptor-remove-bg.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;">
-        <span>Velociraptor</span>
-    </a>
-
-    <a href="/misp/list"
-       class="dr-nav__item {% if active == 'misp' %}active{% endif %}">
-        <img src="{{ url_for('static', filename='custom-icon/misp.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;">
-        <span>MISP</span>
+    <a href="/ai/admin/overview"
+       class="dr-nav__item {% if active == 'ai' %}active{% endif %}">
+        <i class="fa-solid fa-robot"></i>
+        <span>AI</span>
+        {% if ai_pending_requests() %}
+        <span class="dr-nav__badge dr-nav__badge--alert" title="AI analysis requests waiting">{{ ai_pending_requests() }}</span>
+        {% endif %}
     </a>
 
     <a href="/admin/jobs/list"
@@ -171,12 +133,37 @@
         <img src="{{ url_for('static', filename='image/rulezet_rulesets_logo.png') }}" alt="" style="height:14px;width:14px;object-fit:contain;">
         <span>Rulesets</span>
     </a>
+</nav>
 
-    <a href="/admin/logs"
-       class="dr-nav__item {% if active == 'logs' %}active{% endif %}">
-        <i class="fa-solid fa-scroll"></i>
-        <span>Logs</span>
+<!-- Row 4 — Integrations &amp; system -->
+<nav class="dr-nav mb-4">
+    <span class="dr-nav__label">Integrations &amp; system</span>
+
+    <a href="/connector/list"
+       class="dr-nav__item {% if active == 'connectors' %}active{% endif %}">
+        <i class="fa-solid fa-plug"></i>
+        <span>Connectors</span>
     </a>
+
+    <a href="/velociraptor/list"
+       class="dr-nav__item {% if active == 'velociraptor' %}active{% endif %}">
+        <img src="{{ url_for('static', filename='custom-icon/velociraptor-remove-bg.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;">
+        <span>Velociraptor</span>
+    </a>
+
+    <a href="/misp/list"
+       class="dr-nav__item {% if active == 'misp' %}active{% endif %}">
+        <img src="{{ url_for('static', filename='custom-icon/misp.svg') }}" alt="" style="height:14px;width:14px;object-fit:contain;">
+        <span>MISP</span>
+    </a>
+
+    {% if is_official %}
+    <a href="/account/admin/instances"
+       class="dr-nav__item {% if active == 'instances' %}active{% endif %}">
+        <i class="fa-solid fa-earth-americas"></i>
+        <span>Instances</span>
+    </a>
+    {% endif %}
 
     <a href="/admin/pivotick"
        class="dr-nav__item {% if active == 'pivotick' %}active{% endif %}">
@@ -184,10 +171,22 @@
         <span>Pivotick</span>
     </a>
 
+    <a href="/admin/configuration"
+       class="dr-nav__item {% if active == 'configuration' %}active{% endif %}">
+        <i class="fa-solid fa-sliders"></i>
+        <span>Configuration</span>
+    </a>
+
     <a href="/admin/settings"
        class="dr-nav__item {% if active == 'settings' %}active{% endif %}">
         <i class="fa-solid fa-sliders"></i>
         <span>Server Settings</span>
+    </a>
+
+    <a href="/admin/logs"
+       class="dr-nav__item {% if active == 'logs' %}active{% endif %}">
+        <i class="fa-solid fa-scroll"></i>
+        <span>Logs</span>
     </a>
 </nav>
 

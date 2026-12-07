@@ -263,7 +263,7 @@ label,
 /* Wide multi-row panel of dr-nav chip groups, instead of one long vertical
    list — the admin dropdown outgrew a single column a while ago. */
 .admin-mega-menu {
-  width: 620px;
+  width: 820px;
   max-width: calc(100vw - 2rem);
   padding: 1rem;
 }
@@ -281,8 +281,8 @@ label,
     max-height: 75vh;
     overflow-y: auto;
   }
-  /* the three columns stack: full width, every label readable */
-  .admin-mega-menu .row > .col-4 { flex: 0 0 100%; max-width: 100%; }
+  /* the columns stack: full width, every label readable */
+  .admin-mega-menu .row > .col-3 { flex: 0 0 100%; max-width: 100%; }
 }
 
 .avatar-circle {
