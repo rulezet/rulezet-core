@@ -18,6 +18,7 @@ def hub():
     # "All rules" only means something for the job modules (a permission, every rule)
     has_all = any(m['scope'] == 'any' and RuleActionsModel.get_module(m['key']).get('permission') for m in modules)
     ctx = {'modules': modules, 'is_admin': is_admin, 'has_all': has_all,
+           'can_lift_ai_caps': is_admin or current_user.has_permission('ai.manage'),
            'field_meta': {}, 'parseable_fields': [], 'imported_tag_formats': [], 'metadata_formats': []}
     if 'fields' in keys:
         from app.features.rule.field_parser_core import FIELD_META, PARSEABLE_FIELD_KEYS
@@ -127,3 +128,73 @@ def run_tags():
                  target_type='job', target_id=job.id, target_uuid=job.uuid)
     return jsonify({'success': True, 'job': job.to_json(), 'refused': refused,
                     'message': f'Tag job queued for {count:,} rule(s).' + (f' {refused} not yours, skipped.' if refused else '')})
+
+
+# ── Job modules: one job type each, on the picked rules (`filters` of jobs' _build_rule_query) ──
+
+def _ownership_payload(data):
+    from app.core.db_class.user import User
+    from app.core.utils.utils import as_db_id
+    owner = User.query.get(as_db_id(data.get('new_owner_id')) or 0)
+    if not owner:
+        return None, 'Pick the new owner.'
+    return {'new_owner_id': owner.id}, None
+
+
+def _ai_analysis_payload(data):
+    payload = {
+        'agent_key': 'rule_analysis',
+        'script': 'deep' if data.get('script') == 'deep' else 'standard',
+        'regenerate_existing': bool(data.get('regenerate_existing')),
+        'default_public': bool(data.get('default_public')),
+    }
+    # lifting the run caps is an AI admin decision (same rule as /jobs/create)
+    if current_user.is_admin() or current_user.has_permission('ai.manage'):
+        payload.update(unlimited_batch=bool(data.get('unlimited_batch')), unlimited_time=bool(data.get('unlimited_time')),
+                       batch_size=max(1, min(int(data.get('batch_size') or 50), 100_000)),
+                       max_seconds=max(1, min(int(data.get('max_seconds') or 900), 7 * 86400)))
+    return payload, None
+
+
+JOB_MODULES = {
+    # key: (job type, label, extra payload from the request → (payload, error))
+    'quality':     ('compute_rule_quality_score', 'Analyze quality', lambda d: ({}, None)),
+    'ownership':   ('bulk_transfer_ownership', 'Transfer ownership', _ownership_payload),
+    'ai_analysis': ('ai_generate', 'AI rule analysis', _ai_analysis_payload),
+}
+
+
+@rule_actions_blueprint.route('/run/job/<key>', methods=['POST'])
+@login_required
+def run_job(key):
+    """Queue the job of a job module on the picked rules (ids, My rules, or all matching + filters)."""
+    from flask import jsonify
+    from app.core.utils.activity_log import log_activity
+    from app.features.jobs.jobs_core import create_job
+
+    spec = JOB_MODULES.get(key)
+    if not spec:
+        return jsonify({'success': False, 'message': 'Unknown module.'}), 404
+    job_type, label, build = spec
+    data = _body()
+    count, _refused, _ids, error = RuleActionsModel.count_scope(current_user, key, data.get('rule_ids'), data.get('filters'))
+    if error:
+        return jsonify({'success': False, 'message': error}), 400
+    if not count:
+        return jsonify({'success': False, 'message': 'No rule to work on.'}), 400
+    filters, error = RuleActionsModel.scope_filters(current_user, key, data.get('rule_ids'), data.get('filters'))
+    if error:
+        return jsonify({'success': False, 'message': error}), 400
+    try:
+        extra, error = build(data)
+    except (TypeError, ValueError):
+        extra, error = None, 'Invalid settings.'
+    if error:
+        return jsonify({'success': False, 'message': error}), 400
+    job = create_job(job_type=job_type, label=f'{label} — {count:,} rule(s)',
+                     payload={**extra, 'filters': filters, 'user_id': current_user.id}, created_by=current_user.id)
+    if not job:
+        return jsonify({'success': False, 'message': 'Failed to create job'}), 500
+    log_activity(f'rule_actions.{key}', f'{label} on {count:,} rule(s) (Rule actions)',
+                 target_type='job', target_id=job.id, target_uuid=job.uuid)
+    return jsonify({'success': True, 'job': job.to_json(), 'message': f'{label}: job queued for {count:,} rule(s).'})

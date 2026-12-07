@@ -29,6 +29,18 @@
       "help": "Moves the rules to the trash in one batch. Only your own rules (administrators: any rule). Nothing is lost: an administrator restores the whole batch from the Trash page. \"All rules\" is never accepted here: pick the rules, or use My rules."
     },
     {
+      "key": "ownership",
+      "group": "Manage",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "Transfer ownership",
+      "icon": "fa-solid fa-people-arrows",
+      "color": "#6610f2",
+      "text": "Give the rules to another user.",
+      "help": "Makes another user the owner of the rules (they can then edit and delete them). Runs as a background job."
+    },
+    {
       "key": "export",
       "group": "Export",
       "permission": null,
@@ -111,6 +123,42 @@
       "color": "#C62828",
       "text": "Find the malware families and tools a rule names (Emotet, LockBit, Mimikatz…) for the Malware filter.",
       "help": "Looks for malware families and tools (setting rule.malware_families + MISP galaxies) in the title, description and metadata; feeds the Malware filter and the rule page. Re-running only adds new names — nothing already assigned is removed, no duplicate — unless you switch Replace on."
+    },
+    {
+      "key": "quality",
+      "group": "Quality",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "Quality score",
+      "icon": "fa-solid fa-gauge-high",
+      "color": "#20c997",
+      "text": "Compute the quality score of the rules again.",
+      "help": "Recomputes the quality score (metadata, references, syntax, tests…) of the rules. The full report and history stay on Admin → Quality Score."
+    },
+    {
+      "key": "similar",
+      "group": "Quality",
+      "permission": "admin",
+      "scope": "any",
+      "access": "all",
+      "label": "Similar rules",
+      "icon": "fa-solid fa-clone",
+      "color": "#0dcaf0",
+      "text": "Look for rules that are near copies of each other.",
+      "help": "Compares the rules with the others and lists the near duplicates, to merge or update. Opens the similarity session page once it starts; history on Admin → Similar rules."
+    },
+    {
+      "key": "ai_analysis",
+      "group": "AI",
+      "permission": "ai.use",
+      "scope": "any",
+      "access": "all",
+      "label": "AI analysis",
+      "icon": "fa-solid fa-robot",
+      "color": "#d63384",
+      "text": "Have the AI write an analysis of each rule.",
+      "help": "The Rule analysis agent writes an analysis of each rule (standard or in-depth). Rules already analysed are skipped unless you ask again. Results and history on AI → Rule analysis."
     }
   ]
 }

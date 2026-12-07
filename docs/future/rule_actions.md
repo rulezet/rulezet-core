@@ -33,8 +33,12 @@ with `module_allowed(user, key)` — the browser's list is never trusted.
    rules leave the others out and say how many. My rules → "More actions…" hands the selection over
    (`?rules=session`). Still to do: workspace module; "all matching" of the picker for these modules
    (today they need ids); move the admin module JS from `static/js/admin/` to `static/js/rule_actions/`.
-3. Quality (validation, quality score, sample tests), GitHub (update from GitHub, similar rules)
-   and AI (analysis, tag suggestions) modules; old select-rules templates removed.
+3. **Done (part)** — job modules (`static/js/rule_actions/jobModules.js`, `POST /rule-actions/run/job/<key>`,
+   `JOB_MODULES` in rule_actions.py): Transfer ownership, Quality score, AI analysis (ai.use; run caps only for
+   admins / ai.manage), and Similar rules (its own session page). They take any scope (ids, My rules, all
+   matching + filters). Still to do: validation and sample tests (panels with their own result views),
+   then remove the rule pickers of the old pages (Quality Score, Similar rules, AI → Rule analysis,
+   ownership in Requests) and link them to the hub — those pages keep their figures and history.
 4. Undo: undoable jobs keep the value before the change (`rule_action_batch`), "Undo" in My Jobs.
 
 Workflows (scheduled tasks) keep their own rule selection.

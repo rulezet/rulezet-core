@@ -19,7 +19,7 @@ export function scopeBody(scope) {
 }
 
 // The rules a module may act on, for that scope: the server counts them (and gives the ids up to `max`)
-function useResolved(key, props, { needIds = false } = {}) {
+export function useResolved(key, props, { needIds = false } = {}) {
     const ids = ref([]), count = ref(0), refused = ref(0), error = ref(''), loading = ref(false)
     async function load() {
         error.value = ''; ids.value = []; count.value = 0; refused.value = 0

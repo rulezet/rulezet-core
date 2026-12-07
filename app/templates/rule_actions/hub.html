@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule_actions/hub.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/help-tip.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/collection-picker.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/account/user-picker.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -150,6 +151,11 @@
             <export-module v-if="module === 'export'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></export-module>
             <folder-module v-if="module === 'folder'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></folder-module>
 
+            <ownership-module v-if="module === 'ownership'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></ownership-module>
+            <quality-module v-if="module === 'quality'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></quality-module>
+            <similar-module v-if="module === 'similar'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></similar-module>
+            <ai-analysis-module v-if="module === 'ai_analysis'" :scope="scope" :csrf-token="csrfToken" :can-lift-caps="canLiftAiCaps" @notify="notify"></ai-analysis-module>
+
             <field-parser-updater v-if="module === 'fields'" :embedded="true" :scope="scope"
                 :csrf-token="csrfToken" :field-meta="fieldMeta" :parseable-fields="parseableFields" @notify="notify">
             </field-parser-updater>
@@ -184,6 +190,7 @@ import RuleMetadataExtractor from '/static/js/admin/ruleMetadataExtractor.js'
 import MalwareDetector from '/static/js/admin/malwareDetector.js'
 import RuleList from '/static/js/rule/ruleList.js'
 import { TagsModule, DeleteModule, ExportModule, FolderModule } from '/static/js/rule_actions/userModules.js'
+import { QualityModule, OwnershipModule, AiAnalysisModule, SimilarModule } from '/static/js/rule_actions/jobModules.js'
 import HelpTip from '/static/js/components/help-tip.js'
 import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js'
 import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
@@ -197,7 +204,9 @@ const csrfToken          = '{{ csrf_token() }}';
 
 // The modules this user may use (setting rule_actions.modules, filtered on the server by role)
 const MODULES = {{ modules | tojson }};
-const USER_MODULES = ['tags', 'delete', 'export', 'folder'];   // userModules.js
+// modules that take any scope (My rules, all matching + filters): userModules.js, jobModules.js
+const USER_MODULES = ['tags', 'delete', 'export', 'folder', 'ownership', 'quality', 'similar', 'ai_analysis'];
+const canLiftAiCaps = {{ can_lift_ai_caps | tojson }};
 
 createApp({
     delimiters: ['[[', ']]'],
@@ -212,6 +221,10 @@ createApp({
         'delete-module': DeleteModule,
         'export-module': ExportModule,
         'folder-module': FolderModule,
+        'quality-module': QualityModule,
+        'ownership-module': OwnershipModule,
+        'ai-analysis-module': AiAnalysisModule,
+        'similar-module': SimilarModule,
         'help-tip': HelpTip,
         'tags-displays-list': TagsDisplaysList,
         'vulnerability-displays-list': VulnerabilityDisplaysList,
@@ -287,7 +300,7 @@ createApp({
         }
 
         return {
-            USER_MODULES, extraFilters, fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
+            USER_MODULES, canLiftAiCaps, extraFilters, fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
             scope, scopeKey, pickerOpen, isAllRules, isPicked, onSend, resetScope, mineScope,
             modules, groups, module, current, selectModule,
             resumeJobUuid, onJobUuidChanged,
