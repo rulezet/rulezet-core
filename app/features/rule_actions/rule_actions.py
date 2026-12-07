@@ -15,7 +15,9 @@ def hub():
         abort(403)
     keys = {m['key'] for m in modules}
     is_admin = current_user.is_admin()
-    ctx = {'modules': modules, 'is_admin': is_admin,
+    # "All rules" only means something for the job modules (a permission, every rule)
+    has_all = any(m['scope'] == 'any' and RuleActionsModel.get_module(m['key']).get('permission') for m in modules)
+    ctx = {'modules': modules, 'is_admin': is_admin, 'has_all': has_all,
            'field_meta': {}, 'parseable_fields': [], 'imported_tag_formats': [], 'metadata_formats': []}
     if 'fields' in keys:
         from app.features.rule.field_parser_core import FIELD_META, PARSEABLE_FIELD_KEYS
@@ -32,3 +34,86 @@ def hub():
                                     'where': FORMAT_METADATA_SOURCES.get(fmt, 'well-known "# key: value" header comments')}
                                    for fmt, n in sorted(counts.items(), key=lambda kv: -kv[1])]
     return render_template('rule_actions/hub.html', **ctx)
+
+
+def _body():
+    from app.core.utils.utils import json_object
+    return json_object() or {}
+
+
+@rule_actions_blueprint.route('/resolve', methods=['POST'])
+@login_required
+def resolve():
+    """The rules a module would act on: {ids, count, refused} — `refused` are rules that are not
+    the user's own, for a module limited to them."""
+    from flask import jsonify
+    data = _body()
+    ids, refused, error = RuleActionsModel.resolve_rule_ids(current_user, str(data.get('module') or ''), data.get('rule_ids'))
+    if error:
+        return jsonify({'success': False, 'message': error}), 400
+    return jsonify({'success': True, 'ids': ids, 'count': len(ids), 'refused': refused})
+
+
+@rule_actions_blueprint.route('/run/delete', methods=['POST'])
+@login_required
+def run_delete():
+    """Move the user's own rules (admins: any) to the trash — one batch, restorable from the trash."""
+    import uuid as _uuid
+    from flask import jsonify
+    from app.core.utils.activity_log import log_activity
+    from app.features.rule import rule_core as RuleModel
+    from app.features.account import account_core as AccountModel
+    from app.core.db_class.rule import Rule
+
+    ids, refused, error = RuleActionsModel.resolve_rule_ids(current_user, 'delete', _body().get('rule_ids'))
+    if error:
+        return jsonify({'success': False, 'message': error, 'toast_class': 'danger-subtle'}), 400
+    if not ids:
+        return jsonify({'success': False, 'message': 'None of these rules is yours to delete.', 'toast_class': 'warning-subtle'}), 400
+    owner_ids = {u for (u,) in Rule.query.with_entities(Rule.user_id).filter(Rule.id.in_(ids)).distinct()}
+    batch_uuid = str(_uuid.uuid4())
+    count = RuleModel.soft_delete_rule_list(ids, current_user.id, batch_uuid=batch_uuid)
+    for user_id in owner_ids:
+        profil = AccountModel.get_or_create_gamification_profile(user_id) if user_id else None
+        if profil:
+            AccountModel.update_rules_owned_gamification(profil.id, user_id)
+    log_activity('rule.bulk_delete', f'Moved {count} rule(s) to trash (Rule actions)',
+                 extra={'count': count, 'batch_uuid': batch_uuid})
+    msg = f'{count} rule(s) moved to the trash.' + (f' {refused} not yours, left as they are.' if refused else '')
+    return jsonify({'success': True, 'count': count, 'refused': refused, 'batch_uuid': batch_uuid,
+                    'message': msg, 'toast_class': 'success-subtle'})
+
+
+@rule_actions_blueprint.route('/run/tags', methods=['POST'])
+@login_required
+def run_tags():
+    """Add or remove tags on the user's own rules (admins: any) — a background job."""
+    from flask import jsonify
+    from app.core.utils.activity_log import log_activity
+    from app.core.db_class.tag import Tag
+    from app.features.jobs.jobs_core import create_job
+
+    data = _body()
+    mode = data.get('mode') if data.get('mode') in ('add', 'remove') else None
+    tag_ids = data.get('tag_ids')
+    if not mode or not isinstance(tag_ids, list) or not tag_ids or not all(isinstance(i, int) for i in tag_ids) or len(tag_ids) > 50:
+        return jsonify({'success': False, 'message': 'Pick add or remove and 1 to 50 tags.'}), 400
+    tags = Tag.query.filter(Tag.id.in_(tag_ids)).all()
+    if not tags:
+        return jsonify({'success': False, 'message': 'None of these tags exists.'}), 400
+    ids, refused, error = RuleActionsModel.resolve_rule_ids(current_user, 'tags', data.get('rule_ids'))
+    if error:
+        return jsonify({'success': False, 'message': error}), 400
+    if not ids:
+        return jsonify({'success': False, 'message': 'None of these rules is yours to tag.'}), 400
+    names = ', '.join(t.name for t in tags)[:120]
+    job = create_job(job_type='bulk_add_tag_to_rules' if mode == 'add' else 'bulk_remove_tag_from_rules',
+                     label=f"{'Add' if mode == 'add' else 'Remove'} {names} — {len(ids)} rule(s)"[:200],
+                     payload={'tag_ids': [t.id for t in tags], 'filters': {'rule_ids': ids}},
+                     created_by=current_user.id)
+    if not job:
+        return jsonify({'success': False, 'message': 'Failed to create job'}), 500
+    log_activity(f'rule.bulk_tag_{mode}', f'{mode.title()} tags {names} on {len(ids)} rule(s) (Rule actions)',
+                 target_type='job', target_id=job.id, target_uuid=job.uuid)
+    return jsonify({'success': True, 'job': job.to_json(), 'refused': refused,
+                    'message': f'Tag job queued for {len(ids)} rule(s).' + (f' {refused} not yours, skipped.' if refused else '')})

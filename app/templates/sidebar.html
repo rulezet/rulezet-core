@@ -213,7 +213,7 @@
                                  <i class="fa-solid fa-tags"></i><span>Bulk Tag</span>
                               </a>
                               <a href="/rule-actions/" class="dr-nav__item {% if request.path.startswith('/rule-actions') %}active{% endif %}">
-                                 <i class="fa-solid fa-layer-group"></i><span>Rule actions</span>
+                                 <i class="fa-solid fa-list-check"></i><span>Rule actions</span>
                               </a>
                            </div>
                         </div>
@@ -275,7 +275,7 @@
                      <li><a href="/tags/admin/validation" class="dropdown-item {% if request.path == '/tags/admin/validation' %}active{% endif %}">
                            <i class="fa-solid fa-shield-virus me-2"></i>Rule Validation</a></li>
                      <li><a href="/rule-actions/" class="dropdown-item {% if request.path.startswith('/rule-actions') %}active{% endif %}">
-                           <i class="fa-solid fa-layer-group me-2"></i>Rule actions</a></li>
+                           <i class="fa-solid fa-list-check me-2"></i>Rule actions</a></li>
                   </ul>
                </li>
                {% endif %}
@@ -401,6 +401,8 @@
                            <i class="fa-solid fa-layer-group me-2"></i>Workspaces</a></li>
                      <li><a href="/rule/owner_rules" class="dropdown-item {% if request.path == '/rule/owner_rules' %}active{% endif %}">
                            <i class="fa-solid fa-user-shield me-2"></i>My Rules</a></li>
+                     <li><a href="/rule-actions/" class="dropdown-item {% if request.path.startswith('/rule-actions') %}active{% endif %}">
+                           <i class="fa-solid fa-list-check me-2"></i>Rule actions</a></li>
                      <li><a href="/tags/my_tags" class="dropdown-item">
                            <i class="fa-solid fa-tags me-2"></i>My Tags</a></li>
                      <li><a href="/jobs/list" class="dropdown-item">
@@ -477,7 +479,7 @@
       { label: 'Bulk Tag', url: '/rule/bulk_tag', icon: 'fa-tags', keywords: ['bulk tag'] },
       { label: 'Manage Tags', url: '/tags/admin/list', icon: 'fa-tag', keywords: ['manage tags', 'tags'] },
       { label: 'Rule Validation', url: '/tags/admin/validation', icon: 'fa-shield-virus', keywords: ['rule validation', 'quarantine', 'false positive'] },
-      { label: 'Rule actions', url: '/rule-actions/', icon: 'fa-layer-group', keywords: ['rule actions', 'bulk', 'platform tags', 'field parser', 'malware'] },
+      { label: 'Rule actions', url: '/rule-actions/', icon: 'fa-list-check', keywords: ['rule actions', 'bulk', 'platform tags', 'field parser', 'malware'] },
       {% endif %}
       {% if current_user.is_authenticated and current_user.is_admin() %}
       { label: 'Admin: Users', url: '/account/admin/all_users', icon: 'fa-users', keywords: ['admin users'] },

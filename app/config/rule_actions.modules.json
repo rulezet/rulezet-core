@@ -5,6 +5,54 @@
   "public": false,
   "value": [
     {
+      "key": "tags",
+      "group": "Manage",
+      "permission": null,
+      "scope": "own",
+      "access": "all",
+      "label": "Add / remove tags",
+      "icon": "fa-solid fa-tags",
+      "color": "#0d6efd",
+      "text": "Add tags to your rules, or take them off.",
+      "help": "Adds the tags you pick to the rules, or removes them. Only your own rules are changed (administrators: any rule); the others are skipped and counted. Runs as a background job; a rule that already has the tag is not touched."
+    },
+    {
+      "key": "delete",
+      "group": "Manage",
+      "permission": null,
+      "scope": "own",
+      "access": "all",
+      "label": "Delete",
+      "icon": "fa-solid fa-trash",
+      "color": "#dc3545",
+      "text": "Move your rules to the trash — they can be restored from there.",
+      "help": "Moves the rules to the trash in one batch. Only your own rules (administrators: any rule). Nothing is lost: an administrator restores the whole batch from the Trash page. \"All rules\" is never accepted here: pick the rules, or use My rules."
+    },
+    {
+      "key": "export",
+      "group": "Export",
+      "permission": null,
+      "scope": "any",
+      "access": "all",
+      "label": "Download & bundle",
+      "icon": "fa-solid fa-download",
+      "color": "#0a58ca",
+      "text": "Download the rules (zip, JSON, MISP…) or add them to a bundle.",
+      "help": "Opens the export window of the rules list on the picked rules: download them in the format you want, or add them to a new or existing bundle of yours."
+    },
+    {
+      "key": "folder",
+      "group": "Export",
+      "permission": null,
+      "scope": "any",
+      "access": "all",
+      "label": "Add to folder",
+      "icon": "fa-solid fa-folder-plus",
+      "color": "#fd7e14",
+      "text": "Put the rules in one of your private folders (My rules → My Folders).",
+      "help": "Adds the rules to a private folder of yours, with a note, a status and a reminder if you want. Folders are in My rules → My Folders."
+    },
+    {
       "key": "fields",
       "group": "Enrich",
       "permission": "admin",

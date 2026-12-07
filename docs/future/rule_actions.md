@@ -27,9 +27,12 @@ with `module_allowed(user, key)` — the browser's list is never trusted.
 1. **Done** — registry + hub + role filter; the five Bulk Field Parser modules (Fields & CVEs,
    Platform tags, Imported tags, References & metadata, Malware & tools) moved in;
    `/account/admin/bulk_parse_fields` redirects; both admin navs and the Tag Manager menu point here.
-2. My rules in the hub: modules with `scope: own` for every user — delete, add / remove tag,
-   download, bundle, workspace, folder. The server resolves "All rules" to the user's own rules.
-   My rules page links to the hub (`?rules=…&module=…`).
+2. **Done** — every logged-in user: Add / remove tags and Delete (`scope: own`), Download & bundle and
+   Add to folder (`scope: any`), `static/js/rule_actions/userModules.js`. "My rules" shortcut
+   (`POST /rule-actions/resolve` with `MINE`, at most 50 000 ids); modules limited to the user's own
+   rules leave the others out and say how many. My rules → "More actions…" hands the selection over
+   (`?rules=session`). Still to do: workspace module; "all matching" of the picker for these modules
+   (today they need ids); move the admin module JS from `static/js/admin/` to `static/js/rule_actions/`.
 3. Quality (validation, quality score, sample tests), GitHub (update from GitHub, similar rules)
    and AI (analysis, tag suggestions) modules; old select-rules templates removed.
 4. Undo: undoable jobs keep the value before the change (`rule_action_batch`), "Undo" in My Jobs.

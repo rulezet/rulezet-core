@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/malwareDetector.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule_actions/hub.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/help-tip.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/collection-picker.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -20,7 +21,7 @@
 
     <!-- Banner -->
     <div class="explorer-banner mb-4">
-        <i class="fa-solid fa-layer-group banner-watermark"></i>
+        <i class="fa-solid fa-list-check banner-watermark"></i>
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb mb-0" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.03em;">
                 <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
@@ -28,7 +29,7 @@
             </ol>
         </nav>
         <div class="d-flex align-items-center gap-3 mb-3">
-            <div class="banner-icon"><i class="fa-solid fa-layer-group"></i></div>
+            <div class="banner-icon"><i class="fa-solid fa-list-check"></i></div>
             <div><h2 class="fw-bold mb-1">Rule actions</h2><div class="banner-accent"></div></div>
         </div>
         <p class="text-muted mb-0" style="max-width:680px;font-size:.95rem;">
@@ -53,20 +54,26 @@
                 <div>
                     <div class="bpf-section-title">Rules
                         <help-tip title="Which rules" :width="340"
-                            text="The rules every module below works on.&#10;• All rules: the whole database (deleted rules included for the metadata and malware modules, so a rule restored from the trash comes back complete).&#10;• Choose rules: open the table, filter, tick rules and Confirm — or tick the header box and confirm &quot;all N matching&quot; (only the format filter is kept then)."></help-tip>
+                            text="The rules every module below works on.&#10;• My rules: every rule you own.&#10;• All rules (administrator modules): the whole database.&#10;• Choose rules: open the table, filter, tick rules and Confirm — or tick the header box and confirm &quot;all N matching&quot;.&#10;Modules limited to your own rules leave the others out, and tell you how many."></help-tip>
                     </div>
-                    <div class="bpf-section-sub">All rules in one click — or <strong>Choose rules</strong>: filter, tick rules (or the header box for "all matching") and click <strong>Confirm</strong>.</div>
+                    <div class="bpf-section-sub"><strong>My rules</strong>{% if has_all %} or <strong>All rules</strong>{% endif %} in one click — or <strong>Choose rules</strong>: filter, tick rules and click <strong>Confirm</strong>.</div>
                 </div>
                 <div class="ms-auto d-flex align-items-center gap-2 flex-wrap">
-                    <!-- shortcut: every rule, without opening the table -->
+                    <!-- shortcuts: no need to open the table -->
+                    <button type="button" class="bpf-scope-btn" :class="{ 'bpf-scope-btn--on': scope.mine }" @click="mineScope"
+                            title="Every rule you own">
+                        <i class="fa-solid" :class="scope.mine ? 'fa-circle-check' : 'fa-user'"></i>My rules
+                    </button>
+                    {% if has_all %}
                     <button type="button" class="bpf-scope-btn" :class="{ 'bpf-scope-btn--on': isAllRules }" @click="resetScope"
-                            title="Work on every rule — no need to open the table">
+                            title="Every rule — for the administrator modules">
                         <i class="fa-solid" :class="isAllRules ? 'fa-circle-check' : 'fa-globe'"></i>All rules
                     </button>
-                    <button type="button" class="bpf-scope-btn" :class="{ 'bpf-scope-btn--on': !isAllRules }" @click="pickerOpen = !pickerOpen"
+                    {% endif %}
+                    <button type="button" class="bpf-scope-btn" :class="{ 'bpf-scope-btn--on': isPicked }" @click="pickerOpen = !pickerOpen"
                             :title="pickerOpen ? 'Hide the rule table' : 'Open the rule table to filter and tick rules'">
-                        <i class="fa-solid" :class="!isAllRules ? 'fa-circle-check' : 'fa-list-check'"></i>
-                        [[ isAllRules ? 'Choose rules' : scope.summary ]]
+                        <i class="fa-solid" :class="isPicked ? 'fa-circle-check' : 'fa-list-check'"></i>
+                        [[ isPicked ? scope.summary : 'Choose rules' ]]
                         <i class="fa-solid ms-1" :class="pickerOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
                     </button>
                 </div>
@@ -131,6 +138,11 @@
                 </div>
             </div>
 
+            <tags-module v-if="module === 'tags'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></tags-module>
+            <delete-module v-if="module === 'delete'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></delete-module>
+            <export-module v-if="module === 'export'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></export-module>
+            <folder-module v-if="module === 'folder'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></folder-module>
+
             <field-parser-updater v-if="module === 'fields'" :embedded="true" :scope="scope"
                 :csrf-token="csrfToken" :field-meta="fieldMeta" :parseable-fields="parseableFields" @notify="notify">
             </field-parser-updater>
@@ -164,6 +176,7 @@ import ImportedTagsExtractor from '/static/js/admin/importedTagsExtractor.js'
 import RuleMetadataExtractor from '/static/js/admin/ruleMetadataExtractor.js'
 import MalwareDetector from '/static/js/admin/malwareDetector.js'
 import RuleList from '/static/js/rule/ruleList.js'
+import { TagsModule, DeleteModule, ExportModule, FolderModule } from '/static/js/rule_actions/userModules.js'
 import HelpTip from '/static/js/components/help-tip.js'
 import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js'
 import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
@@ -187,6 +200,10 @@ createApp({
         'rule-metadata-extractor': RuleMetadataExtractor,
         'malware-detector': MalwareDetector,
         'rule-list': RuleList,
+        'tags-module': TagsModule,
+        'delete-module': DeleteModule,
+        'export-module': ExportModule,
+        'folder-module': FolderModule,
         'help-tip': HelpTip,
         'tags-displays-list': TagsDisplaysList,
         'vulnerability-displays-list': VulnerabilityDisplaysList,
@@ -195,10 +212,19 @@ createApp({
         function notify(msg, cls = 'info-subtle') { create_message(msg, cls); }
 
         // ── 1 · Rules: 'ALL' (optionally one format, from "all matching" in the picker) or ids ──
-        const scope = ref({ rule_ids: 'ALL', format: '', summary: 'All rules' });
+        const HAS_ALL = {{ has_all | tojson }};
+        const ALL = { rule_ids: 'ALL', format: '', summary: 'All rules' };
+        // ?rules=1,2,3 — or ?rules=session: the ids handed over by My rules (too many for a URL)
+        const rulesParam = new URLSearchParams(window.location.search).get('rules') || '';
+        let handed = rulesParam;
+        if (rulesParam === 'session') { handed = sessionStorage.getItem('ruleActions.rules') || ''; sessionStorage.removeItem('ruleActions.rules'); }
+        const urlIds = handed.split(',').map(x => parseInt(x, 10)).filter(Number.isInteger);
+        const scope = ref(urlIds.length ? { rule_ids: urlIds, format: '', summary: `${urlIds.length} selected rule${urlIds.length === 1 ? '' : 's'}` }
+                                        : (HAS_ALL ? ALL : { rule_ids: [], format: '', summary: 'No rule yet', mine: true }));
         const scopeKey = ref(0);                // remounts the format-based modules when the scope changes
         const pickerOpen = ref(false);          // the rule table opens on "Choose rules"
         const isAllRules = computed(() => scope.value.rule_ids === 'ALL' && !scope.value.format);
+        const isPicked = computed(() => !scope.value.mine && !isAllRules.value);
         function onSend(ids, filters) {
             if (ids === 'ALL') {
                 const fmt = (filters && filters.format) ? filters.format : '';
@@ -209,8 +235,25 @@ createApp({
             scopeKey.value++;
             pickerOpen.value = false;
         }
+        // My rules: the ids of every rule the user owns, read once from the server
+        async function mineScope() {
+            pickerOpen.value = false;
+            try {
+                const r = await fetch('/rule-actions/resolve', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                    body: JSON.stringify({ module: MODULES[0].key, rule_ids: 'MINE' }),
+                });
+                const d = await r.json();
+                if (!d.success) { notify(d.message, 'danger-subtle'); return; }
+                scope.value = { rule_ids: d.ids, format: '', mine: true,
+                                summary: `My rules (${d.count.toLocaleString()})` };
+                scopeKey.value++;
+            } catch (e) { notify('Could not read your rules.', 'danger-subtle'); }
+        }
+        onMounted(() => { if (!HAS_ALL && !urlIds.length) mineScope(); });
         function resetScope() {
-            scope.value = { rule_ids: 'ALL', format: '', summary: 'All rules' };
+            scope.value = { ...ALL };
             scopeKey.value++;
             pickerOpen.value = false;
         }
@@ -244,7 +287,7 @@ createApp({
 
         return {
             fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
-            scope, scopeKey, pickerOpen, isAllRules, onSend, resetScope,
+            scope, scopeKey, pickerOpen, isAllRules, isPicked, onSend, resetScope, mineScope,
             modules, groups, module, current, selectModule,
             resumeJobUuid, onJobUuidChanged,
         };

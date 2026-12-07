@@ -40,3 +40,10 @@
 .bpf-module__text { font-size: .78rem; color: var(--subtle-text-color); line-height: 1.35; }
 .bpf-module__check { position: absolute; top: .75rem; right: .75rem; color: var(--brand); }
 .bpf-group-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--subtle-text-color); margin-bottom: .5rem; }
+
+/* launch bar of the user modules (userModules.js): what will be touched on the left, the button on the right */
+.ra-launch {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    padding: .85rem 1rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--light-bg-color);
+}
+.ra-launch__text { flex: 1 1 auto; min-width: 0; font-size: .88rem; color: var(--text-color); }
