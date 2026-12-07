@@ -55,41 +55,80 @@ def modules_for(user) -> list[dict]:
     return [{k: m.get(k) for k in keep} for m in _modules() if _user_may(user, m)]
 
 
-MAX_RULES = 50_000      # one action on more rules than that is an admin job ("All rules"), not a list of ids
+MAX_RULES = 50_000      # most ids handed to the browser / acted on synchronously at once
+
+_FILTER_KEYS = ('format', 'search', 'search_field', 'exact_match', 'sources', 'licenses', 'vulnerabilities',
+                'tags', 'editors', 'authors', 'has_cve', 'has_tags', 'has_license', 'has_attack')
+
+
+def clean_filters(filters) -> dict:
+    """The rules-list filters ("all matching" of the picker) kept for the job query builder."""
+    if not isinstance(filters, dict):
+        return {}
+    return {k: v for k, v in filters.items() if k in _FILTER_KEYS and v not in (None, '', [], False)}
+
+
+def scope_filters(user, key: str, rule_ids, filters=None) -> tuple[dict | None, str | None]:
+    """The job filter payload (jobs' _build_rule_query) for what the user picked, limited to
+    their own rules for a module with scope "own":
+        a list of ids → {'rule_ids': […]} (checked: only the user's own kept, see resolve_rule_ids)
+        "MINE"        → {'user_id': me}
+        "ALL"         → the picker's filters (+ user_id for an "own" module, non-admin)."""
+    m = get_module(key)
+    if not m or not _user_may(user, m):
+        return None, 'This module is switched off or not available to you.'
+    own = m.get('scope') == 'own' and not user.is_admin()
+    if rule_ids == 'MINE':
+        return {'user_id': user.id}, None
+    if rule_ids == 'ALL':
+        f = clean_filters(filters)
+        if own:
+            f['user_id'] = user.id
+        return f, None
+    ids, _refused, error = resolve_rule_ids(user, key, rule_ids)
+    if error:
+        return None, error
+    return {'rule_ids': ids}, None
+
+
+def count_scope(user, key, rule_ids, filters=None) -> tuple[int, int, list | None, str | None]:
+    """(count, refused, ids or None when more than MAX_RULES, error) — what the page shows."""
+    if isinstance(rule_ids, list):
+        ids, refused, error = resolve_rule_ids(user, key, rule_ids)
+        return (len(ids) if ids is not None else 0), refused, ids, error
+    f, error = scope_filters(user, key, rule_ids, filters)
+    if error:
+        return 0, 0, None, error
+    from app.features.jobs.job_handlers import _build_rule_query
+    from app.core.db_class.rule import Rule
+    q = _build_rule_query(f)
+    count = q.count()
+    refused = 0
+    if rule_ids == 'ALL' and 'user_id' in f:
+        refused = _build_rule_query({k: v for k, v in f.items() if k != 'user_id'}).count() - count
+    ids = None
+    if count <= MAX_RULES:
+        ids = [i for (i,) in q.with_entities(Rule.id).order_by(Rule.id).all()]
+    return count, refused, ids, None
 
 
 def resolve_rule_ids(user, key: str, rule_ids) -> tuple[list[int] | None, int, str | None]:
-    """The rules module `key` may act on for this user: (ids, refused, error).
-
-    rule_ids: a list of ids, or "MINE" (every active rule the user owns).
-    A module with scope "own" keeps only the user's own rules (admins: all of them) and
-    counts the others in `refused`. "ALL" is never resolved here: the modules that take
-    every rule (admin jobs) are sent "ALL" as it is.
-    """
+    """The rules module `key` may act on for this user, from a list of ids: (ids, refused, error).
+    A module with scope "own" keeps only the user's own rules (admins: all) and counts the others."""
     from app.core.db_class.rule import Rule
     from app.features.rule.rule_core import _active
 
     m = get_module(key)
     if not m or not _user_may(user, m):
         return None, 0, 'This module is switched off or not available to you.'
-    if rule_ids == 'MINE':
-        q = _active().filter(Rule.user_id == user.id)
-    elif isinstance(rule_ids, list) and rule_ids and all(isinstance(i, int) and not isinstance(i, bool) for i in rule_ids):
-        if len(rule_ids) > MAX_RULES:
-            return None, 0, f'At most {MAX_RULES:,} rules at once.'
-        q = _active().filter(Rule.id.in_(set(rule_ids)))
-    else:
+    if not (isinstance(rule_ids, list) and rule_ids and all(isinstance(i, int) and not isinstance(i, bool) for i in rule_ids)):
         return None, 0, 'Pick the rules first.'
-    if m.get('scope') == 'own' and not user.is_admin():
-        total = q.count() if rule_ids != 'MINE' else None
-        q = q.filter(Rule.user_id == user.id)
-    else:
-        total = None
-    ids = [i for (i,) in q.with_entities(Rule.id).order_by(Rule.id).limit(MAX_RULES + 1).all()]
-    if len(ids) > MAX_RULES:
-        if rule_ids == 'MINE':
-            return None, 0, (f'You own more than {MAX_RULES:,} rules: use Choose rules to narrow them down'
-                             ' (or All rules for the administrator modules).')
+    if len(rule_ids) > MAX_RULES:
         return None, 0, f'At most {MAX_RULES:,} rules at once.'
-    refused = (total - len(ids)) if total is not None else 0
-    return ids, refused, None
+    q = _active().filter(Rule.id.in_(set(rule_ids)))
+    total = None
+    if m.get('scope') == 'own' and not user.is_admin():
+        total = q.count()
+        q = q.filter(Rule.user_id == user.id)
+    ids = [i for (i,) in q.with_entities(Rule.id).order_by(Rule.id).all()]
+    return ids, (total - len(ids)) if total is not None else 0, None

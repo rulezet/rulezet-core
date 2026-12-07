@@ -138,6 +138,13 @@
                 </div>
             </div>
 
+            <div v-if="scope.mine && !USER_MODULES.includes(module)" class="alert alert-warning small">
+                <i class="fa-solid fa-circle-info me-2"></i>This module works on All rules or on rules you choose — not on My rules.
+            </div>
+            <div v-if="extraFilters && !USER_MODULES.includes(module)" class="alert alert-info small">
+                <i class="fa-solid fa-circle-info me-2"></i>This module keeps only the format of the "all matching" selection
+                ([[ scope.format || 'every format' ]]): the other filters are not applied. Tick rules to narrow it down.
+            </div>
             <tags-module v-if="module === 'tags'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></tags-module>
             <delete-module v-if="module === 'delete'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></delete-module>
             <export-module v-if="module === 'export'" :scope="scope" :csrf-token="csrfToken" @notify="notify"></export-module>
@@ -190,6 +197,7 @@ const csrfToken          = '{{ csrf_token() }}';
 
 // The modules this user may use (setting rule_actions.modules, filtered on the server by role)
 const MODULES = {{ modules | tojson }};
+const USER_MODULES = ['tags', 'delete', 'export', 'folder'];   // userModules.js
 
 createApp({
     delimiters: ['[[', ']]'],
@@ -220,38 +228,31 @@ createApp({
         if (rulesParam === 'session') { handed = sessionStorage.getItem('ruleActions.rules') || ''; sessionStorage.removeItem('ruleActions.rules'); }
         const urlIds = handed.split(',').map(x => parseInt(x, 10)).filter(Number.isInteger);
         const scope = ref(urlIds.length ? { rule_ids: urlIds, format: '', summary: `${urlIds.length} selected rule${urlIds.length === 1 ? '' : 's'}` }
-                                        : (HAS_ALL ? ALL : { rule_ids: [], format: '', summary: 'No rule yet', mine: true }));
+                                        : (HAS_ALL ? ALL : { rule_ids: 'MINE', format: '', mine: true, summary: 'My rules' }));
         const scopeKey = ref(0);                // remounts the format-based modules when the scope changes
         const pickerOpen = ref(false);          // the rule table opens on "Choose rules"
-        const isAllRules = computed(() => scope.value.rule_ids === 'ALL' && !scope.value.format);
+        const isAllRules = computed(() => scope.value.rule_ids === 'ALL' && !scope.value.filters);
+        const extraFilters = computed(() => scope.value.rule_ids === 'ALL' && !!scope.value.filters
+            && Object.entries(scope.value.filters).some(([k, v]) => k !== 'format' && v));
         const isPicked = computed(() => !scope.value.mine && !isAllRules.value);
         function onSend(ids, filters) {
             if (ids === 'ALL') {
                 const fmt = (filters && filters.format) ? filters.format : '';
-                scope.value = { rule_ids: 'ALL', format: fmt, summary: fmt ? `All ${fmt} rules` : 'All rules' };
+                // the picker's filters go along: the user modules count / act on exactly what was on screen
+                scope.value = { rule_ids: 'ALL', format: fmt, filters: filters || null,
+                                summary: 'All matching rules' + (fmt ? ` (${fmt})` : '') };
             } else {
                 scope.value = { rule_ids: ids, format: '', summary: `${ids.length} selected rule${ids.length === 1 ? '' : 's'}` };
             }
             scopeKey.value++;
             pickerOpen.value = false;
         }
-        // My rules: the ids of every rule the user owns, read once from the server
-        async function mineScope() {
+        // My rules: every rule the user owns — each module asks the server what that is
+        function mineScope() {
             pickerOpen.value = false;
-            try {
-                const r = await fetch('/rule-actions/resolve', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-                    body: JSON.stringify({ module: MODULES[0].key, rule_ids: 'MINE' }),
-                });
-                const d = await r.json();
-                if (!d.success) { notify(d.message, 'danger-subtle'); return; }
-                scope.value = { rule_ids: d.ids, format: '', mine: true,
-                                summary: `My rules (${d.count.toLocaleString()})` };
-                scopeKey.value++;
-            } catch (e) { notify('Could not read your rules.', 'danger-subtle'); }
+            scope.value = { rule_ids: 'MINE', format: '', mine: true, summary: 'My rules' };
+            scopeKey.value++;
         }
-        onMounted(() => { if (!HAS_ALL && !urlIds.length) mineScope(); });
         function resetScope() {
             scope.value = { ...ALL };
             scopeKey.value++;
@@ -286,7 +287,7 @@ createApp({
         }
 
         return {
-            fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
+            USER_MODULES, extraFilters, fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
             scope, scopeKey, pickerOpen, isAllRules, isPicked, onSend, resetScope, mineScope,
             modules, groups, module, current, selectModule,
             resumeJobUuid, onJobUuidChanged,

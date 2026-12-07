@@ -13,34 +13,37 @@ import JobTracker from '/static/js/jobs/JobTracker.js'
 
 const { ref, computed, watch, nextTick } = Vue;
 
-// The rules a module may act on, for the scope picked at the top of the page
-function useResolved(key, props) {
-    const ids = ref([]), refused = ref(0), error = ref(''), loading = ref(false)
+// What the scope picked at the top of the page sends to the server
+export function scopeBody(scope) {
+    return { rule_ids: scope.rule_ids, filters: scope.filters || null }
+}
+
+// The rules a module may act on, for that scope: the server counts them (and gives the ids up to `max`)
+function useResolved(key, props, { needIds = false } = {}) {
+    const ids = ref([]), count = ref(0), refused = ref(0), error = ref(''), loading = ref(false)
     async function load() {
-        error.value = ''; ids.value = []; refused.value = 0
-        if (props.scope.rule_ids === 'ALL') {
-            error.value = 'This module needs picked rules: use My rules or Choose rules above.'
-            return
-        }
+        error.value = ''; ids.value = []; count.value = 0; refused.value = 0
         if (Array.isArray(props.scope.rule_ids) && !props.scope.rule_ids.length) return   // nothing picked yet
         loading.value = true
         try {
             const r = await fetch('/rule-actions/resolve', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': props.csrfToken },
-                body: JSON.stringify({ module: key, rule_ids: props.scope.rule_ids }),
+                body: JSON.stringify({ module: key, ...scopeBody(props.scope) }),
             })
             const d = await r.json()
-            if (d.success) { ids.value = d.ids; refused.value = d.refused }
-            else error.value = d.message || 'Could not read the rules.'
+            if (!d.success) { error.value = d.message || 'Could not read the rules.'; return }
+            count.value = d.count; refused.value = d.refused; ids.value = d.ids || []
+            if (needIds && d.ids === null)
+                error.value = `${d.count.toLocaleString()} rules: at most ${d.max.toLocaleString()} at once — narrow them down with Choose rules.`
         } catch (e) { error.value = 'Could not read the rules.' }
         finally { loading.value = false }
     }
     watch(() => props.scope, load, { immediate: true, deep: true })
-    const summary = computed(() => loading.value ? 'Reading the rules…'
-        : `${ids.value.length.toLocaleString()} rule${ids.value.length === 1 ? '' : 's'}`
+    const summary = computed(() => loading.value ? 'Counting the rules…'
+        : `${count.value.toLocaleString()} rule${count.value === 1 ? '' : 's'}`
           + (refused.value ? ` — ${refused.value.toLocaleString()} not yours, left out` : ''))
-    return { ids, refused, error, loading, summary, reload: load }
+    return { ids, count, refused, error, loading, summary, reload: load }
 }
 
 const scopeProps = {
@@ -63,7 +66,7 @@ export const TagsModule = {
                 const res = await fetch('/rule-actions/run/tags', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': props.csrfToken },
-                    body: JSON.stringify({ mode: mode.value, tag_ids: tags.value.map(t => t.id), rule_ids: r.ids.value }),
+                    body: JSON.stringify({ mode: mode.value, tag_ids: tags.value.map(t => t.id), ...scopeBody(props.scope) }),
                 })
                 const d = await res.json()
                 emit('notify', d.message, d.success ? 'success-subtle' : 'danger-subtle')
@@ -83,7 +86,7 @@ export const TagsModule = {
     <div v-if="error" class="alert alert-warning small mb-0"><i class="fa-solid fa-circle-info me-2"></i>[[ error ]]</div>
     <div v-else class="ra-launch">
       <div class="ra-launch__text"><i class="fa-solid fa-list-check me-2"></i>[[ summary ]]</div>
-      <button class="btn btn-primary btn-sm rounded-pill px-4" :disabled="busy || loading || !ids.length || !tags.length" @click="launch">
+      <button class="btn btn-primary btn-sm rounded-pill px-4" :disabled="busy || loading || !count || !tags.length" @click="launch">
         <i class="fa-solid me-1" :class="busy ? 'fa-spinner fa-spin' : 'fa-play'"></i>[[ mode === 'add' ? 'Add' : 'Remove' ]] tags
       </button>
     </div>
@@ -98,21 +101,21 @@ export const DeleteModule = {
     props: scopeProps,
     emits: ['notify'],
     setup(props, { emit }) {
-        const r = useResolved('delete', props)
+        const r = useResolved('delete', props, { needIds: true })
         const busy = ref(false), done = ref(null)
         async function launch() {
-            const n = r.ids.value.length
-            if (!(await window.rzConfirm(`Move ${n} rule${n === 1 ? '' : 's'} to the trash?`))) return
+            const n = r.count.value
+            if (!(await window.rzConfirm(`Move ${n.toLocaleString()} rule${n === 1 ? '' : 's'} to the trash?`))) return
             busy.value = true
             try {
                 const res = await fetch('/rule-actions/run/delete', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': props.csrfToken },
-                    body: JSON.stringify({ rule_ids: r.ids.value }),
+                    body: JSON.stringify(scopeBody(props.scope)),
                 })
                 const d = await res.json()
                 emit('notify', d.message, d.toast_class || (d.success ? 'success-subtle' : 'danger-subtle'))
-                if (d.success) { done.value = d; r.ids.value = [] }
+                if (d.success) { done.value = d; r.reload() }
             } finally { busy.value = false }
         }
         return { ...r, busy, done, launch }
@@ -142,7 +145,7 @@ export const ExportModule = {
     props: scopeProps,
     emits: ['notify'],
     setup(props) {
-        const r = useResolved('export', props)
+        const r = useResolved('export', props, { needIds: true })
         const view = ref('download')
         async function open(v) {
             view.value = v
@@ -179,7 +182,7 @@ export const FolderModule = {
     props: scopeProps,
     emits: ['notify'],
     setup(props) {
-        const r = useResolved('folder', props)
+        const r = useResolved('folder', props, { needIds: true })
         const picker = ref(null)
         return { ...r, picker, open: () => picker.value && picker.value.open() }
     },

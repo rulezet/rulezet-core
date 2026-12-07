@@ -44,14 +44,17 @@ def _body():
 @rule_actions_blueprint.route('/resolve', methods=['POST'])
 @login_required
 def resolve():
-    """The rules a module would act on: {ids, count, refused} — `refused` are rules that are not
-    the user's own, for a module limited to them."""
+    """What a module would act on: {count, refused, ids} — ids only up to MAX_RULES (null above);
+    `refused` = rules left out because they are not the user's own (module limited to them).
+    rule_ids: a list, "MINE" or "ALL" (+ filters: "all matching" of the rule picker)."""
     from flask import jsonify
     data = _body()
-    ids, refused, error = RuleActionsModel.resolve_rule_ids(current_user, str(data.get('module') or ''), data.get('rule_ids'))
+    count, refused, ids, error = RuleActionsModel.count_scope(
+        current_user, str(data.get('module') or ''), data.get('rule_ids'), data.get('filters'))
     if error:
         return jsonify({'success': False, 'message': error}), 400
-    return jsonify({'success': True, 'ids': ids, 'count': len(ids), 'refused': refused})
+    return jsonify({'success': True, 'ids': ids, 'count': count, 'refused': refused,
+                    'max': RuleActionsModel.MAX_RULES})
 
 
 @rule_actions_blueprint.route('/run/delete', methods=['POST'])
@@ -65,7 +68,13 @@ def run_delete():
     from app.features.account import account_core as AccountModel
     from app.core.db_class.rule import Rule
 
-    ids, refused, error = RuleActionsModel.resolve_rule_ids(current_user, 'delete', _body().get('rule_ids'))
+    data = _body()
+    if data.get('rule_ids') == 'ALL' and not RuleActionsModel.clean_filters(data.get('filters')) and current_user.is_admin():
+        return jsonify({'success': False, 'message': 'Not every rule at once: pick the rules or filter them.',
+                        'toast_class': 'danger-subtle'}), 400
+    count, refused, ids, error = RuleActionsModel.count_scope(current_user, 'delete', data.get('rule_ids'), data.get('filters'))
+    if not error and ids is None:
+        error = f'{count:,} rules: at most {RuleActionsModel.MAX_RULES:,} at once — narrow them down.'
     if error:
         return jsonify({'success': False, 'message': error, 'toast_class': 'danger-subtle'}), 400
     if not ids:
@@ -101,19 +110,20 @@ def run_tags():
     tags = Tag.query.filter(Tag.id.in_(tag_ids)).all()
     if not tags:
         return jsonify({'success': False, 'message': 'None of these tags exists.'}), 400
-    ids, refused, error = RuleActionsModel.resolve_rule_ids(current_user, 'tags', data.get('rule_ids'))
-    if error:
-        return jsonify({'success': False, 'message': error}), 400
-    if not ids:
+    count, refused, _ids, error = RuleActionsModel.count_scope(current_user, 'tags', data.get('rule_ids'), data.get('filters'))
+    filters, error2 = (None, error) if error else RuleActionsModel.scope_filters(current_user, 'tags', data.get('rule_ids'), data.get('filters'))
+    if error2:
+        return jsonify({'success': False, 'message': error2}), 400
+    if not count:
         return jsonify({'success': False, 'message': 'None of these rules is yours to tag.'}), 400
     names = ', '.join(t.name for t in tags)[:120]
     job = create_job(job_type='bulk_add_tag_to_rules' if mode == 'add' else 'bulk_remove_tag_from_rules',
-                     label=f"{'Add' if mode == 'add' else 'Remove'} {names} — {len(ids)} rule(s)"[:200],
-                     payload={'tag_ids': [t.id for t in tags], 'filters': {'rule_ids': ids}},
+                     label=f"{'Add' if mode == 'add' else 'Remove'} {names} — {count} rule(s)"[:200],
+                     payload={'tag_ids': [t.id for t in tags], 'filters': filters, 'user_id': current_user.id},
                      created_by=current_user.id)
     if not job:
         return jsonify({'success': False, 'message': 'Failed to create job'}), 500
-    log_activity(f'rule.bulk_tag_{mode}', f'{mode.title()} tags {names} on {len(ids)} rule(s) (Rule actions)',
+    log_activity(f'rule.bulk_tag_{mode}', f'{mode.title()} tags {names} on {count} rule(s) (Rule actions)',
                  target_type='job', target_id=job.id, target_uuid=job.uuid)
     return jsonify({'success': True, 'job': job.to_json(), 'refused': refused,
-                    'message': f'Tag job queued for {len(ids)} rule(s).' + (f' {refused} not yours, skipped.' if refused else '')})
+                    'message': f'Tag job queued for {count:,} rule(s).' + (f' {refused} not yours, skipped.' if refused else '')})
