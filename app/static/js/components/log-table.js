@@ -230,6 +230,14 @@ export default {
             ip: '', visibility: '', date_from: '', date_to: '',
         })
 
+        // Opened from a link such as /admin/logs?user_id=12&username=alice
+        // (Users list → "See logs"): start filtered on that author.
+        const urlParams = new URLSearchParams(window.location.search)
+        if (urlParams.get('user_id')) {
+            filters.author = urlParams.get('user_id')
+            filters.authorLabel = urlParams.get('username') || `#${filters.author}`
+        }
+
         const colCount = computed(() => 9 + (props.canDelete ? 1 : 0) + (props.canModerate ? 1 : 0))
 
         function filterParams(skip = '') {
