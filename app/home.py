@@ -617,7 +617,8 @@ def get_all_concerned_rules():
             result = [rule.to_json() for rule in rules]
             return jsonify({"all_concerned_rules": result})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        current_app.logger.exception(f"get_all_concerned_rules failed: {e}")
+        return jsonify({"error": "Could not load the rules of this request."}), 500
 
 
 @home_blueprint.route("/get_made_requests_page", methods=["GET"])

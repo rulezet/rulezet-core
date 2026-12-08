@@ -17,7 +17,7 @@ from app.core.utils.activity_log import log_activity
 from ...features.rule import rule_core as RuleModel
 from ...features.account import account_core as AccountModel
 from flask_restx import Namespace, Resource
-from flask import request
+from flask import current_app, request
 
 rule_private_ns = Namespace(
     "Private action on Rule 🔑 (with api key)",
@@ -1177,7 +1177,8 @@ class SearchRules(Resource):
                 sort_by         = sort_by,
             )
         except Exception as e:
-            return {"success": False, "message": f"Query error: {str(e)}"}, 500
+            current_app.logger.exception(f"rule search query failed: {e}")
+            return {"success": False, "message": "The search failed. Check the filters and try again."}, 500
 
         # ── Serialize ─────────────────────────────────────────────────────────
         ALL_FIELDS = {
@@ -1211,7 +1212,8 @@ class SearchRules(Resource):
             try:
                 rules = query.all()
             except Exception as e:
-                return {"success": False, "message": f"Query error: {str(e)}"}, 500
+                current_app.logger.exception(f"rule search query failed: {e}")
+                return {"success": False, "message": "The search failed. Check the filters and try again."}, 500
             return {
                 "success":  True,
                 "total":    len(rules),
@@ -1223,7 +1225,8 @@ class SearchRules(Resource):
         try:
             paginated = query.paginate(page=page, per_page=per_page, max_per_page=100, error_out=False)
         except Exception as e:
-            return {"success": False, "message": f"Query error: {str(e)}"}, 500
+            current_app.logger.exception(f"rule search query failed: {e}")
+            return {"success": False, "message": "The search failed. Check the filters and try again."}, 500
 
         return {
             "success":  True,
