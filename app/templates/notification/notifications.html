@@ -272,15 +272,26 @@
                     </div>
                 </div>
 
-                <!-- Per type: every kind of notification, on / off -->
+                <!-- Per type: every kind of notification — in the bell, by email, both or nothing -->
                 <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header"><i class="fa-solid fa-list-check me-2" style="color:#0d6efd;"></i>Every kind of notification</div>
-                    <p class="text-muted px-4 mb-2" style="font-size:.78rem;">Turn off exactly what you don't want — the toggles below the list cover whole groups.</p>
-                    <div class="ibx-mute-grid px-4 pb-3">
-                        <label v-for="o in TYPE_OPTIONS" :key="o.key" class="ibx-mute" :class="{ 'is-off': isMuted(o) }">
-                            <input type="checkbox" class="form-check-input" :checked="!isMuted(o)" @change="toggleMute(o)">
-                            <i :class="o.icon"></i><span>[[ o.label ]]</span>
-                        </label>
+                    <div class="notif-prefs-section-header"><i class="fa-solid fa-list-check me-2" style="color:#0d6efd;"></i>Emails &amp; notifications</div>
+                    <p class="text-muted px-4 mb-2" style="font-size:.78rem;">For each kind: a notification in Rulezet, an email to {{ current_user.email }}, both or nothing. Kinds without an email only have the switch. Account emails (address check, password reset) are always sent.</p>
+                    <div class="ibx-chan-list px-4 pb-3">
+                        <div v-for="o in PREF_ROWS" :key="o.key" class="ibx-chan" :class="{ 'is-off': channelOf(o) === 'none' }">
+                            <i :class="o.icon"></i>
+                            <div class="ibx-chan__text"><span>[[ o.label ]]</span><small v-if="o.sub">[[ o.sub ]]</small></div>
+                            <select v-if="o.email" class="form-select form-select-sm ibx-chan__select" :value="channelOf(o)"
+                                    @change="setChannel(o, $event.target.value)" :aria-label="o.label">
+                                <option v-if="o.types.length" value="both">Notification + email</option>
+                                <option v-if="o.types.length" value="notif">Notification only</option>
+                                <option value="email">Email only</option>
+                                <option value="none">Nothing</option>
+                            </select>
+                            <div v-else class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" :checked="channelOf(o) !== 'none'"
+                                       @change="setChannel(o, $event.target.checked ? 'notif' : 'none')" :aria-label="o.label" style="cursor:pointer;">
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -627,6 +638,20 @@ const TYPE_OPTIONS = [
     { key: 'workflows',           label: 'Workflows',              icon: 'fa-solid fa-diagram-project',   types: ['workflow_run_started', 'workflow_run_finished', 'workflow_run_failed'] },
     { key: 'report_submitted',    label: 'Reports',                icon: 'fa-solid fa-triangle-exclamation', types: ['report_submitted'] },
 ]
+// The preferences list: TYPE_OPTIONS, workflows split by event, plus the kinds that also send an email
+// (email = NotificationPreference.EMAIL_KINDS key, or 'messages' for email_messages)
+const PREF_ROWS = TYPE_OPTIONS.flatMap(o => {
+    if (o.key === 'messages') return [{ ...o, email: 'messages', sub: 'Email when still unread a few minutes later' }]
+    if (o.key === 'alerts') return [{ ...o, sub: 'Email set on each alert (Alerts page)' }]
+    if (o.key !== 'workflows') return [o]
+    if (!IS_ADMIN) return []
+    return [
+        { key: 'wf_started', label: 'Workflow launched', icon: 'fa-solid fa-play', types: ['workflow_run_started'], email: 'workflow_started' },
+        { key: 'wf_success', label: 'Workflow finished', icon: 'fa-solid fa-flag-checkered', types: ['workflow_run_finished'], email: 'workflow_success' },
+        { key: 'wf_failure', label: 'Workflow failed', icon: 'fa-solid fa-triangle-exclamation', types: ['workflow_run_failed'], email: 'workflow_failure' },
+        { key: 'task_alerts', label: 'Workflow task alerts', icon: 'fa-solid fa-envelope', types: [], email: 'task_alerts', sub: 'Task results and alerts set on tasks' },
+    ]
+})
 const DEFAULT_PREFS = {
     follow_new_rule: true, follow_new_bundle: true, follow_new_comment: false,
     rule_comment: true, bundle_comment: true, comment_reply: true,
@@ -634,7 +659,7 @@ const DEFAULT_PREFS = {
     proposal_comment: true, proposal_accepted: true,
     blog_published: true, sync_run_finished: true, background_jobs: true,
     workflow_runs: true, alerts: true, favorite_rule_update: true, bundle_fork: true,
-    muted_types: [], auto_archive_days: 0, email_messages: 'off',
+    muted_types: [], auto_archive_days: 0, email_messages: 'off', email_off: [],
 }
 // Each kind of notification keeps its own colour (icon and its square)
 const TYPE_COLORS = {
@@ -905,6 +930,29 @@ createApp({
             prefs.value.muted_types = [...muted]
             savePrefs()
         }
+        const emailOn = o => o.email === 'messages' ? (prefs.value.email_messages || 'off') !== 'off'
+                                                    : !(prefs.value.email_off || []).includes(o.email)
+        function channelOf(o) {
+            const n = o.types.length > 0 && !isMuted(o) && (!o.email?.startsWith('workflow_') || prefs.value.workflow_runs)
+            const e = !!o.email && emailOn(o)
+            return n && e ? 'both' : n ? 'notif' : e ? 'email' : 'none'
+        }
+        function setChannel(o, v) {
+            const notif = v === 'both' || v === 'notif', email = v === 'both' || v === 'email'
+            const muted = new Set(prefs.value.muted_types || [])
+            o.types.forEach(t => notif ? muted.delete(t) : muted.add(t))
+            prefs.value.muted_types = [...muted]
+            if (notif && o.email?.startsWith('workflow_')) prefs.value.workflow_runs = true
+            if (o.email === 'messages') {
+                if (!email) prefs.value.email_messages = 'off'
+                else if (prefs.value.email_messages === 'off') prefs.value.email_messages = 'direct'
+            } else if (o.email) {
+                const off = new Set(prefs.value.email_off || [])
+                email ? off.delete(o.email) : off.add(o.email)
+                prefs.value.email_off = [...off]
+            }
+            savePrefs()
+        }
 
         onMounted(() => {
             // The shared menu (macros/mailbox_nav.html): Inbox / Preferences switch here without a reload
@@ -930,7 +978,7 @@ createApp({
             markFolderRead, open, hasLabel, toggleLabel, selectionHasLabel, toggleLabelOnSelection, startLabel,
             saveLabel, deleteLabel, catKey, catLabel, catIcon, typeColor, highlight, shortDate, fullDate,
             progressFillClass, progressWidth, isAdmin: ref(IS_ADMIN),
-            prefs, prefsLoading, prefsSaved, loadPrefs, savePrefs, resetPrefs, isMuted, toggleMute,
+            prefs, prefsLoading, prefsSaved, loadPrefs, savePrefs, resetPrefs, isMuted, toggleMute, PREF_ROWS, channelOf, setChannel,
         }
     },
 }).mount('#notif-page-app')

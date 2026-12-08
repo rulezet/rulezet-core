@@ -151,6 +151,16 @@
 .ibx-mute.is-off i { color: var(--subtle-text-color); }
 .ibx-mute .form-check-input { margin: 0; cursor: pointer; }
 
+/* ── Preferences: notification / email per kind ── */
+.ibx-chan-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: .4rem; }
+.ibx-chan { display: flex; align-items: center; gap: .6rem; padding: .45rem .7rem; border: 1px solid var(--border-color); border-radius: 9px; font-size: .82rem; }
+.ibx-chan > i { width: 15px; text-align: center; color: #0d6efd; }
+.ibx-chan__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ibx-chan__text small { color: var(--subtle-text-color); font-size: .72rem; }
+.ibx-chan__select { width: auto; font-size: .78rem; }
+.ibx-chan.is-off { opacity: .6; }
+.ibx-chan.is-off > i { color: var(--subtle-text-color); }
+
 /* ── Smaller screens ── */
 @media (max-width: 1199.98px) {
     .ibx--reading { grid-template-columns: 230px minmax(0, 1fr); }
