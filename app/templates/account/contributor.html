@@ -75,28 +75,32 @@
                     <i class="fas fa-trophy"></i> [[ podiumRankMessage ]]
                 </div>
             </transition>
-            <div v-if="topChampions.length" class="cb-podium mb-4">
-                <div v-if="topChampions[1]" class="cb-podium-step cb-podium-step--2" style="animation-delay:.25s">
-                    <div class="cb-podium-medal">🥈</div>
-                    <user-chip :user-id="topChampions[1].user_id" :avatar="topChampions[1].avatar" size="lg" :show-name="false"></user-chip>
-                    <div class="cb-podium-name">[[ topChampions[1].first_name ]] [[ topChampions[1].last_name ]]</div>
-                    <div class="cb-podium-points">[[ topChampions[1].total_points.toLocaleString() ]] pts</div>
-                    <div class="cb-podium-block cb-podium-block--2"></div>
+            <!-- Skeleton while the podium loads -->
+            <div v-if="podiumLoading" class="cb-podium cb-podium--skeleton mb-4" aria-hidden="true">
+                <div v-for="n in [2, 1, 3]" :key="n" class="cb-podium-step" :class="'cb-podium-step--' + n">
+                    <div class="cb-skel cb-skel--avatar"></div>
+                    <div class="cb-skel cb-skel--line"></div>
+                    <div class="cb-skel cb-skel--line cb-skel--short"></div>
+                    <div class="cb-podium-block cb-skel" :class="'cb-podium-block--' + n"></div>
                 </div>
-                <div v-if="topChampions[0]" class="cb-podium-step cb-podium-step--1" style="animation-delay:.5s">
-                    <div class="cb-podium-medal">🥇</div>
-                    <user-chip :user-id="topChampions[0].user_id" :avatar="topChampions[0].avatar" size="lg" :show-name="false"></user-chip>
-                    <div class="cb-podium-name">[[ topChampions[0].first_name ]] [[ topChampions[0].last_name ]]</div>
-                    <div class="cb-podium-points">[[ topChampions[0].total_points.toLocaleString() ]] pts</div>
-                    <div class="cb-podium-block cb-podium-block--1"></div>
+            </div>
+            <div v-else-if="topChampions.length" class="cb-podium mb-4">
+                <div v-for="slot in podiumSlots" :key="slot.place" class="cb-podium-step" :class="'cb-podium-step--' + slot.place"
+                     :style="{ '--d': slot.delay + 's' }">
+                    <a :href="'/account/detail_user/' + slot.c.user_id" class="cb-podium-person" :title="slot.c.username">
+                        <i v-if="slot.place === 1" class="fa-solid fa-crown cb-podium-crown"></i>
+                        <span class="cb-podium-avatar">
+                            <img v-if="slot.c.avatar && !brokenAvatar[slot.c.user_id]" :src="slot.c.avatar" :alt="slot.c.username"
+                                 @error="brokenAvatar[slot.c.user_id] = true">
+                            <span v-else>[[ initials(slot.c) ]]</span>
+                        </span>
+                        <span class="cb-podium-medal">[[ ['🥇','🥈','🥉'][slot.place - 1] ]]</span>
+                    </a>
+                    <div class="cb-podium-name">[[ slot.c.first_name ]] [[ slot.c.last_name ]]</div>
+                    <div class="cb-podium-points">[[ (podiumPoints[slot.place] ?? 0).toLocaleString() ]] pts</div>
+                    <div class="cb-podium-block" :class="'cb-podium-block--' + slot.place"><span>[[ slot.place ]]</span></div>
                 </div>
-                <div v-if="topChampions[2]" class="cb-podium-step cb-podium-step--3" style="animation-delay:0s">
-                    <div class="cb-podium-medal">🥉</div>
-                    <user-chip :user-id="topChampions[2].user_id" :avatar="topChampions[2].avatar" size="lg" :show-name="false"></user-chip>
-                    <div class="cb-podium-name">[[ topChampions[2].first_name ]] [[ topChampions[2].last_name ]]</div>
-                    <div class="cb-podium-points">[[ topChampions[2].total_points.toLocaleString() ]] pts</div>
-                    <div class="cb-podium-block cb-podium-block--3"></div>
-                </div>
+            </div>
             </div>
 
             <!-- ══ Category switcher — one leaderboard visible at a time ══ -->
@@ -180,11 +184,15 @@
                                     <td class="dt-td cb-col-num text-muted">[[ contributor.last_contribution_date || '—' ]]</td>
                                 </tr>
                             </tbody>
+                            <tbody v-else-if="globalTable.state.loading" aria-hidden="true">
+                                <tr v-for="n in 8" :key="n" class="dt-row">
+                                    <td class="dt-td"><span class="cb-skel cb-skel--cell" style="width:28px"></span></td>
+                                    <td class="dt-td"><span class="d-flex align-items-center gap-2"><span class="cb-skel cb-skel--dot"></span><span class="cb-skel cb-skel--cell" :style="{ width: (70 + (n * 37) % 60) + 'px' }"></span></span></td>
+                                    <td v-for="k in 4" :key="k" class="dt-td cb-col-num"><span class="cb-skel cb-skel--cell ms-auto" style="width:42px"></span></td>
+                                </tr>
+                            </tbody>
                             <tbody v-else>
-                                <tr><td colspan="6" class="text-center p-4" style="color: var(--subtle-text-color);">
-                                    <i class="fas fa-spinner fa-spin me-2" v-if="globalTable.state.loading"></i>
-                                    <span v-if="!globalTable.state.loading">No contributors found.</span>
-                                </td></tr>
+                                <tr><td colspan="6" class="text-center p-4" style="color: var(--subtle-text-color);">No contributors found.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -229,9 +237,14 @@
                                     <td class="dt-td cb-col-num">[[ (contributor[currentCategory.field] ?? 0).toLocaleString() ]]</td>
                                 </tr>
                             </tbody>
-                            <tbody v-else><tr><td colspan="3" class="text-center py-3" style="color: var(--subtle-text-color);">
-                                [[ currentCategory.table.state.loading ? 'Loading…' : 'No contributors found.' ]]
-                            </td></tr></tbody>
+                            <tbody v-else-if="currentCategory.table.state.loading" aria-hidden="true">
+                                <tr v-for="n in 6" :key="n" class="dt-row">
+                                    <td class="dt-td"><span class="cb-skel cb-skel--cell" style="width:28px"></span></td>
+                                    <td class="dt-td"><span class="d-flex align-items-center gap-2"><span class="cb-skel cb-skel--dot"></span><span class="cb-skel cb-skel--cell" :style="{ width: (70 + (n * 37) % 60) + 'px' }"></span></span></td>
+                                    <td class="dt-td cb-col-num"><span class="cb-skel cb-skel--cell ms-auto" style="width:42px"></span></td>
+                                </tr>
+                            </tbody>
+                            <tbody v-else><tr><td colspan="3" class="text-center py-3" style="color: var(--subtle-text-color);">No contributors found.</td></tr></tbody>
                         </table>
                     </div>
                     <div class="cb-panel-footer">
@@ -307,7 +320,7 @@
         const state = reactive({
             items: [], page: 1, totalPages: 1, totalItems: 0,
             perPage: defaultPerPage, sortBy: defaultSortBy, sortDir: 'desc',
-            search: '', activeSince: '', loading: false,
+            search: '', activeSince: '', loading: true,
         })
         let searchTimer = null
 
@@ -425,11 +438,40 @@
                 setTimeout(() => { if (fx) fx.innerHTML = '' }, 4500)
             }
 
+            const podiumLoading = ref(true)
+            const brokenAvatar = reactive({})
+            const podiumPoints = reactive({})
+            // Reveal order 3rd → 2nd → 1st, shown left to right as 2 · 1 · 3
+            const podiumSlots = computed(() => [
+                { place: 2, delay: .45 }, { place: 1, delay: .9 }, { place: 3, delay: 0 },
+            ].filter(x => topChampions.value[x.place - 1]).map(x => ({ ...x, c: topChampions.value[x.place - 1] })))
+            const initials = c => (((c.first_name || c.username || '?')[0] || '') + ((c.last_name || '')[0] || '')).toUpperCase()
+            // Points count up once the step has risen
+            function countUp() {
+                const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                podiumSlots.value.forEach(slot => {
+                    const target = slot.c.total_points || 0
+                    if (reduce) { podiumPoints[slot.place] = target; return }
+                    podiumPoints[slot.place] = 0
+                    setTimeout(() => {
+                        const start = performance.now(), dur = 900
+                        const step = now => {
+                            const t = Math.min(1, (now - start) / dur)
+                            podiumPoints[slot.place] = Math.round(target * (1 - Math.pow(1 - t, 3)))
+                            if (t < 1) requestAnimationFrame(step)
+                        }
+                        requestAnimationFrame(step)
+                    }, (slot.delay + .5) * 1000)
+                })
+            }
+
             async function fetchTopChampions() {
                 try {
                     const res  = await fetch('/account/leaderboard/global?sort_by=total_points&dir=desc&page=1&per_page=3')
                     const data = await res.json()
                     topChampions.value = data.leaderboard || []
+                    podiumLoading.value = false
+                    countUp()
                     const myRankIdx = topChampions.value.findIndex(c => c.user_id == currentUserId)
                     if (!podiumCelebrated.value && currentUserId != null && myRankIdx !== -1) {
                         podiumCelebrated.value = true
@@ -439,6 +481,8 @@
                     }
                 } catch {
                     topChampions.value = []
+                } finally {
+                    podiumLoading.value = false
                 }
             }
 
@@ -519,7 +563,7 @@
                 message_list,
                 globalTable, suggestionsTable, popularityTable, bundleTable, testerTable, attackTable,
                 categories, activeCategory, currentCategory,
-                topChampions, podiumFxRoot, podiumRankMessage,
+                topChampions, podiumFxRoot, podiumRankMessage, podiumLoading, podiumSlots, podiumPoints, brokenAvatar, initials,
                 userStats,
                 currentUserId, // Exposed for conditional styling
                 isAdmin,
