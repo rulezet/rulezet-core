@@ -241,347 +241,76 @@
                 <div class="p-4 text-center text-muted"><i class="fa-solid fa-circle-notch fa-spin me-2"></i>Loading…</div>
             </template>
             <template v-else>
-                <!-- Inbox housekeeping -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header"><i class="fa-solid fa-box-archive me-2" style="color:#6f42c1;"></i>Inbox</div>
-                    <div class="notif-prefs-item" style="border-bottom:none;">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label"><i class="fa-solid fa-broom me-1" style="color:#6f42c1;"></i>Archive read notifications automatically</div>
-                            <div class="notif-prefs-item-sub">Read, not starred notifications older than this leave the inbox (still in Archive and search)</div>
-                        </div>
-                        <select class="form-select form-select-sm" style="width:auto;" v-model.number="prefs.auto_archive_days" @change="savePrefs">
-                            <option :value="0">Never</option><option :value="7">After 7 days</option><option :value="14">After 14 days</option>
-                            <option :value="30">After 30 days</option><option :value="90">After 90 days</option>
-                        </select>
-                    </div>
-                </div>
+                <div class="pf-layout">
+                    <!-- Groups -->
+                    <nav class="pf-nav" aria-label="Preference groups">
+                        <button v-for="g in PREF_GROUPS" :key="g.key" type="button" class="pf-nav__item"
+                                :class="{ active: prefGroup === g.key }" @click="prefGroup = g.key">
+                            <i :class="g.icon" :style="{ color: g.color }"></i>
+                            <span class="pf-nav__label">[[ g.label ]]</span>
+                            <span v-if="g.rows.length" class="pf-nav__count">[[ g.rows.filter(r => channelOf(r) !== 'none').length ]]/[[ g.rows.length ]]</span>
+                        </button>
+                    </nav>
 
-                <!-- Messages by email (features/messages/messages_core.py::send_due_emails) -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header"><i class="fa-solid fa-envelope me-2" style="color:#0d6efd;"></i>Messages by email</div>
-                    <div class="notif-prefs-item" style="border-bottom:none;">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label"><i class="fa-solid fa-comments me-1" style="color:#0d6efd;"></i>Email me unread messages</div>
-                            <div class="notif-prefs-item-sub">Sent to {{ current_user.email }} when a message is still unread a few minutes after it arrived — several in one email, never for a muted conversation</div>
+                    <!-- The open group -->
+                    <section class="pf-panel">
+                        <div class="pf-panel__head">
+                            <div class="pf-panel__icon" :style="{ background: currentGroup.color }"><i :class="currentGroup.icon"></i></div>
+                            <div class="flex-grow-1">
+                                <div class="pf-panel__title">[[ currentGroup.label ]]</div>
+                                <div class="pf-panel__sub">[[ currentGroup.sub ]]</div>
+                            </div>
+                            <div v-if="currentGroup.rows.length" class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" @click="setGroup(currentGroup, true)">All on</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" @click="setGroup(currentGroup, false)">All off</button>
+                            </div>
                         </div>
-                        <select class="form-select form-select-sm" style="width:auto;" v-model="prefs.email_messages" @change="savePrefs" aria-label="Messages by email">
-                            <option value="off">Never</option>
-                            <option value="direct">Direct messages and mentions</option>
-                            <option value="all">Everything, channels included</option>
-                        </select>
-                    </div>
-                </div>
 
-                <!-- Per type: every kind of notification — in the bell, by email, both or nothing -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header"><i class="fa-solid fa-list-check me-2" style="color:#0d6efd;"></i>Emails &amp; notifications</div>
-                    <p class="text-muted px-4 mb-2" style="font-size:.78rem;">For each kind: a notification in Rulezet, an email to {{ current_user.email }}, both or nothing. Kinds without an email only have the switch. Account emails (address check, password reset) are always sent.</p>
-                    <div class="ibx-chan-list px-4 pb-3">
-                        <div v-for="o in PREF_ROWS" :key="o.key" class="ibx-chan" :class="{ 'is-off': channelOf(o) === 'none' }">
-                            <i :class="o.icon"></i>
-                            <div class="ibx-chan__text"><span>[[ o.label ]]</span><small v-if="o.sub">[[ o.sub ]]</small></div>
-                            <select v-if="o.email" class="form-select form-select-sm ibx-chan__select" :value="channelOf(o)"
-                                    @change="setChannel(o, $event.target.value)" :aria-label="o.label">
-                                <option v-if="o.types.length" value="both">Notification + email</option>
-                                <option v-if="o.types.length" value="notif">Notification only</option>
-                                <option value="email">Email only</option>
-                                <option value="none">Nothing</option>
-                            </select>
-                            <div v-else class="form-check form-switch mb-0">
-                                <input class="form-check-input" type="checkbox" :checked="channelOf(o) !== 'none'"
-                                       @change="setChannel(o, $event.target.checked ? 'notif' : 'none')" :aria-label="o.label" style="cursor:pointer;">
+                        <!-- General: inbox housekeeping + message emails -->
+                        <template v-if="currentGroup.key === 'general'">
+                            <div class="pf-row">
+                                <i class="fa-solid fa-broom pf-row__icon"></i>
+                                <div class="pf-row__text"><span>Archive read notifications automatically</span>
+                                    <small>Read, not starred notifications older than this leave the inbox (still in Archive and search)</small></div>
+                                <select class="form-select form-select-sm pf-row__select" v-model.number="prefs.auto_archive_days" @change="savePrefs">
+                                    <option :value="0">Never</option><option :value="7">After 7 days</option><option :value="14">After 14 days</option>
+                                    <option :value="30">After 30 days</option><option :value="90">After 90 days</option>
+                                </select>
                             </div>
-                        </div>
-                    </div>
-                </div>
+                            <div class="pf-row">
+                                <i class="fa-solid fa-envelope pf-row__icon"></i>
+                                <div class="pf-row__text"><span>Which messages are emailed</span>
+                                    <small>When a message is still unread a few minutes after it arrived — several in one email, never for a muted conversation</small></div>
+                                <select class="form-select form-select-sm pf-row__select" v-model="prefs.email_messages" @change="savePrefs" aria-label="Messages by email">
+                                    <option value="off">Never</option>
+                                    <option value="direct">Direct messages and mentions</option>
+                                    <option value="all">Everything, channels included</option>
+                                </select>
+                            </div>
+                            <div class="pf-note"><i class="fa-solid fa-circle-info me-1"></i>Emails go to {{ current_user.email }}. Account emails (address check, password reset) are always sent.</div>
+                        </template>
 
-                <!-- Section: Follow-based -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header">
-                        <i class="fa-solid fa-user-group me-2" style="color:#0d6efd;"></i>
-                        Activity from people you follow
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-shield-halved me-1" style="color:#0d6efd;"></i>
-                                New rule published
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when someone you follow creates a detection rule</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.follow_new_rule"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-layer-group me-1" style="color:#14b8a6;"></i>
-                                New bundle published
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when someone you follow creates a bundle</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.follow_new_bundle"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-comment me-1" style="color:#f59e0b;"></i>
-                                New comment posted
-                                <span class="badge bg-warning text-dark ms-1" style="font-size:.6rem;">Noisy</span>
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when someone you follow leaves a comment — <strong>disabled by default</strong> as it can generate many notifications</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.follow_new_comment"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section: Ownership-based -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header">
-                        <i class="fa-solid fa-comment-dots me-2" style="color:#6366f1;"></i>
-                        Activity on your content
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-comment-dots me-1" style="color:#6366f1;"></i>
-                                Comment on your rule
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when someone comments on a rule you own</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.rule_comment"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-comment-dots me-1" style="color:#6366f1;"></i>
-                                Comment on your bundle
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when someone comments on a bundle you own</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.bundle_comment"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-reply me-1" style="color:#8b5cf6;"></i>
-                                Reply to your comment
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when someone replies to a comment you wrote</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.comment_reply"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section: Proposals -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header">
-                        <i class="fa-solid fa-code-pull-request me-2" style="color:#6610f2;"></i>
-                        Edit proposals
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-code-pull-request me-1" style="color:#6610f2;"></i>
-                                Proposal submitted on your rule
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when someone submits an edit proposal on a rule you own</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.proposal"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-comment me-1" style="color:#f97316;"></i>
-                                Comment on your proposal
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when someone comments in the discussion of a proposal you submitted</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.proposal_comment"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-circle-check me-1" style="color:#198754;"></i>
-                                Proposal accepted or rejected
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when a rule owner or admin accepts or rejects one of your edit proposals</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.proposal_accepted"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section: Blog -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header">
-                        <i class="fa-solid fa-newspaper me-2" style="color:#0d6efd;"></i>
-                        Blog
-                    </div>
-                    <div class="notif-prefs-item" style="border-bottom:none;">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-newspaper me-1" style="color:#0d6efd;"></i>
-                                New blog post published
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when an admin publishes a new blog post on Rulezet</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.blog_published"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section: Bundle forks -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header">
-                        <i class="fa-solid fa-code-fork me-2" style="color:#6f42c1;"></i>
-                        Bundle forks
-                    </div>
-                    <div class="notif-prefs-item" style="border-bottom:none;">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-code-pull-request me-1" style="color:#6f42c1;"></i>
-                                Forks and merge requests
-                            </div>
-                            <div class="notif-prefs-item-sub">Someone forked your bundle, opened a merge request on it, or merged / closed yours</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.bundle_fork"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section: Favorite rules (issue #84) -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header">
-                        <i class="fa-solid fa-star me-2" style="color:#f5a623;"></i>
-                        Favorite rules
-                    </div>
-                    <div class="notif-prefs-item" style="border-bottom:none;">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-star me-1" style="color:#f5a623;"></i>
-                                A favorite rule was updated
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when the content of a rule you favorited changes (not for metadata only), with a link to its history and the diff</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.favorite_rule_update"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section: Alerts -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header">
-                        <i class="fa-solid fa-bell me-2" style="color:#0d6efd;"></i>
-                        Alerts
-                    </div>
-                    <div class="notif-prefs-item" style="border-bottom:none;">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-bell me-1" style="color:#0d6efd;"></i>
-                                Alert matches
-                            </div>
-                            <div class="notif-prefs-item-sub">
-                                Notified when a new rule or bundle matches one of your
-                                <a href="/alert/" class="text-decoration-none">alerts</a> — email is set per alert
+                        <div v-for="r in currentGroup.rows" :key="r.key" class="pf-row" :class="{ 'is-off': channelOf(r) === 'none' }">
+                            <i :class="r.icon" class="pf-row__icon"></i>
+                            <div class="pf-row__text"><span>[[ r.label ]]
+                                <i v-if="HELP[r.key]" class="fa-regular fa-circle-question pf-help" :title="HELP[r.key]" tabindex="0" :aria-label="HELP[r.key]"></i></span>
+                                <small v-if="r.sub">[[ r.sub ]]</small></div>
+                            <div class="pf-ctl">
+                                <template v-if="channelOf(r) !== 'none'">
+                                    <select v-if="r.email" class="form-select form-select-sm pf-row__select" :value="channelOf(r)"
+                                            @change="setChannel(r, $event.target.value)" :aria-label="r.label + ' — how'">
+                                        <option v-for="c in channelsOf(r)" :key="c.v" :value="c.v">[[ c.title ]]</option>
+                                    </select>
+                                    <span v-else class="pf-ctl__only"><i class="fa-solid fa-bell me-1"></i>Rulezet notification only</span>
+                                </template>
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" :checked="channelOf(r) !== 'none'"
+                                           @change="setChannel(r, $event.target.checked ? defaultOn(r) : 'none')" :aria-label="r.label" style="cursor:pointer;">
+                                </div>
                             </div>
                         </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.alerts"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section: System -->
-                <div class="notif-prefs-section">
-                    <div class="notif-prefs-section-header">
-                        <i class="fa-solid fa-gear me-2" style="color:#6c757d;"></i>
-                        System notifications
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-circle-check me-1" style="color:#198754;"></i>
-                                Git import/update finished
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when a Git import or update check you started finishes</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.job_done"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                    <div class="notif-prefs-item">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-arrows-rotate me-1" style="color:#0d6efd;"></i>
-                                Scheduled sync run finished
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when a recurring Git Sync Schedule finishes a run</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.sync_run_finished"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                    <div class="notif-prefs-item" :style="{ borderBottom: isAdmin ? '' : 'none' }">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-clock me-1" style="color:#6c757d;"></i>
-                                Background jobs (started &amp; finished)
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified whenever any background job is launched or finishes — bulk actions, connector pulls, and every other job type. Turn this off to never see job notifications at all.</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.background_jobs"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
-                    <div v-if="isAdmin" class="notif-prefs-item" style="border-bottom:none;">
-                        <div class="notif-prefs-item-info">
-                            <div class="notif-prefs-item-label">
-                                <i class="fa-solid fa-code-branch me-1" style="color:#0d6efd;"></i>
-                                Admin workflow runs (launched &amp; finished)
-                            </div>
-                            <div class="notif-prefs-item-sub">Notified when a Task Scheduler workflow is launched and again once it finishes (admins only).</div>
-                        </div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" v-model="prefs.workflow_runs"
-                                   @change="savePrefs" style="cursor:pointer;">
-                        </div>
-                    </div>
+                        <div v-if="currentGroup.note" class="pf-note"><i class="fa-solid fa-circle-info me-1"></i>[[ currentGroup.note ]]</div>
+                    </section>
                 </div>
                 <div v-if="prefsSaved" class="px-4 py-2 text-success" style="font-size:.82rem;border-top:1px solid var(--border-color);">
                     <i class="fa-solid fa-circle-check me-1"></i>Preferences saved
@@ -638,20 +367,109 @@ const TYPE_OPTIONS = [
     { key: 'workflows',           label: 'Workflows',              icon: 'fa-solid fa-diagram-project',   types: ['workflow_run_started', 'workflow_run_finished', 'workflow_run_failed'] },
     { key: 'report_submitted',    label: 'Reports',                icon: 'fa-solid fa-triangle-exclamation', types: ['report_submitted'] },
 ]
-// The preferences list: TYPE_OPTIONS, workflows split by event, plus the kinds that also send an email
-// (email = NotificationPreference.EMAIL_KINDS key, or 'messages' for email_messages)
-const PREF_ROWS = TYPE_OPTIONS.flatMap(o => {
-    if (o.key === 'messages') return [{ ...o, email: 'messages', sub: 'Email when still unread a few minutes later' }]
-    if (o.key === 'alerts') return [{ ...o, sub: 'Email set on each alert (Alerts page)' }]
-    if (o.key !== 'workflows') return [o]
-    if (!IS_ADMIN) return []
-    return [
+// Preferences, by group. A row: pref = the NotificationPreference switch (pref_<key>), types = notif types muted
+// with it, email = NotificationPreference.EMAIL_KINDS key ('messages' = email_messages) when an email exists.
+const PREF_GROUPS = [
+    { key: 'general', label: 'General', icon: 'fa-solid fa-sliders', color: '#6f42c1', sub: 'Inbox tidying and emails', rows: [] },
+    { key: 'follow', label: 'People you follow', icon: 'fa-solid fa-user-group', color: '#0d6efd', sub: 'What the people you follow publish', rows: [
+        { key: 'f_rule', label: 'New rule', sub: 'Someone you follow creates a rule', icon: 'fa-solid fa-shield-halved', pref: 'follow_new_rule', types: ['new_rule'] },
+        { key: 'f_bundle', label: 'New bundle', sub: 'Someone you follow creates a bundle', icon: 'fa-solid fa-layer-group', pref: 'follow_new_bundle', types: ['follow_new_bundle'] },
+        { key: 'f_comment', label: 'New comment', sub: 'Someone you follow comments — can be a lot', icon: 'fa-solid fa-comment', pref: 'follow_new_comment', types: ['follow_new_comment'] },
+    ] },
+    { key: 'content', label: 'Your content', icon: 'fa-solid fa-folder-open', color: '#14b8a6', sub: 'People reacting to your rules, bundles and comments', rows: [
+        { key: 'c_rule', label: 'Comment on your rule', icon: 'fa-solid fa-comment-dots', pref: 'rule_comment', types: ['rule_comment'] },
+        { key: 'c_bundle', label: 'Comment on your bundle', icon: 'fa-solid fa-comment-dots', pref: 'bundle_comment', types: ['bundle_comment'] },
+        { key: 'c_reply', label: 'Reply to your comment', icon: 'fa-solid fa-reply', pref: 'comment_reply', types: ['comment_reply'] },
+        { key: 'c_mention', label: 'You are mentioned', sub: '@you in a comment', icon: 'fa-solid fa-at', pref: 'mentioned', types: ['user_mentioned'] },
+        { key: 'c_fork', label: 'Bundle forks', sub: 'Forks of your bundles, merge requests', icon: 'fa-solid fa-code-fork', pref: 'bundle_fork', types: ['bundle_forked', 'bundle_mr_opened', 'bundle_mr_updated', 'bundle_mr_merged', 'bundle_mr_closed', 'bundle_mr_comment'] },
+        { key: 'c_fav', label: 'Favorite rule changed', sub: 'The content of a rule you favorited changed', icon: 'fa-solid fa-star', pref: 'favorite_rule_update', types: ['favorite_rule_update'] },
+        { key: 'c_own', label: 'Ownership requests', icon: 'fa-solid fa-user-shield', types: ['ownership_requested', 'ownership_approved', 'ownership_rejected'] },
+        { key: 'c_review', label: 'Review of your rule', icon: 'fa-solid fa-clipboard-check', types: ['rule_review'] },
+        { key: 'c_ai', label: 'AI analysis of your rule / bundle', sub: 'Your request accepted or rejected', icon: 'fa-solid fa-robot', types: ['ai_analysis_accepted', 'ai_analysis_rejected'] },
+        { key: 'c_reminder', label: 'Folder reminders', sub: 'Reminders set on items of My Folders', icon: 'fa-solid fa-alarm-clock', types: ['collection_reminder'] },
+    ] },
+    { key: 'proposals', label: 'Proposals', icon: 'fa-solid fa-code-pull-request', color: '#f97316', sub: 'Edit proposals on rules', rows: [
+        { key: 'p_new', label: 'Proposal on your rule', icon: 'fa-solid fa-code-pull-request', pref: 'proposal', types: ['proposal_submitted'] },
+        { key: 'p_comment', label: 'Discussion of your proposal', icon: 'fa-solid fa-message', pref: 'proposal_comment', types: ['proposal_comment', 'proposal_thread'] },
+        { key: 'p_result', label: 'Your proposal accepted / rejected', icon: 'fa-solid fa-circle-check', pref: 'proposal_accepted', types: ['proposal_accepted', 'proposal_rejected'] },
+    ] },
+    { key: 'messages', label: 'Messages', icon: 'fa-solid fa-comments', color: '#0d6efd', sub: 'Direct messages and channels', rows: [
+        { key: 'm_all', label: 'Messages', sub: 'Which ones are emailed: General', icon: 'fa-solid fa-comments', types: ['message_direct', 'message_channel', 'message_mention', 'message_invite'], email: 'messages' },
+    ] },
+    { key: 'platform', label: 'Platform', icon: 'fa-solid fa-bullhorn', color: '#8b5cf6', sub: 'News, alerts and your account', rows: [
+        { key: 'pl_blog', label: 'New blog post', icon: 'fa-solid fa-newspaper', pref: 'blog_published', types: ['blog_published'] },
+        { key: 'pl_alerts', label: 'Alerts', sub: 'Your “tell me when…” alerts', icon: 'fa-solid fa-bell', pref: 'alerts', types: ['alert_match'] },
+        { key: 'pl_updates', label: 'Rule updates found', icon: 'fa-solid fa-rotate', types: ['rule_update_found'] },
+        { key: 'pl_roles', label: 'Roles', icon: 'fa-solid fa-user-tag', types: ['role_granted', 'role_removed'] },
+        { key: 'pl_reports', label: 'Reports', icon: 'fa-solid fa-triangle-exclamation', types: ['report_submitted'] },
+        ...(IS_ADMIN ? [
+            { key: 'pl_ai_req', label: 'AI analysis requested', sub: 'A user asks for an AI analysis (admins)', icon: 'fa-solid fa-robot', types: ['ai_analysis_requested'] },
+            { key: 'pl_version', label: 'New Rulezet version', sub: 'A newer release is out (admins)', icon: 'fa-solid fa-circle-up', types: ['new_version'] },
+            { key: 'pl_backup', label: 'Database backup failed', sub: 'Admins', icon: 'fa-solid fa-database', types: ['backup_failed'] },
+        ] : []),
+    ], note: 'Alert emails are set on each alert, on the Alerts page.' },
+    { key: 'jobs', label: 'Imports & jobs', icon: 'fa-solid fa-gears', color: '#6c757d', sub: 'GitHub imports, sync runs, background jobs', rows: [
+        { key: 'j_git', label: 'Git import / update finished', icon: 'fa-brands fa-git-alt', pref: 'job_done', types: ['github_import_done', 'github_update_done'] },
+        { key: 'j_repo', label: 'Repository proposals', icon: 'fa-solid fa-code-branch', types: ['github_proposal_submitted', 'github_proposal_approved', 'github_proposal_rejected', 'github_proposal_import_done'] },
+        { key: 'j_sync', label: 'Sync schedule runs', icon: 'fa-solid fa-arrows-rotate', pref: 'sync_run_finished', types: ['sync_run_finished'] },
+        { key: 'j_bg', label: 'Background jobs', sub: 'Started and finished — bulk actions, connector pulls…', icon: 'fa-solid fa-clock', pref: 'background_jobs', types: ['job_created', 'job_finished', 'job_failed', 'session_running', 'session_done'] },
+        { key: 'j_token', label: 'GitHub token invalid', icon: 'fa-solid fa-key', types: ['github_token_invalid'] },
+    ] },
+    ...(IS_ADMIN ? [{ key: 'workflows', label: 'Workflows', icon: 'fa-solid fa-diagram-project', color: '#dc3545', sub: 'Task Scheduler workflows (admins)', rows: [
         { key: 'wf_started', label: 'Workflow launched', icon: 'fa-solid fa-play', types: ['workflow_run_started'], email: 'workflow_started' },
         { key: 'wf_success', label: 'Workflow finished', icon: 'fa-solid fa-flag-checkered', types: ['workflow_run_finished'], email: 'workflow_success' },
         { key: 'wf_failure', label: 'Workflow failed', icon: 'fa-solid fa-triangle-exclamation', types: ['workflow_run_failed'], email: 'workflow_failure' },
-        { key: 'task_alerts', label: 'Workflow task alerts', icon: 'fa-solid fa-envelope', types: [], email: 'task_alerts', sub: 'Task results and alerts set on tasks' },
-    ]
-})
+        { key: 'wf_action', label: 'Workflow notify actions', sub: '“Notify” steps of a workflow', icon: 'fa-solid fa-paper-plane', types: ['workflow_action'] },
+        { key: 'wf_disabled', label: 'Task disabled', sub: 'A task turned off after repeated failures', icon: 'fa-solid fa-ban', types: ['workflow_task_disabled'] },
+        { key: 'wf_calendar', label: 'Calendar reminders', sub: 'Workflows calendar', icon: 'fa-solid fa-calendar-day', types: ['calendar_reminder'] },
+        { key: 'task_alerts', label: 'Task alerts', sub: 'Task results and alerts set on tasks', icon: 'fa-solid fa-envelope', types: [], email: 'task_alerts' },
+    ], note: 'Extra addresses set on a workflow still get its emails.' }] : []),
+]
+// The "?" next to each row: when it fires and what it sends
+const HELP = {
+    f_rule: 'A notification when someone you follow publishes a new detection rule.',
+    f_bundle: 'A notification when someone you follow publishes a new bundle.',
+    f_comment: 'A notification each time someone you follow comments anywhere. Off by default: it can be a lot.',
+    c_rule: 'Someone comments on a rule you own.',
+    c_bundle: 'Someone comments on a bundle you own.',
+    c_reply: 'Someone replies to one of your comments.',
+    c_mention: 'Someone writes @your-name in a comment.',
+    c_fork: 'Your bundle is forked, a merge request is opened / updated / merged / closed on your bundles or from your forks.',
+    c_fav: 'The content of a rule you favorited changed (not for metadata only), with a link to its history.',
+    c_own: 'Ownership requests on your rules, and the answer to the ones you made.',
+    p_new: 'Someone proposes an edit on a rule you own.',
+    p_comment: 'New comments in the discussion of a proposal you take part in.',
+    p_result: 'The rule owner or an admin accepted or rejected your proposal.',
+    m_all: 'Direct messages, mentions, channel messages and invitations. The email is sent only if the message is still unread a few minutes later; choose which messages in General.',
+    pl_blog: 'An admin published a new blog post.',
+    pl_alerts: 'One of your “tell me when…” alerts matched. Its email is set on the alert itself (Alerts page).',
+    pl_updates: 'A newer version of a rule imported from a repository was found.',
+    pl_roles: 'A role was given to you or removed.',
+    pl_reports: 'A report was submitted (admins and moderators).',
+    j_git: 'A GitHub import or update check you started has finished.',
+    j_repo: 'Proposals coming from a repository: submitted, approved, rejected, imported.',
+    j_sync: 'A recurring Git sync schedule finished a run.',
+    j_bg: 'Every background job you launched: started and finished (bulk actions, connector pulls, …).',
+    j_token: 'The GitHub token used for imports is no longer valid.',
+    c_review: 'Someone reviewed one of your rules.',
+    c_ai: 'An admin accepted or rejected the AI analysis you asked for on a rule or bundle.',
+    c_reminder: 'The reminder you set on a rule or bundle in My Folders has come.',
+    pl_ai_req: 'A user asked for an AI analysis of a rule or bundle; answer it on the AI admin page.',
+    pl_version: 'A newer Rulezet release is available, once per version.',
+    pl_backup: 'The scheduled database backup failed (no old backup was deleted).',
+    wf_action: 'A workflow reached a “Notify” step that sends a notification.',
+    wf_disabled: 'A scheduled task was turned off automatically after failing several times in a row.',
+    wf_calendar: 'A reminder you (or an admin) set on the workflows calendar has come.',
+    wf_started: 'A Task Scheduler workflow was launched. The email goes to you as the workflow editor.',
+    wf_success: 'A workflow finished without error (email only if “email on success” is set on the workflow).',
+    wf_failure: 'A workflow finished with errors (email only if “email on failure” is set on the workflow).',
+    task_alerts: 'Emails from single tasks and from alerts set on tasks, sent to you as the workflow editor. Addresses typed on the task still get them.',
+}
+const CHANNELS = [
+    { v: 'both', title: 'Rulezet notification + email' },
+    { v: 'notif', title: 'Rulezet notification only' },
+    { v: 'email', title: 'Email only' },
+]
 const DEFAULT_PREFS = {
     follow_new_rule: true, follow_new_bundle: true, follow_new_comment: false,
     rule_comment: true, bundle_comment: true, comment_reply: true,
@@ -932,16 +750,22 @@ createApp({
         }
         const emailOn = o => o.email === 'messages' ? (prefs.value.email_messages || 'off') !== 'off'
                                                     : !(prefs.value.email_off || []).includes(o.email)
+        const hasNotif = o => o.types.length > 0 || !!o.pref
+        const channelsOf = o => CHANNELS.filter(c => hasNotif(o) || c.v === 'email')
+        const defaultOn = o => !o.email ? 'notif' : hasNotif(o) ? 'both' : 'email'
         function channelOf(o) {
-            const n = o.types.length > 0 && !isMuted(o) && (!o.email?.startsWith('workflow_') || prefs.value.workflow_runs)
+            const muted = prefs.value.muted_types || []
+            const n = hasNotif(o) && (!o.pref || prefs.value[o.pref] !== false) && !(o.types.length && o.types.every(t => muted.includes(t)))
+                && (!o.email?.startsWith('workflow_') || prefs.value.workflow_runs)
             const e = !!o.email && emailOn(o)
             return n && e ? 'both' : n ? 'notif' : e ? 'email' : 'none'
         }
-        function setChannel(o, v) {
+        function applyChannel(o, v) {
             const notif = v === 'both' || v === 'notif', email = v === 'both' || v === 'email'
             const muted = new Set(prefs.value.muted_types || [])
             o.types.forEach(t => notif ? muted.delete(t) : muted.add(t))
             prefs.value.muted_types = [...muted]
+            if (o.pref && (notif || !o.types.length)) prefs.value[o.pref] = notif
             if (notif && o.email?.startsWith('workflow_')) prefs.value.workflow_runs = true
             if (o.email === 'messages') {
                 if (!email) prefs.value.email_messages = 'off'
@@ -951,8 +775,11 @@ createApp({
                 email ? off.delete(o.email) : off.add(o.email)
                 prefs.value.email_off = [...off]
             }
-            savePrefs()
         }
+        function setChannel(o, v) { applyChannel(o, v); savePrefs() }
+        function setGroup(g, on) { g.rows.forEach(r => applyChannel(r, on ? (channelOf(r) !== 'none' ? channelOf(r) : defaultOn(r)) : 'none')); savePrefs() }
+        const prefGroup = ref('general')
+        const currentGroup = computed(() => PREF_GROUPS.find(g => g.key === prefGroup.value) || PREF_GROUPS[0])
 
         onMounted(() => {
             // The shared menu (macros/mailbox_nav.html): Inbox / Preferences switch here without a reload
@@ -978,7 +805,7 @@ createApp({
             markFolderRead, open, hasLabel, toggleLabel, selectionHasLabel, toggleLabelOnSelection, startLabel,
             saveLabel, deleteLabel, catKey, catLabel, catIcon, typeColor, highlight, shortDate, fullDate,
             progressFillClass, progressWidth, isAdmin: ref(IS_ADMIN),
-            prefs, prefsLoading, prefsSaved, loadPrefs, savePrefs, resetPrefs, isMuted, toggleMute, PREF_ROWS, channelOf, setChannel,
+            prefs, prefsLoading, prefsSaved, loadPrefs, savePrefs, resetPrefs, isMuted, toggleMute, PREF_GROUPS, HELP, prefGroup, currentGroup, channelOf, channelsOf, defaultOn, setChannel, setGroup,
         }
     },
 }).mount('#notif-page-app')
