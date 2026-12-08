@@ -208,3 +208,9 @@
     box-shadow: 0 4px 14px rgba(212,167,0,.35);
     margin-bottom: .75rem;
 }
+
+/* ── Refresh points: inline progress of the recompute job ── */
+.cb-refresh-progress { display: inline-flex; align-items: center; gap: .5rem; font-size: .75rem; color: var(--subtle-text-color); }
+.cb-refresh-progress__bar { width: 120px; height: 6px; border-radius: 99px; background: var(--border-color); overflow: hidden; }
+.cb-refresh-progress__bar > span { display: block; height: 100%; background: #0d6efd; border-radius: 99px; transition: width .4s ease; }
+.cb-refresh-progress__pct { font-variant-numeric: tabular-nums; min-width: 2.5em; }
