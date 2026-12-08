@@ -3549,3 +3549,6 @@ nav[aria-label="breadcrumb"] .breadcrumb-item.active {
 .dropdown-item--featured.active .ddf-sub { color: rgba(255,255,255,.8); }
 .dropdown-item--featured .ddf-icon { margin-right: .7rem; }
 .dropdown-item--featured .ddf-icon i { color: #fff !important; margin: 0 !important; width: auto; }
+
+/* A profile picture sits on white (a transparent image would show the blue); initials keep the blue */
+.avatar-circle:has(img) { background: #fff; }

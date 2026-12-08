@@ -984,3 +984,5 @@ body.dark-mode .user-rules-management-component .column-filter-options {
     0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
     100% { transform: translateY(70vh) rotate(540deg); opacity: 0; }
 }
+/* A profile picture sits on white (a transparent image would show the wrap behind) */
+img.ud-profile-avatar { background: #fff; }

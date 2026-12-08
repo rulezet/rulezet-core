@@ -420,3 +420,6 @@ body[data-nav-style="collapsible"].nav-hidden .nav-peek-tab {
 #offcanvasSearch .rl-fp-row {
     padding: 0 1rem 0.5rem;
 }
+
+/* A profile picture sits on white (a transparent image would show the blue); initials keep the blue */
+.avatar-circle:has(img) { background: #fff; }
