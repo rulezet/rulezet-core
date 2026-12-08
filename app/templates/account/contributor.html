@@ -6,8 +6,6 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/account/user_detail.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/account/contributor.css') }}">
 {# the Refresh button's live job tracker #}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/jobs/jobs.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/components/ansi-terminal.css') }}">
 {% endblock %}
 {% block content %}
 <div id="main-container" class="container mt-4" v-cloak>
@@ -57,7 +55,10 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <small class="text-muted">Last updated: [[ currentDate ]]</small>
                 <div v-if="isAdmin" class="d-flex align-items-center gap-2">
-                    <job-tracker v-if="refreshJobUuid" :job-uuid="refreshJobUuid" @done="onRefreshJobDone" @failed="onRefreshJobDone"></job-tracker>
+                    <div v-if="refreshJobUuid" class="cb-refresh-progress" role="status" :title="'Recomputing points: ' + refreshPct + '%'">
+                        <span class="cb-refresh-progress__bar"><span :style="{ width: refreshPct + '%' }"></span></span>
+                        <span class="cb-refresh-progress__pct">[[ refreshPct ]]%</span>
+                    </div>
                     <button class="btn btn-sm btn-primary rounded-pill px-3" @click="refreshData()" :disabled="is_running"
                             title="Admin only — queues a background job that recomputes gamification stats for every user">
                         <template v-if="is_running">
@@ -306,7 +307,6 @@
     import { message_list, create_message } from '/static/js/toaster.js'
     import UserContributionStatsComponent from '/static/js/account/UserContributionStatsComponent.js'
     import UserChip                  from '/static/js/components/UserChip.js'
-    import JobTracker                from '/static/js/jobs/JobTracker.js'
     import PaginationComponent       from '/static/js/rule/paginationComponent.js'
     import RuleList                  from '/static/js/rule/ruleList.js'
     import TagsDisplaysList          from '/static/js/tags/tagsDisplaysList.js'
@@ -380,7 +380,6 @@
         components: {
             UserContributionStatsComponent,
             'user-chip':                   UserChip,
-            'job-tracker':                 JobTracker,
             'pagination-component':        PaginationComponent,
             'rule-list':                   RuleList,
             'tags-displays-list':          TagsDisplaysList,
@@ -504,7 +503,7 @@
 
             // Queues a full recompute as a background job instead of blocking
             // this request — see job_handlers.handle_recompute_gamification.
-            // The JobTracker in the template polls it and calls
+            // pollRefreshJob() below follows it and calls
             // onRefreshJobDone() once it actually finishes.
             async function refreshData() {
                 is_running.value = true
@@ -513,12 +512,31 @@
                 create_message(data.message, data.toast_class)
                 if (res.ok && data.job_uuid) {
                     refreshJobUuid.value = data.job_uuid
+                    refreshPct.value = 0
+                    pollRefreshJob(data.job_uuid)
                 } else {
                     is_running.value = false
                 }
             }
 
-            async function onRefreshJobDone() {
+            // Progress of the recompute job, polled here (no job window on this page)
+            const refreshPct = ref(0)
+            async function pollRefreshJob(uuid) {
+                for (;;) {
+                    await new Promise(r => setTimeout(r, 1200))
+                    if (refreshJobUuid.value !== uuid) return
+                    let job = null
+                    try { const r = await fetch('/jobs/api/' + uuid); job = r.ok ? await r.json() : null } catch { job = null }
+                    if (!job) continue
+                    refreshPct.value = Math.round(job.progress_pct ?? (job.total ? 100 * job.done / job.total : 0))
+                    if (['done', 'failed', 'cancelled'].includes(job.status)) {
+                        if (job.status !== 'done') create_message('The points recompute did not finish.', 'danger-subtle')
+                        return onRefreshJobDone(job.status === 'done')
+                    }
+                }
+            }
+
+            async function onRefreshJobDone(ok = true) {
                 is_running.value = false
                 refreshJobUuid.value = null
                 currentDate.value = new Date()
@@ -527,7 +545,7 @@
                     bundleTable.fetchPage(), testerTable.fetchPage(), attackTable.fetchPage(),
                     fetchTopChampions(),
                 ])
-                create_message('Gamification recompute complete.', 'success-subtle')
+                if (ok) create_message('Gamification recompute complete.', 'success-subtle')
             }
 
             const fetchMyContributions = async () => {
@@ -570,7 +588,7 @@
                 refreshData,
                 currentDate,
                 is_running,
-                refreshJobUuid,
+                refreshJobUuid, refreshPct,
                 onRefreshJobDone,
             }
         }
