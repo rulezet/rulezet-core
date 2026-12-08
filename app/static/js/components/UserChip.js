@@ -156,7 +156,7 @@ const UserChip = defineComponent({
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         borderRadius: '50%',
         overflow: 'hidden',
-        background: avatar ? 'transparent' : 'var(--bs-primary)',
+        background: avatar ? '#fff' : 'var(--bs-primary)',
         color: '#fff',
         fontWeight: '700',
         border: '1.5px solid var(--border-color, #dee2e6)',
@@ -187,7 +187,8 @@ const UserChip = defineComponent({
         <div class="d-flex align-items-center gap-3 mb-2">
           <span
             class="user-chip-avatar user-chip-tooltip__avatar"
-            style="width:44px;height:44px;font-size:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;background:var(--bs-primary);color:#fff;font-weight:700;border:2px solid var(--border-color,#dee2e6);"
+            style="width:44px;height:44px;font-size:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;color:#fff;font-weight:700;border:2px solid var(--border-color,#dee2e6);"
+            :style="{ background: ((tooltipData && tooltipData.avatar) || avatar) ? '#fff' : 'var(--bs-primary)' }"
           >
             <img v-if="(tooltipData && tooltipData.avatar) || avatar"
                  :src="(tooltipData && tooltipData.avatar) || avatar"
