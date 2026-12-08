@@ -12,6 +12,22 @@ from markupsafe import escape
 from app import mail
 
 
+def editor_wants(workflow, kind):
+    """The workflow's editor gets this email unless they turned it off in their
+    notification preferences (kind: NotificationPreference.EMAIL_KINDS)."""
+    editor = workflow.editor if workflow else None
+    if not editor or not editor.email:
+        return False
+    from app.core.db_class.notification import NotificationPreference
+    pref = NotificationPreference.query.filter_by(user_id=editor.id).first()
+    return not (pref and kind in pref.email_disabled())
+
+
+def _recipients(workflow, kind):
+    out = [workflow.editor.email] if editor_wants(workflow, kind) else []
+    return list(dict.fromkeys(out + list(workflow.notify_emails or [])))
+
+
 def maybe_send_task_alert(workflow, task, job):
     """Called from scheduler_engine.on_job_finished() right after a
     STANDALONE task's (not part of a workflow launch) final status is known.
@@ -25,10 +41,7 @@ def maybe_send_task_alert(workflow, task, job):
     if kind == 'success' and not workflow.notify_on_success:
         return
 
-    recipients = []
-    if workflow.editor and workflow.editor.email:
-        recipients.append(workflow.editor.email)
-    recipients.extend(workflow.notify_emails or [])
+    recipients = _recipients(workflow, 'task_alerts')
     if not recipients:
         return
 
@@ -66,7 +79,7 @@ def maybe_send_task_alert(workflow, task, job):
                 </div>
             </div>
             <div style="background-color: #f8f9fa; padding: 16px; text-align: center; font-size: 12px; color: #bdc3c7; border-top: 1px solid #eeeeee;">
-                <p style="margin: 0;">You're receiving this because email alerts are enabled for this workflow.</p>
+                <p style="margin: 0;">You're receiving this because email alerts are enabled for this workflow. Turn them off for you in Notifications → Preferences → Emails & notifications.</p>
             </div>
         </div>
         """
@@ -91,10 +104,7 @@ def maybe_send_workflow_run_alert(workflow, kind, summary=None):
     if kind == 'started' and not (workflow.notify_on_failure or workflow.notify_on_success):
         return
 
-    recipients = []
-    if workflow.editor and workflow.editor.email:
-        recipients.append(workflow.editor.email)
-    recipients.extend(workflow.notify_emails or [])
+    recipients = _recipients(workflow, 'workflow_' + kind)
     if not recipients:
         return
 
@@ -127,7 +137,7 @@ def maybe_send_workflow_run_alert(workflow, kind, summary=None):
                 </div>
             </div>
             <div style="background-color: #f8f9fa; padding: 16px; text-align: center; font-size: 12px; color: #bdc3c7; border-top: 1px solid #eeeeee;">
-                <p style="margin: 0;">You're receiving this because email alerts are enabled for this workflow.</p>
+                <p style="margin: 0;">You're receiving this because email alerts are enabled for this workflow. Turn them off for you in Notifications → Preferences → Emails & notifications.</p>
             </div>
         </div>
         """
@@ -182,9 +192,7 @@ def send_point_alert(task, point, job):
         wf = task.workflow
         recipients = alert_addresses(alert.get('to'))
         if not recipients and wf:
-            if wf.editor and wf.editor.email:
-                recipients.append(wf.editor.email)
-            recipients += list(wf.notify_emails or [])
+            recipients = _recipients(wf, 'task_alerts')
         recipients = list(dict.fromkeys(recipients))[:10]
         if not recipients:
             return

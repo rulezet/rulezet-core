@@ -980,7 +980,8 @@ def handle_action_email(job, app):
     recipients = [e.strip() for e in re.split(r'[,;\s]+', p.get('to') or '') if re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', e.strip())]
     wf = ctx.get('workflow')
     if p.get('to_workflow_recipients', True) and wf:
-        if wf.editor and wf.editor.email:
+        from app.features.admin.task_scheduler.notifications import editor_wants
+        if editor_wants(wf, 'task_alerts'):
             recipients.append(wf.editor.email)
         recipients += list(wf.notify_emails or [])
     recipients = list(dict.fromkeys(recipients))[:20]

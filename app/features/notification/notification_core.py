@@ -81,6 +81,10 @@ def update_preference(user_id, prefs_dict):
                 if val in ('off', 'direct', 'all'):
                     pref.email_messages = val
                 continue
+            if key == 'email_off':              # emails turned off (workflow launched / finished, task alerts)
+                if isinstance(val, list):
+                    pref.email_off = json.dumps(sorted({v for v in val if v in NotificationPreference.EMAIL_KINDS}))
+                continue
             if key == 'auto_archive_days':      # read notifications archived after N days, 0 = never
                 try:
                     pref.auto_archive_days = max(0, min(int(val or 0), 3650))
