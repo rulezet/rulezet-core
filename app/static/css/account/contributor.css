@@ -89,50 +89,57 @@
     box-sizing: border-box;
 }
 
-/* ── Podium — animated countdown reveal, 3rd → 2nd → 1st ─────── */
-.cb-podium {
-    display: flex;
-    justify-content: center;
-    align-items: flex-end;
-    gap: 1.25rem;
-}
-.cb-podium-step {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: .4rem;
-    width: 150px;
-    opacity: 0;
-    animation: cbPodiumReveal .6s cubic-bezier(.34, 1.56, .64, 1) both;
-}
-.cb-podium-medal { font-size: 1.8rem; line-height: 1; }
-.cb-podium-name {
-    font-size: .85rem;
-    font-weight: 700;
-    color: var(--text-color);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-}
-.cb-podium-points {
-    font-size: .8rem;
-    font-weight: 700;
-    color: #198754;
-}
-.cb-podium-block {
-    width: 100%;
-    border-radius: 10px 10px 0 0;
-    margin-top: .3rem;
-}
-.cb-podium-block--1 { height: 84px; background: linear-gradient(180deg, rgba(212,167,0,.22), rgba(212,167,0,.06)); border-top: 3px solid #d4a700; }
-.cb-podium-block--2 { height: 60px; background: linear-gradient(180deg, rgba(144,153,162,.22), rgba(144,153,162,.06)); border-top: 3px solid #9099a2; }
-.cb-podium-block--3 { height: 42px; background: linear-gradient(180deg, rgba(181,101,29,.22), rgba(181,101,29,.06)); border-top: 3px solid #b5651d; }
+/* ── Podium — steps rise, then each winner drops in: 3rd → 2nd → 1st ─────── */
+.cb-podium { display: flex; justify-content: center; align-items: flex-end; gap: 1.25rem; padding-top: 1.6rem; }
+.cb-podium-step { display: flex; flex-direction: column; align-items: center; gap: .35rem; width: 160px; }
+.cb-podium-person { position: relative; display: block; text-decoration: none;
+    opacity: 0; animation: cbDrop .7s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(var(--d, 0s) + .35s); }
+.cb-podium-avatar { display: flex; align-items: center; justify-content: center; width: 76px; height: 76px; border-radius: 50%;
+    overflow: hidden; background: linear-gradient(135deg, #0d6efd, #0a58ca); color: #fff; font-weight: 700; font-size: 1.5rem;
+    border: 4px solid var(--ring, #9099a2); box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+.cb-podium-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.cb-podium-step--1 { --ring: #d4a700; }
+.cb-podium-step--2 { --ring: #9099a2; }
+.cb-podium-step--3 { --ring: #b5651d; }
+.cb-podium-step--1 .cb-podium-avatar { width: 96px; height: 96px; font-size: 1.9rem;
+    animation: cbGlow 2.4s ease-in-out infinite; animation-delay: calc(var(--d, 0s) + 1.1s); }
+.cb-podium-medal { position: absolute; right: -6px; bottom: -4px; font-size: 1.5rem; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+.cb-podium-crown { position: absolute; left: 50%; top: -1.45rem; transform: translateX(-50%); color: #d4a700; font-size: 1.35rem;
+    opacity: 0; animation: cbCrown .6s ease-out both; animation-delay: calc(var(--d, 0s) + .95s); }
+.cb-podium-name, .cb-podium-points { opacity: 0; animation: cbFade .4s ease-out both; animation-delay: calc(var(--d, 0s) + .6s); }
+.cb-podium-name { font-size: .85rem; font-weight: 700; color: var(--text-color); white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; max-width: 100%; }
+.cb-podium-points { font-size: .8rem; font-weight: 700; color: #198754; font-variant-numeric: tabular-nums; }
+.cb-podium-block { width: 100%; border-radius: 10px 10px 0 0; margin-top: .3rem; display: flex; align-items: flex-start;
+    justify-content: center; padding-top: .35rem; font-weight: 800; font-size: 1.4rem; color: var(--ring);
+    transform-origin: bottom; animation: cbRise .55s cubic-bezier(.2, .9, .3, 1.15) both; animation-delay: var(--d, 0s); }
+.cb-podium-block--1 { height: 92px; background: linear-gradient(180deg, rgba(212,167,0,.28), rgba(212,167,0,.06)); border-top: 3px solid #d4a700; }
+.cb-podium-block--2 { height: 66px; background: linear-gradient(180deg, rgba(144,153,162,.28), rgba(144,153,162,.06)); border-top: 3px solid #9099a2; }
+.cb-podium-block--3 { height: 46px; background: linear-gradient(180deg, rgba(181,101,29,.28), rgba(181,101,29,.06)); border-top: 3px solid #b5651d; }
 
-@keyframes cbPodiumReveal {
-    from { opacity: 0; transform: translateY(28px) scale(.92); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes cbRise  { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes cbDrop  { 0% { opacity: 0; transform: translateY(-46px) scale(.6); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes cbFade  { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes cbCrown { 0% { opacity: 0; transform: translate(-50%, -14px) rotate(-25deg); } 100% { opacity: 1; transform: translate(-50%, 0) rotate(0); } }
+@keyframes cbGlow  { 0%, 100% { box-shadow: 0 6px 18px rgba(212,167,0,.25); } 50% { box-shadow: 0 0 0 7px rgba(212,167,0,.18), 0 6px 26px rgba(212,167,0,.45); } }
+
+/* ── Skeletons (podium + tables) ── */
+.cb-skel { display: block; border-radius: 6px; background: linear-gradient(90deg, rgba(127,140,160,.14) 25%, rgba(127,140,160,.30) 50%, rgba(127,140,160,.14) 75%);
+    background-size: 200% 100%; animation: cbShimmer 1.3s linear infinite; }
+.cb-skel--avatar { width: 76px; height: 76px; border-radius: 50%; }
+.cb-podium--skeleton .cb-podium-step--1 .cb-skel--avatar { width: 96px; height: 96px; }
+.cb-skel--line { width: 90px; height: 11px; }
+.cb-skel--short { width: 54px; }
+.cb-podium--skeleton .cb-podium-block { border-top: 0; animation: cbShimmer 1.3s linear infinite; }
+.cb-skel--cell { display: inline-block; height: 12px; vertical-align: middle; }
+.cb-skel--dot { display: inline-block; width: 22px; height: 22px; border-radius: 50%; }
+@keyframes cbShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .cb-podium-person, .cb-podium-crown, .cb-podium-name, .cb-podium-points, .cb-podium-block,
+    .cb-podium-step--1 .cb-podium-avatar, .cb-skel { animation: none !important; opacity: 1; }
 }
+
 
 /* ── Category pills — one leaderboard visible at a time ──────── */
 .cb-category-pills {
