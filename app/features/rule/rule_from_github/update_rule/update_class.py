@@ -103,7 +103,8 @@ class Update_class:
         # Keep the clone cache (Manage Git → Clear cache) from being emptied
         # while this update reads the repositories.
         from app.features.rule.rule_format.utils_format.utils_import_update import hold_repo_cache
-        hold_repo_cache(self._save_done.is_set)
+        self._cache_threads = []   # threads doing this update's work (see hold_repo_cache)
+        hold_repo_cache(self._save_done.is_set, threads=self._cache_threads)
 
     # ------------------ MAIN METHODS ------------------
 
@@ -115,7 +116,9 @@ class Update_class:
         Callers that wait for the end (Sync Schedules, workflows) wait on _save_done as before."""
         self.preparing = True
         app_obj = current_app._get_current_object()
-        Thread(target=self._prepare_and_run, args=[app_obj], daemon=True).start()
+        t = Thread(target=self._prepare_and_run, args=[app_obj], daemon=True)
+        self._cache_threads.append(t)
+        t.start()
 
     def _prepare_and_run(self, app_obj):
         with app_obj.app_context():
@@ -369,6 +372,7 @@ class Update_class:
                 args=[current_app._get_current_object(), self.current_user]
             )
             worker.daemon = True
+            self._cache_threads.append(worker)
             worker.start()
             self.threads.append(worker)
 
