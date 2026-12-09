@@ -5321,8 +5321,8 @@ def _git_update_repo(job, repo_url, editor, initiated_by, auto_accept, auto_add,
     info = {'mode': 'by_url', 'repo_url': repo_url, 'initiated_by': initiated_by,
             'author': (editor.last_name if editor else None), 'license': None, 'description': None}
     session = UpdateModel.Update_class([repo_url], editor, info, mode='by_url', is_generic_source=is_generic)
+    UpdateModel.sessions.append(session)   # before start(): a quick end removes it from the list
     session.start()
-    UpdateModel.sessions.append(session)
     if not session._save_done.wait(timeout=REPO_SYNC_TIMEOUT_SECONDS):
         out['error'] = f'Timed out after {REPO_SYNC_TIMEOUT_SECONDS}s.'
         log_job(job, f"'{repo_url}' timed out.", level='error', event='progress')
