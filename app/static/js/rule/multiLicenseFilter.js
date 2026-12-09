@@ -1,3 +1,4 @@
+import { rankMatches } from '/static/js/components/combobox-keys.js';
 const MultiLicenseFilter = {
     props: {
         modelValue: { type: Array, default: () => [] },
@@ -81,8 +82,7 @@ const MultiLicenseFilter = {
 
         const filteredList = Vue.computed(() => {
             if (!searchCtx.value) return null;
-            const q = searchCtx.value.toLowerCase();
-            return list_licenses.value.filter(l => l.name.toLowerCase().includes(q));
+            return rankMatches(list_licenses.value, searchCtx.value, (l) => l.name);   // best match first: MIT before MIT-0
         });
 
         const toggleLicense = (name) => {

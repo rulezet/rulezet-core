@@ -9,7 +9,12 @@
  *   csrfToken   String
  *
  * Emits: update:modelValue
+ *
+ * Keyboard: ↓ ↑ move, Enter picks a technique (or opens a tactic), Backspace in an
+ * empty field goes back to the tactics, Escape closes, Tab moves on.
  */
+
+import { rankMatches, useListKeyboard, closeWhenFocusLeaves } from '/static/js/components/combobox-keys.js';
 
 const TACTIC_COLORS = {
     'reconnaissance':       '#1d4ed8',
@@ -123,13 +128,47 @@ const AttackInput = {
             return out;
         });
 
+        // Best match first: "T1059" before "T1059.001", a name starting with the words typed
+        // before one only containing them.
         const searchResults = computed(() => {
-            const q = searchQuery.value.toLowerCase().trim();
-            if (!q) return [];
-            return allTechniques.value.filter(t =>
-                t.id.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)
-            );
+            if (!searchQuery.value.trim()) return [];
+            return rankMatches(allTechniques.value, searchQuery.value, (t) => [t.id, t.name]);
         });
+
+        // ── Keyboard: ↓ ↑ move, Enter picks (a technique) or opens (a tactic), Escape closes,
+        //    Backspace in an empty field goes back from a tactic to the list ──
+        const listEl = ref(null);
+        const shownRows = computed(() => {
+            if (searchQuery.value) return searchResults.value;
+            if (!activeTactic.value) return tacticList.value;
+            return tacticMap.value[activeTactic.value] || [];
+        });
+        const keys = useListKeyboard({
+            count: () => (isDropdownOpen.value ? shownRows.value.length : 0),
+            onPick: (i) => {
+                const row = shownRows.value[i];
+                if (!row) return;
+                if (!searchQuery.value && !activeTactic.value) { activeTactic.value = row.key; keys.reset(); }
+                else toggleTechnique(row);
+            },
+            onClose: () => { isDropdownOpen.value = false; activeTactic.value = null; },
+            listEl,
+            typed: () => false,   // several can be picked: Tab just moves on
+        });
+        function onInputKeydown(e) {
+            if (!isDropdownOpen.value && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                e.preventDefault(); openDropdown(); return;
+            }
+            if (e.key === 'Backspace' && !searchQuery.value && activeTactic.value) {
+                e.preventDefault(); activeTactic.value = null; keys.reset(); return;
+            }
+            keys.onKeydown(e);
+        }
+        watch([searchQuery, activeTactic], () => keys.reset());
+        function openDropdown() {
+            if (!isDropdownOpen.value) toggleDropdown();
+        }
+        const onFocusOut = (e) => { const root = e.currentTarget; closeWhenFocusLeaves(() => root, () => { isDropdownOpen.value = false; activeTactic.value = null; })(); };
 
         // ── Selection helpers ────────────────────────────────────────────────
         function isSelected(id) {
@@ -188,14 +227,15 @@ const AttackInput = {
 
         return {
             searchQuery, allTechniques, isLoading, isDropdownOpen, activeTactic, saving,
-            tacticMap, tacticList, searchResults,
+            tacticMap, tacticList, searchResults, listEl, active: keys.active,
+            onInputKeydown, openDropdown, onFocusOut,
             isSelected, toggleTechnique, toggleDropdown,
             chipStyle, tacticLabel,
             TACTIC_COLORS, TACTIC_BG, TACTIC_BORDER,
         };
     },
     template: `
-<div class="attack-input-container text-start position-relative">
+<div class="attack-input-container text-start position-relative" @focusout="onFocusOut">
     <label class="form-label fw-bold text-muted small text-uppercase">[[ label ]]</label>
 
     <!-- ── Input bar ────────────────────────────────────────────────────── -->
@@ -207,7 +247,8 @@ const AttackInput = {
                class="form-control border-0 shadow-none"
                style="background:var(--card-bg-color);"
                placeholder="Search by ID or name… or click to browse"
-               @focus="toggleDropdown" @input="isDropdownOpen = true" />
+               role="combobox" aria-autocomplete="list" :aria-expanded="isDropdownOpen ? 'true' : 'false'"
+               @focus="openDropdown" @click="openDropdown" @input="isDropdownOpen = true" @keydown="onInputKeydown" />
         <span class="input-group-text border-0" style="background:var(--card-bg-color);">
             <i class="fas fa-chevron-down small" style="color:var(--subtle-text-color);"
                :style="{ transform: isDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: '.2s' }"></i>
@@ -215,7 +256,7 @@ const AttackInput = {
     </div>
 
     <!-- ── Dropdown ──────────────────────────────────────────────────────── -->
-    <div v-if="isDropdownOpen"
+    <div v-if="isDropdownOpen" ref="listEl" @mousedown.prevent
          class="position-absolute w-100 shadow-lg border-0 rounded-3 p-3 mt-2"
          style="background:var(--card-bg-color); z-index:1060; max-height:460px; overflow:hidden; display:flex; flex-direction:column; border:1px solid var(--border-color) !important;">
 
@@ -250,10 +291,10 @@ const AttackInput = {
                     <div v-if="!searchResults.length" class="text-center py-3 text-muted small">
                         No match for "[[ searchQuery ]]"
                     </div>
-                    <div v-for="t in searchResults" :key="t.id"
-                         @click.stop="toggleTechnique(t)"
+                    <div v-for="(t, i) in searchResults" :key="t.id"
+                         @click.stop="toggleTechnique(t)" :data-cb-index="i" @mouseenter="active = i"
                          class="p-2 rounded border d-flex align-items-center justify-content-between"
-                         :class="{ 'border-primary bg-primary-subtle': isSelected(t.id) }"
+                         :class="{ 'border-primary bg-primary-subtle': isSelected(t.id), 'cb-hl': i === active }"
                          style="cursor:pointer;">
                         <div class="d-flex align-items-center gap-2">
                             <i class="fa-solid" :class="isSelected(t.id) ? 'fa-square-check text-primary' : 'fa-square'" style="font-size:.75rem; flex-shrink:0;"></i>
@@ -272,8 +313,9 @@ const AttackInput = {
 
                 <!-- ② Tactic folder list -->
                 <div v-else-if="!activeTactic" class="d-flex flex-column gap-2">
-                    <div v-for="tac in tacticList" :key="tac.key"
-                         @click.stop="activeTactic = tac.key"
+                    <div v-for="(tac, i) in tacticList" :key="tac.key"
+                         @click.stop="activeTactic = tac.key" :data-cb-index="i" @mouseenter="active = i"
+                         :class="{ 'cb-hl': i === active }"
                          class="p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between"
                          style="cursor:pointer; min-height:46px;">
                         <div class="d-flex align-items-center gap-2">
@@ -292,10 +334,10 @@ const AttackInput = {
 
                 <!-- ③ Techniques inside tactic -->
                 <div v-else class="d-flex flex-column gap-1">
-                    <div v-for="t in (tacticMap[activeTactic] || [])" :key="t.id"
-                         @click.stop="toggleTechnique(t)"
+                    <div v-for="(t, i) in (tacticMap[activeTactic] || [])" :key="t.id"
+                         @click.stop="toggleTechnique(t)" :data-cb-index="i" @mouseenter="active = i"
                          class="p-2 rounded-3 border d-flex align-items-center justify-content-between"
-                         :class="{ 'border-primary bg-primary-subtle': isSelected(t.id) }"
+                         :class="{ 'border-primary bg-primary-subtle': isSelected(t.id), 'cb-hl': i === active }"
                          style="cursor:pointer;">
                         <div class="d-flex align-items-center gap-2">
                             <i class="fa-solid" :class="isSelected(t.id) ? 'fa-square-check text-primary' : 'fa-square'" style="font-size:.75rem; flex-shrink:0;"></i>

@@ -13,11 +13,17 @@
  * same page (Manual / GitHub / ZIP tabs on the rule-create page) only
  * fetches the list once.
  *
+ * Keyboard: Tab / click to focus, type to search (best match first: "mit" →
+ * MIT, then MIT-0…), ↓ ↑ to move, Enter or Tab to pick, Escape to close.
+ * On a picked license: Enter / Space / ↓ reopens, Delete / Backspace clears.
+ *
  * Usage (Vue template):
  *   <license-input v-model="manualLicense" />
  */
 
-const { defineComponent, ref, computed, onMounted } = Vue;
+import { rankMatches, useListKeyboard, closeWhenFocusLeaves, focusNextAfter } from '/static/js/components/combobox-keys.js';
+
+const { defineComponent, ref, computed, watch, nextTick, onMounted, onBeforeUnmount } = Vue;
 
 let _licenseCache = null;
 let _licenseFetchPromise = null;
@@ -51,16 +57,15 @@ const LicenseInput = defineComponent({
 
     setup(props, { emit }) {
         const rootEl        = ref(null);
+        const inputEl        = ref(null);
+        const chipEl         = ref(null);
+        const listEl         = ref(null);
         const licenses       = ref([]);
         const isLoading      = ref(false);
         const isDropdownOpen = ref(false);
         const searchQuery    = ref('');
 
-        const filtered = computed(() => {
-            const q = searchQuery.value.trim().toLowerCase();
-            if (!q) return licenses.value;
-            return licenses.value.filter(l => l.toLowerCase().includes(q));
-        });
+        const filtered = computed(() => rankMatches(licenses.value, searchQuery.value));
 
         function open() {
             isDropdownOpen.value = true;
@@ -71,41 +76,84 @@ const LicenseInput = defineComponent({
         }
         function close() { isDropdownOpen.value = false; }
 
-        function select(license) {
+        // refocus: 'chip' keeps the focus on the picked license, 'next' moves on
+        // to the next field (Tab).
+        function select(license, refocus = null) {
             emit('update:modelValue', license);
             searchQuery.value = '';
             close();
+            if (refocus === 'chip') nextTick(() => chipEl.value && chipEl.value.focus());
+            if (refocus === 'next') nextTick(() => focusNextAfter(rootEl.value));
         }
 
-        function clear() {
+        function clear(refocus = false) {
             emit('update:modelValue', '');
             searchQuery.value = '';
+            if (refocus) nextTick(() => inputEl.value && inputEl.value.focus());
         }
 
-        onMounted(() => {
-            document.addEventListener('mousedown', (e) => {
-                if (rootEl.value && !rootEl.value.contains(e.target)) close();
-            });
+        const keys = useListKeyboard({
+            count: () => (isDropdownOpen.value ? filtered.value.length : 0),
+            // Enter keeps the focus on the field; Tab lets it move to the next one.
+            onPick: (i) => select(filtered.value[i], tabbing ? 'next' : 'chip'),
+            onClose: close,
+            listEl,
+            typed: () => searchQuery.value.trim() !== '',
         });
+        let tabbing = false;
+        function onInputKeydown(e) {
+            if (!isDropdownOpen.value && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { open(); return; }
+            tabbing = e.key === 'Tab' && !e.shiftKey;
+            if (tabbing && isDropdownOpen.value && filtered.value.length && searchQuery.value.trim()) e.preventDefault();
+            keys.onKeydown(e);
+            tabbing = false;
+        }
+        watch(searchQuery, () => keys.reset());
+        watch(isDropdownOpen, (v) => { if (v) keys.reset(); });
+
+        function onChipKeydown(e) {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                reopen();
+            } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                clear(true);
+            }
+        }
+        function reopen() {
+            open();
+            nextTick(() => inputEl.value && inputEl.value.focus());
+        }
+        // Focus leaving the whole picker (Tab, click elsewhere) closes the list.
+        const onFocusOut = closeWhenFocusLeaves(() => rootEl.value, close);
+
+        const onDocDown = (e) => {
+            if (rootEl.value && !rootEl.value.contains(e.target)) close();
+        };
+        onMounted(() => document.addEventListener('mousedown', onDocDown));
+        onBeforeUnmount(() => document.removeEventListener('mousedown', onDocDown));
 
         return {
-            rootEl, licenses, isLoading, isDropdownOpen, searchQuery,
-            filtered, open, close, select, clear,
+            rootEl, inputEl, chipEl, listEl, licenses, isLoading, isDropdownOpen, searchQuery,
+            filtered, open, close, select, clear, reopen, active: keys.active,
+            onInputKeydown, onChipKeydown, onFocusOut,
         };
     },
 
     template: `
-<div class="license-input" ref="rootEl">
+<div class="license-input" ref="rootEl" @focusout="onFocusOut">
     <div class="d-flex align-items-center gap-1 mb-1">
         <label class="form-label-styled mb-0">[[ label ]]</label>
         <span v-if="required" class="req-badge">required</span>
         <span v-else class="opt-badge">optional</span>
     </div>
 
-    <div v-if="modelValue && !isDropdownOpen" class="license-input__selected" @click="open">
+    <div v-if="modelValue && !isDropdownOpen" class="license-input__selected" ref="chipEl"
+         tabindex="0" role="button" :aria-label="'License ' + modelValue + ' — Enter to change, Delete to clear'"
+         @click="reopen" @keydown="onChipKeydown">
         <i class="fas fa-scale-balanced"></i>
         <span>[[ modelValue ]]</span>
-        <button type="button" class="license-input__clear" @click.stop="clear" aria-label="Clear license">
+        <button type="button" class="license-input__clear" tabindex="-1" @click.stop="clear(true)" aria-label="Clear license">
             <i class="fas fa-xmark"></i>
         </button>
     </div>
@@ -114,18 +162,21 @@ const LicenseInput = defineComponent({
         <span class="input-group-text border-0 license-input__icon">
             <i class="fas fa-search small"></i>
         </span>
-        <input type="text" v-model="searchQuery" @focus="open"
+        <input type="text" v-model="searchQuery" @focus="open" @click="open" @keydown="onInputKeydown" ref="inputEl"
                class="form-control border-0 shadow-none px-2 license-input__field"
+               role="combobox" aria-autocomplete="list" :aria-expanded="isDropdownOpen ? 'true' : 'false'"
                :placeholder="placeholder">
         <div v-if="isLoading" class="input-group-text border-0 license-input__icon">
             <div class="spinner-border spinner-border-sm text-primary"></div>
         </div>
     </div>
 
-    <div v-if="isDropdownOpen" @click.stop class="license-input__dropdown shadow-lg">
-        <div v-for="item in filtered" :key="item" class="license-input__option"
-             :class="{ 'license-input__option--active': item === modelValue }"
-             @click.stop="select(item)">
+    <div v-if="isDropdownOpen" @click.stop @mousedown.prevent class="license-input__dropdown shadow-lg" ref="listEl" role="listbox">
+        <div v-for="(item, i) in filtered" :key="item" class="license-input__option" role="option"
+             :data-cb-index="i" :aria-selected="i === active ? 'true' : 'false'"
+             :class="{ 'license-input__option--active': item === modelValue, 'license-input__option--hl': i === active }"
+             @mouseenter="active = i"
+             @click.stop="select(item, 'chip')">
             <i class="fas fa-scale-balanced"></i>
             <span>[[ item ]]</span>
             <i v-if="item === modelValue" class="fas fa-check-circle ms-auto text-primary"></i>

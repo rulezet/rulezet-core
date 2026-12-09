@@ -1,3 +1,4 @@
+import { rankMatches } from '/static/js/components/combobox-keys.js';
 const MultiSourceFilter = {
     props: {
         modelValue: { type: Array, default: () => [] },
@@ -65,8 +66,7 @@ const MultiSourceFilter = {
 
         const filteredList = Vue.computed(() => {
             if (!searchCtx.value) return null;
-            const q = searchCtx.value.toLowerCase();
-            return list_sources.value.filter(s => s.name.toLowerCase().includes(q));
+            return rankMatches(list_sources.value, searchCtx.value, (s) => s.name);   // best match first
         });
 
         const toggleSource = (name) => {
