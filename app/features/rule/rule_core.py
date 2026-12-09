@@ -1365,12 +1365,15 @@ def get_rule_from_a_github(title, filepath_in_the_repo, repo_source, original_uu
     norm_source = _normalize_github_url(repo_source)
     source_variants = list({repo_source, norm_source}) if norm_source != repo_source else [repo_source]
 
-    # check by github_path first — most reliable for NSE/formats without uuid
+    # check by github_path first — most reliable for NSE/formats without uuid.
+    # The title must match too: one file often holds many rules (a .yar with 70
+    # rules), and matching on the path alone tied every rule of that file to the
+    # first Rulezet rule from it, each one then read as an "update" of that rule.
     if filepath_in_the_repo:
         # normalize: use only the filename as fallback
         normalized = os.path.basename(filepath_in_the_repo)
         rule = _active().filter(
-            Rule.source.in_(source_variants)
+            Rule.source.in_(source_variants), Rule.title == title
         ).filter(
             db.or_(
                 Rule.github_path == filepath_in_the_repo,
