@@ -123,6 +123,12 @@ class Update_class:
     def _prepare_and_run(self, app_obj):
         with app_obj.app_context():
             try:
+                # The user was loaded by the request that started this check; that
+                # request's DB session is gone now, so reading the user here raised
+                # "Instance <User> is not bound to a Session". Attach it to this
+                # thread's session first.
+                if self.current_user is not None:
+                    self.current_user = db.session.merge(self.current_user)
                 ready = self._prepare()
             except Exception as e:
                 ready = False
@@ -480,6 +486,10 @@ class Update_class:
             pass
         finally:
             self._save_done.set()
+            # Finished: off the running list, or Manage Git kept showing it as
+            # running forever while its result page said "done, 1 error".
+            if self in sessions:
+                sessions.remove(self)
 
     # ------------------ STOP ------------------
 
