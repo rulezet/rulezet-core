@@ -131,19 +131,32 @@ def repo_cache_in_use():
         _release_cache_lock(handle)
 
 
-def hold_repo_cache(done=None, max_seconds=MAX_CACHE_HOLD_SECONDS):
+def hold_repo_cache(done=None, max_seconds=MAX_CACHE_HOLD_SECONDS, threads=None):
     """Hold the clone cache from now until done() returns True (checked every
     2 s) or max_seconds have passed — for imports / updates whose threads
-    outlive the call that started them."""
+    outlive the call that started them.
+
+    threads: the list the session adds its working threads to. The hold also
+    ends once every thread in it has stopped (a worker that crashed never
+    calls done), or when nothing was added within CLONE_LEASE_SECONDS (a
+    session created but never started) — else the cache stayed "in use" for
+    hours with nothing running."""
     handle = _open_cache_lock(fcntl.LOCK_SH)
 
     def _wait():
-        deadline = time.monotonic() + max_seconds
+        start = time.monotonic()
+        deadline = start + max_seconds
         try:
             while time.monotonic() < deadline:
                 try:
                     if done is not None and done():
                         return
+                    if threads is not None:
+                        if threads:
+                            if not any(t.is_alive() for t in list(threads)):
+                                return
+                        elif time.monotonic() - start > CLONE_LEASE_SECONDS:
+                            return
                 except Exception:
                     return
                 time.sleep(2)
@@ -192,8 +205,10 @@ def clone_or_access_repo(repo_url, branch=None, is_generic_source=False, refresh
     base_dir = RULES_GITHUB_DIR
     os.makedirs(base_dir, exist_ok=True)
     # Covers the clone and the few calls until the import / update session
-    # takes the cache over (see hold_repo_cache).
-    hold_repo_cache(max_seconds=CLONE_LEASE_SECONDS)
+    # takes the cache over (see hold_repo_cache). Ends early when the thread
+    # that cloned stops (a request, a session's preparing thread): it used to
+    # keep "Clear cache" refused for 5 min after every clone, nothing running.
+    hold_repo_cache(max_seconds=CLONE_LEASE_SECONDS, threads=[threading.current_thread()])
 
     if branch and not is_valid_branch_name(branch):
         raise Exception(f"Invalid branch name: '{str(branch)[:80]}'.")

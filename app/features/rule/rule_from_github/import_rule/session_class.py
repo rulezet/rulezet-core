@@ -1,3 +1,4 @@
+import threading
 import datetime
 import json
 import os
@@ -43,7 +44,9 @@ class Session_class:
         # Keep the clone cache (Manage Git → Clear cache) from being emptied
         # while this import reads the repository.
         from app.features.rule.rule_format.utils_format.utils_import_update import hold_repo_cache
-        hold_repo_cache(lambda: self._save_done.is_set() or getattr(self, 'phase', None) == 'error')
+        self._cache_threads = []   # threads doing this import's work (see hold_repo_cache)
+        hold_repo_cache(lambda: self._save_done.is_set() or getattr(self, 'phase', None) == 'error',
+                        threads=self._cache_threads)
 
         # 'preparing' (repo not cloned/accessed yet) -> 'scanning' (walking the
         # repo, building the job queue) -> 'importing' (worker threads running)
@@ -94,6 +97,7 @@ class Session_class:
         return rule_instances
 
     def start(self, app_obj=None, user_obj=None):
+        self._cache_threads.append(threading.current_thread())
         self.phase = 'scanning'
         rule_instances = self._build_rule_instances()
 
@@ -109,6 +113,7 @@ class Session_class:
         for _ in range(self.thread_count):
             worker = Thread(target=self.process, args=[app_obj, user_obj])
             worker.daemon = True
+            self._cache_threads.append(worker)
             worker.start()
             self.threads.append(worker)
 
@@ -257,6 +262,7 @@ class Session_class:
         No daemon threads and no Flask request context needed: unlike start(),
         the acting user is passed explicitly instead of read from
         flask_login.current_user (which is unavailable in a worker thread)."""
+        self._cache_threads.append(threading.current_thread())
         self.thread_count = 1  # process() self-finalizes (calls save_info()) after 1 worker; _scan_repo also uses this as its scan-worker count
         rule_instances = self._build_rule_instances()
         if os.path.exists(self.repo_dir):
