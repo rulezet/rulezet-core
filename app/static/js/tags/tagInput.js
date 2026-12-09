@@ -1,4 +1,5 @@
 import { getTextColor, mapIcon } from './utils/galaxie.js';
+import { rankMatches, useListKeyboard, closeWhenFocusLeaves } from '/static/js/components/combobox-keys.js';
 
 /**
  * TagInput
@@ -188,7 +189,10 @@ const TagInput = {
             }
         }
 
-        const filteredSuggestions = Vue.computed(() => searchResults.value);
+        // Ranked again here on the name and on the label shown (name without its
+        // namespace): "mit" → "mit" before "mit-2" before "…:commit".
+        const filteredSuggestions = Vue.computed(() =>
+            rankMatches(searchResults.value, searchQuery.value, (t) => [tagLabel(t.name), t.name]));
 
         const isTagSelected = (tagId) => props.modelValue.some(t => t.id === tagId);
 
@@ -288,6 +292,47 @@ const TagInput = {
             if (props.allowCreate && searchQuery.value.trim()) createAndSelectTags();
         }
 
+        // ── Keyboard: ↓ ↑ move, Enter picks a tag / opens a folder (or creates the
+        //    typed tags when nothing matches), Backspace in an empty field goes back
+        //    one level, Escape closes, Tab moves on ──
+        const listEl = Vue.ref(null);
+        const shownRows = Vue.computed(() => {
+            if (searchQuery.value) return filteredSuggestions.value;
+            if (!activeType.value) return Object.keys(sortedGroupedTags.value);
+            if (!activeNamespace.value) return sortedGroupedTags.value[activeType.value] || [];
+            return folderTags.value;
+        });
+        const keys = useListKeyboard({
+            count: () => (isDropdownOpen.value ? shownRows.value.length : 0),
+            onPick: (i) => {
+                const row = shownRows.value[i];
+                if (row == null) return;
+                if (searchQuery.value || activeNamespace.value) toggleTag(row);
+                else if (!activeType.value) { activeType.value = row; keys.reset(); }
+                else { openFolder(row); keys.reset(); }
+            },
+            onClose: () => { isDropdownOpen.value = false; },
+            listEl,
+            typed: () => false,   // several tags can be picked: Tab just moves on
+        });
+        function onInputKeydown(e) {
+            if (!isDropdownOpen.value && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                e.preventDefault(); openDropdown(); return;
+            }
+            if (e.key === 'Enter' && searchQuery.value && !filteredSuggestions.value.length) {
+                e.preventDefault(); onSearchEnter(); return;
+            }
+            if (e.key === 'Backspace' && !searchQuery.value && (activeType.value || activeNamespace.value)) {
+                e.preventDefault();
+                if (activeNamespace.value) closeFolder(); else activeType.value = null;
+                keys.reset();
+                return;
+            }
+            keys.onKeydown(e);
+        }
+        Vue.watch([searchQuery, activeType, activeNamespace, filteredSuggestions], () => keys.reset());
+        const onFocusOut = (e) => { const root = e.currentTarget; closeWhenFocusLeaves(() => root, () => { isDropdownOpen.value = false; })(); };
+
         function toggleTag(tag) {
             if (isTagSelected(tag.id)) {
                 emit('update:modelValue', props.modelValue.filter(t => t.id !== tag.id));
@@ -345,17 +390,19 @@ const TagInput = {
             sortedGroupedTags, activeType, activeNamespace,
             folderTags, folderHasMore, folderLoading, openFolder, closeFolder, loadFolderPage,
             isCreatingTags, createTagsError, pendingCreateTokens, createAndSelectTags, onSearchEnter,
+            listEl, active: keys.active, onInputKeydown, onFocusOut,
         };
     },
     template: `
-        <div class="tag-input-container text-start position-relative">
+        <div class="tag-input-container text-start position-relative" @focusout="onFocusOut">
             <label class="form-label fw-bold text-muted small text-uppercase">[[ label ]]</label>
 
             <div class="input-group shadow-sm rounded-3 border" style="border-width:2px; background: var(--card-bg-color)">
                 <span class="input-group-text border-0" style="background: var(--card-bg-color); cursor:pointer">
                     <i class="fas fa-tags small" style="color: #0d6efd"></i>
                 </span>
-                <input type="text" v-model="searchQuery" @focus="openDropdown" @keydown.enter.prevent="onSearchEnter"
+                <input type="text" v-model="searchQuery" @focus="openDropdown" @click="openDropdown" @keydown="onInputKeydown"
+                    role="combobox" aria-autocomplete="list" :aria-expanded="isDropdownOpen ? 'true' : 'false'"
                     class="form-control border-0 shadow-none px-2"
                     :placeholder="placeholder"
                     style="height:46px; background: var(--card-bg-color); color: var(--text-color)">
@@ -371,7 +418,7 @@ const TagInput = {
             </div>
 
             <!-- Dropdown -->
-            <div v-if="isDropdownOpen" @click.stop
+            <div v-if="isDropdownOpen" @click.stop @mousedown.prevent ref="listEl"
                  class="dropdown-menu show shadow-lg border-0 p-3 w-100 mt-1"
                  style="max-height:450px; overflow-y:auto; z-index:1060; min-width:350px; background: var(--card-bg-color); border-radius:12px;">
 
@@ -380,9 +427,10 @@ const TagInput = {
                     <div v-if="isSearching && !filteredSuggestions.length" class="text-center py-4">
                         <div class="spinner-border spinner-border-sm text-primary"></div>
                     </div>
-                    <div v-for="tag in filteredSuggestions" :key="tag.id" @click.stop="toggleTag(tag)"
+                    <div v-for="(tag, i) in filteredSuggestions" :key="tag.id" @click.stop="toggleTag(tag)"
+                         :data-cb-index="i" @mouseenter="active = i"
                          class="dropdown-item rounded-2 py-2 d-flex align-items-center justify-content-between cursor-pointer mb-1 border"
-                         :class="{ 'border-primary bg-primary-subtle': isTagSelected(tag.id) }"
+                         :class="{ 'border-primary bg-primary-subtle': isTagSelected(tag.id), 'cb-hl': i === active }"
                          style="cursor:pointer">
                         <span class="tag-split shadow-sm">
                             <span class="tag-left" v-html="mapIcon(tag.icon)"></span>
@@ -431,8 +479,9 @@ const TagInput = {
                         <div class="spinner-border spinner-border-sm text-primary"></div>
                     </div>
                     <template v-else>
-                        <div v-for="(namespaces, type) in sortedGroupedTags" :key="type"
-                             @click.stop="activeType = type"
+                        <div v-for="(namespaces, type, i) in sortedGroupedTags" :key="type"
+                             @click.stop="activeType = type" :data-cb-index="i" @mouseenter="active = i"
+                             :class="{ 'cb-hl': i === active }"
                              class="p-2 rounded border d-flex align-items-center justify-content-between mb-2"
                              style="cursor:pointer">
                             <div class="d-flex align-items-center">
@@ -452,8 +501,9 @@ const TagInput = {
                     <button @click.stop="activeType = null" class="btn btn-sm text-primary p-0 fw-bold mb-2">
                         <i class="fas fa-chevron-left me-1"></i>Back
                     </button>
-                    <div v-for="folder in sortedGroupedTags[activeType]" :key="folder.namespace"
-                         @click.stop="openFolder(folder)"
+                    <div v-for="(folder, i) in sortedGroupedTags[activeType]" :key="folder.namespace"
+                         @click.stop="openFolder(folder)" :data-cb-index="i" @mouseenter="active = i"
+                         :class="{ 'cb-hl': i === active }"
                          class="p-2 rounded border d-flex align-items-center justify-content-between mb-2"
                          style="cursor:pointer">
                         <div class="d-flex align-items-center">
@@ -472,10 +522,10 @@ const TagInput = {
                         </button>
                         <small class="text-uppercase fw-bold text-muted">[[ activeNamespace.label ]] · [[ activeNamespace.count ]]</small>
                     </div>
-                    <div v-for="tag in folderTags" :key="tag.id"
-                         @click.stop="toggleTag(tag)"
+                    <div v-for="(tag, i) in folderTags" :key="tag.id"
+                         @click.stop="toggleTag(tag)" :data-cb-index="i" @mouseenter="active = i"
                          class="dropdown-item rounded border mb-2 p-2 d-flex align-items-center justify-content-between"
-                         :class="{ 'border-primary bg-primary-subtle shadow-sm': isTagSelected(tag.id) }"
+                         :class="{ 'border-primary bg-primary-subtle shadow-sm': isTagSelected(tag.id), 'cb-hl': i === active }"
                          style="cursor:pointer">
                         <span class="tag-split shadow-sm">
                             <span class="tag-left" v-html="mapIcon(tag.icon)"></span>

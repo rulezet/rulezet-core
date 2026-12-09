@@ -1,3 +1,4 @@
+import { rankMatches } from '/static/js/components/combobox-keys.js';
 const MultiBranchFilter = {
     props: {
         modelValue: { type: Array, default: () => [] },
@@ -56,8 +57,7 @@ const MultiBranchFilter = {
 
         const filteredList = Vue.computed(() => {
             if (!searchCtx.value) return list_branches.value;
-            const q = searchCtx.value.toLowerCase();
-            return list_branches.value.filter(b => b.name.toLowerCase().includes(q));
+            return rankMatches(list_branches.value, searchCtx.value, (b) => b.name);   // best match first
         });
 
         const toggleBranch = (name) => {

@@ -3552,3 +3552,9 @@ nav[aria-label="breadcrumb"] .breadcrumb-item.active {
 
 /* A profile picture sits on white (a transparent image would show the blue); initials keep the blue */
 .avatar-circle:has(img) { background: #fff; }
+
+/* Row highlighted by the keyboard in a search picker (components/combobox-keys.js) */
+.cb-hl {
+    background: var(--light-bg-color) !important;
+    box-shadow: inset 3px 0 0 #0d6efd;
+}

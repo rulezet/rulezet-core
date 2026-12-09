@@ -399,10 +399,24 @@ def _picker_scope(args, query=None):
 
 
 def _prefix_first(query, search):
-    """A tag whose name *starts with* the search term (e.g. "tlp:clear" for
-    "tlp") is almost always the one wanted — ranked above a tag merely
-    containing it."""
-    return query.order_by(case((Tag.name.ilike(f"{search}%"), 0), else_=1), Tag.name.asc())
+    """Best match first, like the pickers' rankMatches (combobox-keys.js): the
+    exact name, then names starting with the term ("tlp:clear" for "tlp"),
+    then a part of the name starting with it (after ":", "=", "-", "_", ".",
+    "/" or a space, e.g. "misp-galaxy:mitre-…" for "mitre"), then names only
+    containing it. Shorter names first among equals: "mit" gives "mit" before
+    "mit-2"."""
+    s = search.strip()
+    # "_" and "%" are LIKE wildcards: escaped, or "%_mit%" matched "commit".
+    esc = s.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    parts = [Tag.name.ilike(f"%{sep}{esc}%", escape='\\')
+             for sep in (':', '=', '-', '\\_', '.', '/', ' ', '"')]
+    rank = case(
+        (func.lower(Tag.name) == s.lower(), 0),
+        (Tag.name.ilike(f"{esc}%", escape='\\'), 1),
+        (or_(*parts), 2),
+        else_=3,
+    )
+    return query.order_by(rank, func.length(Tag.name), Tag.name.asc())
 
 
 def get_all_tags(args):

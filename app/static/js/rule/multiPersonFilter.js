@@ -1,3 +1,4 @@
+import { rankMatches } from '/static/js/components/combobox-keys.js';
 /**
  * multiPersonFilter.js — Searchable multi-select filter for rule authors and editors.
  *
@@ -75,8 +76,7 @@ const MultiPersonFilter = {
         Vue.watch(() => props.filterContext, debouncedFetchList)
 
         const filteredList = Vue.computed(() => {
-            const q = search.value.toLowerCase()
-            return q ? list.value.filter(item => item.name.toLowerCase().includes(q)) : list.value
+            return rankMatches(list.value, search.value, (item) => item.name)   // best match first
         })
 
         const toggle = (name) => {

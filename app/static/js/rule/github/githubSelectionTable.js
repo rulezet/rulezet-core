@@ -505,6 +505,11 @@ const GitHubSelectionTable = {
             @update:results="handleSearchResults"
             @loading="val => loading = val">
             <template #toolbar-extra>
+                <a v-if="isAdmin" class="dt-toolbar-btn text-decoration-none" href="/rule/create_rule?tab=github"
+                   title="Import rules from a new git repository (Create rule → Git panel)">
+                    <i class="fas fa-plus"></i>
+                    <span>Add a GitHub</span>
+                </a>
                 <button v-if="isAdmin" class="dt-toolbar-btn" :disabled="resyncing"
                         @click="resyncGithubRepos" title="Full recompute of the git repository registry from current rule data">
                     <i class="fas fa-rotate" :class="{ 'fa-spin': resyncing }"></i>
