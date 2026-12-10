@@ -1,3 +1,4 @@
+import { useLazyLoad } from '/static/js/components/dropdown-picker.js';
 import { rankMatches } from '/static/js/components/combobox-keys.js';
 const MultiBranchFilter = {
     props: {
@@ -52,8 +53,7 @@ const MultiBranchFilter = {
             }
         };
 
-        Vue.watch(() => props.sourceRules, fetchBranches);
-        Vue.watch(() => props.filterContext, fetchBranches);
+        useLazyLoad(fetchBranches, () => [props.filterContext, props.sourceRules]);   // on opening only (dropdown-picker.js)
 
         const filteredList = Vue.computed(() => {
             if (!searchCtx.value) return list_branches.value;
@@ -71,7 +71,6 @@ const MultiBranchFilter = {
             emit('change', [...selectedNames.value]);
         };
 
-        Vue.onMounted(fetchBranches);
 
         return {
             searchCtx, selectedNames, list_branches, filteredList,
@@ -86,7 +85,7 @@ const MultiBranchFilter = {
     template: `
     <div class="dropdown multi-branch-filter w-100">
         <div class="form-control d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
-             data-bs-toggle="dropdown" data-bs-auto-close="outside"
+             tabindex="0" data-bs-toggle="dropdown" data-bs-auto-close="outside"
              style="cursor: pointer; min-height: 48px; border-radius: 12px;">
 
             <i class="fa-solid fa-code-branch text-info opacity-75 ms-1 me-1"></i>
@@ -127,7 +126,7 @@ const MultiBranchFilter = {
 
                 <div v-else class="d-flex flex-column gap-1">
                     <div v-for="b in filteredList" :key="b.name"
-                         @click="toggleBranch(b.name)"
+                         data-kb-item @click="toggleBranch(b.name)"
                          class="p-2 rounded border d-flex align-items-center justify-content-between tag-item-hover"
                          :class="{'border-primary bg-primary-subtle shadow-sm': selectedNames.includes(b.name)}"
                          style="cursor:pointer;">

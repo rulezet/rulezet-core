@@ -1,3 +1,4 @@
+import { useLazyLoad } from '/static/js/components/dropdown-picker.js';
 /**
  * multiAttackFilter.js — Multi-select ATT&CK technique filter
  * Same UX pattern as multiTagFilter: trigger pill → dropdown → tactic folders → techniques
@@ -60,7 +61,7 @@ const MultiAttackFilter = {
     emits: ['update:modelValue', 'change'],
     delimiters: ['[[', ']]'],
     setup(props, { emit }) {
-        const { ref, computed, watch, onMounted } = Vue;
+        const { ref, computed, watch } = Vue;
 
         const allTechniques   = ref([]);
         const search          = ref('');
@@ -92,8 +93,7 @@ const MultiAttackFilter = {
             } catch { allTechniques.value = []; }
             finally  { loading.value = false; }
         }
-        onMounted(fetchTechniques);
-        watch(() => props.filterContext, fetchTechniques);
+        useLazyLoad(fetchTechniques, () => props.filterContext);   // on opening only (dropdown-picker.js)
 
         // Ordered tactic list for folder view
         const tacticList = computed(() => {
@@ -115,8 +115,9 @@ const MultiAttackFilter = {
         });
 
         // Selected technique objects (for chips in pill)
+        // a technique not (yet) loaded still shows its id: the list loads on opening only
         const selectedObjects = computed(() =>
-            allTechniques.value.filter(t => selected.value.includes(t.id))
+            selected.value.map(id => allTechniques.value.find(t => t.id === id) || { id, name: '', tactic_keys: [] })
         );
 
         function toggle(id) {
@@ -153,7 +154,7 @@ const MultiAttackFilter = {
 
     <!-- ── Trigger pill ─────────────────────────────────────────────── -->
     <div class="form-control mf-trigger d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
-         data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
+         tabindex="0" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
          style="cursor:pointer; min-height:48px; border-radius:12px;">
         <i class="fa-solid fa-crosshairs opacity-75 ms-1 me-1" style="color:#e67e22;"></i>
         <span v-if="selectedObjects.length === 0" class="text-muted small fw-bold">[[ placeholder ]]</span>
@@ -188,7 +189,7 @@ const MultiAttackFilter = {
         <!-- Search -->
         <div class="d-flex align-items-center mb-2">
             <button v-if="activeTactic !== null && !search"
-                    @click="activeTactic = null"
+                    data-kb-back @click="activeTactic = null"
                     class="btn btn-sm btn-outline-primary border-0 me-2 rounded-circle d-flex align-items-center justify-content-center"
                     style="width:30px; height:30px; flex-shrink:0;">
                 <i class="fa-solid fa-arrow-left"></i>
@@ -222,7 +223,7 @@ const MultiAttackFilter = {
                     <span class="text-muted small">No match for "[[ search ]]"</span>
                 </div>
                 <div v-for="t in searchResults" :key="t.id"
-                     @click="toggle(t.id)"
+                     data-kb-item @click="toggle(t.id)"
                      class="p-2 rounded border d-flex align-items-center justify-content-between"
                      :class="{ 'border-primary bg-primary-subtle': isSelected(t.id) }"
                      style="cursor:pointer;">
@@ -243,7 +244,7 @@ const MultiAttackFilter = {
             <!-- ② Tactic folder list -->
             <div v-else-if="activeTactic === null" class="d-flex flex-column gap-2">
                 <div v-for="tac in tacticList" :key="tac.key"
-                     @click="activeTactic = tac.key"
+                     data-kb-item @click="activeTactic = tac.key"
                      class="p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between"
                      style="cursor:pointer; min-height:50px;">
                     <div class="d-flex align-items-center gap-2">
@@ -268,7 +269,7 @@ const MultiAttackFilter = {
                 </div>
                 <div class="d-flex flex-column gap-1">
                     <div v-for="t in (tacticMap[activeTactic] || [])" :key="t.id"
-                         @click="toggle(t.id)"
+                         data-kb-item @click="toggle(t.id)"
                          class="p-2 rounded-3 border d-flex align-items-center justify-content-between"
                          :class="{ 'border-primary bg-primary-subtle': isSelected(t.id) }"
                          style="cursor:pointer;">
@@ -295,4 +296,5 @@ const MultiAttackFilter = {
 `,
 };
 
+export { TACTIC_COLORS, TACTIC_BG, TACTIC_ORDER, tacticLabel };
 export default MultiAttackFilter;

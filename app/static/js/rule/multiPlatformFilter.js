@@ -1,3 +1,4 @@
+import { useLazyLoad } from '/static/js/components/dropdown-picker.js';
 /**
  * multiPlatformFilter.js — "Platforms" filter of the rules list (same look and behaviour as the
  * Licenses / Tags filters): the platforms named in the rules' metadata, each with its logo and
@@ -53,9 +54,8 @@ const MultiPlatformFilter = {
                 isLoading.value = false
             }
         }
-        Vue.watch(() => props.filterContext, load)
-        Vue.watch(() => props.sourceRules, load)
-        Vue.onMounted(load)
+        // loaded on the first opening, reloaded when the other filters change (dropdown-picker.js)
+        useLazyLoad(load, () => [props.filterContext, props.sourceRules])
 
         const byName = Vue.computed(() => Object.fromEntries(platforms.value.map(p => [p.name, p])))
         const current = Vue.computed(() => byName.value[opened.value] || null)
@@ -92,7 +92,7 @@ const MultiPlatformFilter = {
     template: `
     <div class="dropdown mf-dropdown w-100 multi-platform-filter">
         <div class="form-control mf-trigger d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
-             data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
+             tabindex="0" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
              style="cursor: pointer; min-height: 48px; border-radius: 12px;">
             <i :class="icon" class="opacity-75 ms-1 me-1" :style="{ color: color }"></i>
             <span v-if="!selected.length" class="text-muted small fw-bold">[[ placeholder ]]</span>
@@ -120,7 +120,7 @@ const MultiPlatformFilter = {
             </div>
 
             <div class="d-flex align-items-center mb-3">
-                <button v-if="opened && !search" @click="opened = null" type="button"
+                <button v-if="opened && !search" data-kb-back @click="opened = null" type="button"
                         class="btn btn-sm btn-outline-primary border-0 me-2 rounded-circle d-flex align-items-center justify-content-center"
                         style="width: 30px; height: 30px;" aria-label="Back to the platforms">
                     <i class="fa-solid fa-arrow-left"></i>
@@ -141,7 +141,7 @@ const MultiPlatformFilter = {
 
                 <!-- search: platforms and details together -->
                 <div v-else-if="filtered" class="d-flex flex-column gap-1">
-                    <div v-for="p in filtered" :key="p.name" @click="toggle(p.name)" class="mpf-row tag-item-hover"
+                    <div v-for="p in filtered" :key="p.name" data-kb-item @click="toggle(p.name)" class="mpf-row tag-item-hover"
                          :class="{ 'mpf-row--on': selected.includes(p.name) }" :style="{ '--brand': p.color }">
                         <span class="mpf-logo"><i :class="p.icon"></i></span>
                         <span class="mpf-name">[[ p.isDetail ? p.parent + ' · ' + p.label : p.label ]]</span>
@@ -153,7 +153,7 @@ const MultiPlatformFilter = {
                 <div v-else-if="!current" class="d-flex flex-column gap-2">
                     <div v-for="p in platforms" :key="p.name" class="mpf-row mpf-row--big tag-item-hover"
                          :class="{ 'mpf-row--on': selected.includes(p.name) }" :style="{ '--brand': p.color }"
-                         @click="p.details && p.details.length ? (opened = p.name) : toggle(p.name)">
+                         data-kb-item @click="p.details && p.details.length ? (opened = p.name) : toggle(p.name)">
                         <span class="mpf-logo mpf-logo--big"><i :class="p.icon"></i></span>
                         <span class="mpf-name">[[ p.label ]]<small v-if="p.details && p.details.length">[[ p.details.length ]] detail[[ p.details.length > 1 ? 's' : '' ]]</small></span>
                         <span class="mpf-count">[[ p.count ]]</span>
@@ -169,14 +169,14 @@ const MultiPlatformFilter = {
                         <strong>[[ current.label ]]</strong>
                         <small class="ms-auto">[[ current.count ]] rules</small>
                     </div>
-                    <div class="mpf-row tag-item-hover" :class="{ 'mpf-row--on': selected.includes(current.name) }" @click="toggle(current.name)">
+                    <div class="mpf-row tag-item-hover" :class="{ 'mpf-row--on': selected.includes(current.name) }" data-kb-item @click="toggle(current.name)">
                         <span class="mpf-logo"><i :class="current.icon"></i></span>
                         <span class="mpf-name">All of [[ current.label ]]</span>
                         <span class="mpf-count">[[ current.count ]]</span>
                         <i v-if="selected.includes(current.name)" class="fa-solid fa-check-circle" :style="{ color: current.color }"></i>
                     </div>
                     <div v-for="d in current.details" :key="d.name" class="mpf-row mpf-row--detail tag-item-hover"
-                         :class="{ 'mpf-row--on': selected.includes(d.name) }" @click="toggle(d.name)">
+                         :class="{ 'mpf-row--on': selected.includes(d.name) }" data-kb-item @click="toggle(d.name)">
                         <span class="mpf-dot"></span>
                         <span class="mpf-name">[[ d.label ]]</span>
                         <span class="mpf-count">[[ d.count ]]</span>

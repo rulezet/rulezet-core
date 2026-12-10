@@ -1,3 +1,4 @@
+import { useLazyLoad } from '/static/js/components/dropdown-picker.js';
 import { rankMatches } from '/static/js/components/combobox-keys.js';
 /**
  * multiPersonFilter.js — Searchable multi-select filter for rule authors and editors.
@@ -67,13 +68,7 @@ const MultiPersonFilter = {
         // the main search box, which used to trigger an immediate fetch
         // here on every character. Debounced so typing waits for a pause
         // before this list is refetched, same as the main rule search.
-        let fetchTimer = null
-        const debouncedFetchList = () => {
-            clearTimeout(fetchTimer)
-            fetchTimer = setTimeout(fetchList, 450)
-        }
-        Vue.watch(() => props.sourceRules, debouncedFetchList)
-        Vue.watch(() => props.filterContext, debouncedFetchList)
+        useLazyLoad(fetchList, () => [props.filterContext, props.sourceRules])   // on opening only (dropdown-picker.js)
 
         const filteredList = Vue.computed(() => {
             return rankMatches(list.value, search.value, (item) => item.name)   // best match first
@@ -97,7 +92,6 @@ const MultiPersonFilter = {
             emit('change', payload)
         }
 
-        Vue.onMounted(fetchList)
 
         return { mode, selected, list, search, isLoading, filteredList, toggle, switchMode, clearAll }
     },
@@ -107,7 +101,7 @@ const MultiPersonFilter = {
 
         <!-- ── Trigger ── -->
         <div class="form-control mf-trigger d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
-             data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
+             tabindex="0" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
              style="cursor:pointer;min-height:48px;border-radius:12px;">
 
             <i class="fa-solid fa-person-circle-check text-warning opacity-75 ms-1 me-1"></i>
@@ -182,7 +176,7 @@ const MultiPersonFilter = {
 
                 <div v-else class="d-flex flex-column gap-1">
                     <div v-for="item in filteredList" :key="item.name"
-                         @click="toggle(item.name)"
+                         data-kb-item @click="toggle(item.name)"
                          class="p-2 rounded border d-flex align-items-center justify-content-between tag-item-hover"
                          :class="selected.includes(item.name) ? 'border-warning bg-warning bg-opacity-10 shadow-sm' : ''"
                          style="cursor:pointer;">

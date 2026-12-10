@@ -39,7 +39,7 @@ const MultiBinaryFilter = {
     template: `
     <div class="dropdown multi-binary-filter w-100">
         <div class="form-control d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
-             data-bs-toggle="dropdown" data-bs-auto-close="outside"
+             tabindex="0" data-bs-toggle="dropdown" data-bs-auto-close="outside"
              style="cursor:pointer; min-height:48px; border-radius:12px;">
             <i class="fa-solid fa-microchip text-danger opacity-75 ms-1 me-1"></i>
             <span v-if="selectedNames.length === 0" class="text-muted small fw-bold">[[ placeholder ]]</span>
@@ -63,7 +63,7 @@ const MultiBinaryFilter = {
                     No more matches in this run's results.
                 </div>
                 <div v-for="name in filteredList" :key="name"
-                     @click="toggleBinary(name)"
+                     data-kb-item @click="toggleBinary(name)"
                      class="p-2 rounded border d-flex align-items-center gap-2 mb-1"
                      style="cursor:pointer; font-size:0.82rem; font-family:monospace; color:#dc3545;">
                     <i class="fa-solid fa-microchip" style="font-size:0.7rem;"></i>[[ name ]]

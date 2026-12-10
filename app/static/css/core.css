@@ -3354,6 +3354,13 @@ button.dr-nav__item {
    Popper's "fixed" strategy (data-bs-popper-config on the trigger), so a
    parent with overflow:hidden — a panel, a card — can no longer clip it and
    hide its scrollbar. The trigger shows two chips, then "+N". */
+/* filter pickers: row highlighted from the keyboard (components/dropdown-picker.js) */
+.mf-dropdown [data-kb-item] { position: relative; }
+.mf-dropdown [data-kb-item].kb-active { background: color-mix(in srgb, #0d6efd 10%, transparent) !important; }
+.mf-dropdown [data-kb-item].kb-active::before { content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px;
+    border-radius: 2px; background: #0d6efd; }
+.mf-trigger:focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; }
+
 .mf-trigger {
     cursor: pointer;
     flex-wrap: nowrap !important;
@@ -3536,19 +3543,25 @@ nav[aria-label="breadcrumb"] .breadcrumb-item.active {
     nav[aria-label="breadcrumb"] .breadcrumb-item.active { max-width: 24ch; }
 }
 
-/* Main entry of a top-menu dropdown (Explore Rules, Explore Bundles): bigger, icon tile + subtitle */
-.dropdown-item--featured { display: flex; align-items: center; gap: .7rem; padding-top: .55rem; padding-bottom: .55rem; min-width: 250px; }
-.dropdown-item--featured .ddf-icon {
-  width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px;
-  display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, #0d6efd, #0a58ca); color: #fff; font-size: .9rem;
-  box-shadow: 0 3px 10px rgba(13,110,253,.25);
-}
-.dropdown-item--featured .ddf-title { display: block; font-weight: 700; font-size: .95rem; line-height: 1.2; }
-.dropdown-item--featured .ddf-sub { display: block; font-size: .74rem; color: var(--subtle-text-color); line-height: 1.2; }
-.dropdown-item--featured.active .ddf-sub { color: rgba(255,255,255,.8); }
-.dropdown-item--featured .ddf-icon { margin-right: .7rem; }
-.dropdown-item--featured .ddf-icon i { color: #fff !important; margin: 0 !important; width: auto; }
+/* Main entry of a top-menu dropdown (Explore Rules, Explore Bundles): the height of any other entry,
+   set apart only by bold blue text and an arrow — no tint at rest (a tint reads as "already selected");
+   when it is the current page it looks like any other current entry
+   (colours !important: sidebar.css sets every navbar entry's colour with !important) */
+.dropdown-menu .dropdown-item.dropdown-item--featured { display: flex; align-items: center; gap: .7rem; padding-top: .5rem; padding-bottom: .5rem; font-weight: 700; color: #0d6efd !important; }
+.dropdown-menu .dropdown-item.dropdown-item--featured::after { content: '\f061'; font-family: 'Font Awesome 7 Free', 'Font Awesome 6 Free'; font-weight: 900;
+    margin-left: auto; padding-left: .8rem; font-size: .7rem; opacity: .55; transition: transform .15s, opacity .15s; }
+.dropdown-menu .dropdown-item.dropdown-item--featured:hover::after,
+.dropdown-menu .dropdown-item.dropdown-item--featured:focus-visible::after { transform: translateX(3px); opacity: 1; }
+.dropdown-menu .dropdown-item.dropdown-item--featured .ddf-icon { display: inline-flex; width: auto; height: auto; margin: 0; background: none; box-shadow: none; }
+.dropdown-menu .dropdown-item.dropdown-item--featured .ddf-icon i { color: inherit !important; margin: 0 !important; width: 1.2em; text-align: center; font-size: 1.05rem; }
+.dropdown-menu .dropdown-item.dropdown-item--featured .ddf-title { display: block; font-size: 1.08rem; line-height: 1.2; font-weight: 800; letter-spacing: -.01em;
+    font-family: 'Inter', 'Poppins', system-ui, sans-serif;
+    background: linear-gradient(90deg, #0d6efd, #0a58ca); -webkit-background-clip: text; background-clip: text; color: transparent; }
+body.dark-mode .dropdown-menu .dropdown-item.dropdown-item--featured .ddf-title { background: linear-gradient(90deg, #6ea8fe, #9ec5fe); -webkit-background-clip: text; background-clip: text; }
+.dropdown-menu .dropdown-item.dropdown-item--featured .ddf-sub { display: block; margin-top: .1rem; font-size: .72rem; font-weight: 500; line-height: 1.2;
+    color: var(--subtle-text-color); font-family: 'Inter', system-ui, sans-serif; }
+.dropdown-menu .dropdown-item.dropdown-item--featured.active::after { content: none; }
+body.dark-mode .dropdown-menu .dropdown-item.dropdown-item--featured { color: #6ea8fe !important; }
 
 /* A profile picture sits on white (a transparent image would show the blue); initials keep the blue */
 .avatar-circle:has(img) { background: #fff; }

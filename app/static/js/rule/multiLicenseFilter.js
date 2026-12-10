@@ -1,3 +1,4 @@
+import { useLazyLoad } from '/static/js/components/dropdown-picker.js';
 import { rankMatches } from '/static/js/components/combobox-keys.js';
 const MultiLicenseFilter = {
     props: {
@@ -59,10 +60,7 @@ const MultiLicenseFilter = {
             }
         };
 
-        Vue.watch(() => props.sourceRules, () => {
-            fetchLicenses();
-        });
-        Vue.watch(() => props.filterContext, fetchLicenses);
+        useLazyLoad(fetchLicenses, () => [props.filterContext, props.sourceRules]);   // on opening only (dropdown-picker.js)
 
         const groupedLicenses = Vue.computed(() => {
             const groups = {};
@@ -108,7 +106,6 @@ const MultiLicenseFilter = {
             return "fas fa-scale-balanced";
         };
 
-        Vue.onMounted(fetchLicenses);
 
         return {
             searchCtx, groupedLicenses, selectedNames, activePrefix, list_licenses,
@@ -123,7 +120,7 @@ const MultiLicenseFilter = {
     template: `
     <div class="dropdown multi-license-filter mf-dropdown w-100">
         <div class="form-control mf-trigger d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
-             data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
+             tabindex="0" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
              style="cursor: pointer; min-height: 48px; border-radius: 12px;">
             
             <i class="fa-solid fa-scale-balanced text-info opacity-75 ms-1 me-1"></i>
@@ -173,7 +170,7 @@ const MultiLicenseFilter = {
             </div>
             
             <div class="d-flex align-items-center mb-3">
-                <button v-if="activePrefix && !searchCtx" @click="activePrefix = null" 
+                <button v-if="activePrefix && !searchCtx" data-kb-back @click="activePrefix = null" 
                         class="btn btn-sm btn-outline-primary border-0 me-2 rounded-circle d-flex align-items-center justify-content-center"
                         style="width: 30px; height: 30px;">
                     <i class="fa-solid fa-arrow-left"></i>
@@ -197,7 +194,7 @@ const MultiLicenseFilter = {
 
                 <div v-else-if="searchCtx" class="d-flex flex-column gap-1">
                     <div v-for="l in filteredList" :key="l.name" 
-                         @click="toggleLicense(l.name)" 
+                         data-kb-item @click="toggleLicense(l.name)" 
                          class="p-2 rounded border d-flex align-items-center justify-content-between tag-item-hover"
                          :class="{'border-primary bg-primary-subtle shadow-sm': selectedNames.includes(l.name)}"
                          style="cursor:pointer;">
@@ -211,7 +208,7 @@ const MultiLicenseFilter = {
 
                 <div v-else-if="!activePrefix" class="d-flex flex-column gap-2">
                     <div v-for="(items, prefix) in groupedLicenses" :key="prefix" 
-                         @click="activePrefix = prefix"
+                         data-kb-item @click="activePrefix = prefix"
                          class="p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between tag-item-hover shadow-xs" 
                          style="cursor: pointer; min-height: 50px;">
                         <div class="d-flex align-items-center">
@@ -235,7 +232,7 @@ const MultiLicenseFilter = {
 
                     <div class="d-flex flex-column gap-2 mt-2">
                         <div v-for="l in (groupedLicenses[activePrefix] || [])" :key="l.name"
-                             @click="toggleLicense(l.name)" 
+                             data-kb-item @click="toggleLicense(l.name)" 
                              class="p-2 rounded-3 border d-flex align-items-center justify-content-between tag-item-hover"
                              :class="selectedNames.includes(l.name) ? 'border-primary bg-primary-subtle' : ''"
                              style="cursor:pointer;">

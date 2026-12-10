@@ -67,6 +67,8 @@ import { create_message }       from '/static/js/toaster.js'
 import ReportModal              from '/static/js/components/ReportModal.js'
 import IssueReport, { openIssueReport } from '/static/js/components/issue-report.js'
 import MultiAttackFilter        from '/static/js/attack/multiAttackFilter.js'
+import RuleFilterBrowser, { tagShort } from '/static/js/rule/ruleFilterBrowser.js'
+import { mapIcon, getTextColor } from '/static/js/tags/utils/galaxie.js'
 import AttackDisplayList        from '/static/js/attack/attackDisplayList.js'
 import YaraMatchDetail           from '/static/js/rule_tester/YaraMatchDetail.js'
 import { repoTreeUrl as gitTreeUrl, repoBlobUrl as gitBlobUrl } from '/static/js/components/git-links.js'
@@ -108,6 +110,7 @@ export default {
         RuleExportAction,
         ReportModal,
         MultiAttackFilter,
+        RuleFilterBrowser,
         AttackDisplayList,
         YaraMatchDetail,
         FormatChip,
@@ -272,21 +275,80 @@ export default {
         <!-- "Create a report" window (one per page, components/issue-report.js) -->
         <issue-report></issue-report>
 
-        <!-- ── Toolbar: search + sort + view toggle ── -->
-        <div class="rl-toolbar">
-            <div class="rl-toolbar-left">
-                <!-- Search -->
-                <div class="dt-search">
-                    <i class="fas fa-search dt-search-icon"></i>
-                    <input class="dt-search-input" type="text" placeholder="Search rules…"
-                           v-model="search" @input="onSearchInput" aria-label="Search rules" />
-                    <button v-if="search" class="dt-search-clear" @click="clearSearch"
-                            aria-label="Clear search">
-                        <i class="fas fa-xmark"></i>
+        <!-- ── Search, toolbar and the filters in use: stay on screen while the list scrolls ── -->
+        <!-- only on a page of its own (the URL keeps the filters): never inside a modal, a widget or a detail page -->
+        <div :class="{ 'rl-sticky': syncUrl }" :style="syncUrl ? { top: stickyTop + 'px' } : null">
+        <!-- ── Line 1: the search bar (search · where · exact) ── -->
+        <div class="rl-searchrow">
+            <div class="rl-omni" data-tour="rl-search">
+                <i class="fa-solid fa-magnifying-glass rl-omni__icon"></i>
+                <input class="rl-omni__input" type="search" placeholder="Search rules…"
+                       v-model="search" @input="onSearchInput" @keydown.esc="search && clearSearch()" aria-label="Search rules" />
+                <button v-if="search" type="button" class="rl-omni__clear" @click="clearSearch" aria-label="Clear search">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <template v-if="showFilters">
+                    <select v-if="!isFilterHidden('search_field')" v-model="searchField" class="rl-omni__in"
+                            :class="{ 'is-set': searchField !== 'all' }" @change="onFilterChange" aria-label="Search in" title="Where the search looks">
+                        <option value="all">All fields</option>
+                        <option value="title">Title</option>
+                        <option value="content">Content</option>
+                        <option value="uuid">UUID / ID</option>
+                    </select>
+                    <button v-if="!isFilterHidden('exact_match')" type="button" class="rl-omni__exact"
+                            :class="{ 'is-set': exactMatch }" :aria-pressed="exactMatch ? 'true' : 'false'"
+                            title="Exact match" @click="exactMatch = !exactMatch; onFilterChange()">
+                        <i class="fa-solid fa-equals"></i><span>Exact</span>
                     </button>
-                </div>
-                <span v-if="!loading" class="text-muted small ms-2 text-nowrap">
-                    <strong>{{ total }}</strong> rule<span v-if="total !== 1">s</span>
+                </template>
+            </div>
+            <!-- New Rule -->
+            <button v-if="showCreate" class="dt-toolbar-btn dt-toolbar-btn--primary"
+                    @click="$emit('create')">
+                <i class="fas fa-file-circle-plus"></i>
+                <span>New Rule</span>
+            </button>
+
+            <!-- Rulezy's picks (rules with an AI analysis) — just him, no
+                 button chrome. Negative vertical margin keeps the bigger
+                 avatar from stretching the toolbar row's height. -->
+            <span v-if="showRulezyFilter && MASCOT_ENABLED" class="rulezy-say rulezy-say--left" role="button" tabindex="0"
+                  style="margin:-8px 0;"
+                  @click="aiAnalysisOnly = !aiAnalysisOnly"
+                  @keydown.enter="aiAnalysisOnly = !aiAnalysisOnly"
+                  :title="aiAnalysisOnly ? 'Showing only rules I analyzed' : ''">
+                <img :src="aiAnalysisOnly ? '/static/images/rulezy/analyseRule.png' : '/static/images/rulezy/lookup.png'" alt="Rulezy"
+                     class="rulezy-say__avatar" style="width:38px;height:38px;"
+                     :class="{ 'rulezy-say__avatar--active': aiAnalysisOnly }">
+                <span class="rulezy-say__bubble">{{ aiAnalysisOnly ? "Showing you the rules I've analyzed. Click me again to see everything." : "I've got my eye on a few of these. Click me to see which ones!" }}</span>
+            </span>
+        </div>
+
+        <!-- ── Line 2: format, filters, scope, count | sort, view, columns, expand, per page ── -->
+        <div class="rl-toolbar">
+            <div class="rl-toolbar-left rl-qbar">
+                <template v-if="showFilters">
+                    <format-select v-if="!isFilterHidden('format')" v-model="ruleType" :formats="rulesFormats" @change="onFilterChange"></format-select>
+
+                    <button type="button" class="rl-qbtn" data-tour="rl-filters-btn"
+                            :class="{ 'is-set': browserCount > 0 }"
+                            @click="openFilterBrowser($event.currentTarget)" aria-haspopup="dialog">
+                        <i class="fa-solid fa-sliders"></i><span>Filters</span>
+                        <span v-if="browserCount" class="rl-qbtn__badge">{{ browserCount }}</span>
+                    </button>
+
+                    <div v-if="currentUserIsAuthenticated && !numericUserId && !showValidationFilters" class="rl-seg" role="group" aria-label="Whose rules">
+                        <button type="button" :class="{ on: !scopeMine }" @click="scopeMine && (scopeMine = false, onFilterChange())">
+                            <i class="fa-solid fa-globe"></i> All
+                        </button>
+                        <button type="button" :class="{ on: scopeMine }" @click="!scopeMine && (scopeMine = true, onFilterChange())">
+                            <i class="fa-solid fa-user"></i> Mine
+                        </button>
+                    </div>
+                </template>
+
+                <span v-if="!loading" class="rl-qcount">
+                    <strong>{{ Number(total || 0).toLocaleString("en-US") }}</strong> rule<span v-if="total !== 1">s</span>
                 </span>
             </div>
 
@@ -339,17 +401,6 @@ export default {
                     </ul>
                 </teleport>
 
-                <!-- Filters toggle -->
-                <button data-tour="rl-filters-btn" v-if="showFilters"
-                        class="dt-toolbar-btn"
-                        :class="{ 'dt-toolbar-btn--active': filtersOpen }"
-                        @click="filtersOpen = !filtersOpen"
-                        :aria-expanded="filtersOpen">
-                    <i class="fa-solid fa-filter"></i>
-                    <span>Filters</span>
-                    <span v-if="activeFilterCount > 0" class="rl-filter-badge ms-1">{{ activeFilterCount }}</span>
-                </button>
-
                 <!-- Expand / collapse all -->
                 <button class="dt-toolbar-btn"
                         :class="{ 'dt-toolbar-btn--active': allExpanded }"
@@ -358,27 +409,6 @@ export default {
                     <i :class="allExpanded ? 'fas fa-compress-alt' : 'fas fa-expand-alt'"></i>
                     <span>{{ allExpanded ? 'Collapse' : 'Expand' }}</span>
                 </button>
-
-                <!-- New Rule -->
-                <button v-if="showCreate" class="dt-toolbar-btn dt-toolbar-btn--primary"
-                        @click="$emit('create')">
-                    <i class="fas fa-file-circle-plus"></i>
-                    <span>New Rule</span>
-                </button>
-
-                <!-- Rulezy's picks (rules with an AI analysis) — just him, no
-                     button chrome. Negative vertical margin keeps the bigger
-                     avatar from stretching the toolbar row's height. -->
-                <span v-if="showRulezyFilter && MASCOT_ENABLED" class="rulezy-say rulezy-say--left" role="button" tabindex="0"
-                      style="margin:-8px 0;"
-                      @click="aiAnalysisOnly = !aiAnalysisOnly"
-                      @keydown.enter="aiAnalysisOnly = !aiAnalysisOnly"
-                      :title="aiAnalysisOnly ? 'Showing only rules I analyzed' : ''">
-                    <img :src="aiAnalysisOnly ? '/static/images/rulezy/analyseRule.png' : '/static/images/rulezy/lookup.png'" alt="Rulezy"
-                         class="rulezy-say__avatar" style="width:38px;height:38px;"
-                         :class="{ 'rulezy-say__avatar--active': aiAnalysisOnly }">
-                    <span class="rulezy-say__bubble">{{ aiAnalysisOnly ? "Showing you the rules I've analyzed. Click me again to see everything." : "I've got my eye on a few of these. Click me to see which ones!" }}</span>
-                </span>
 
                 <!-- Select-all / send (mode=select) -->
                 <button v-if="mode === 'select' && showConfirmButton"
@@ -399,278 +429,62 @@ export default {
             </div>
         </div>
 
-        <!-- ── Filter panel (below toolbar) ── -->
-        <template v-if="showFilters">
-            <div v-show="filtersOpen" class="rl-filter-panel" data-tour="rl-filter-panel">
-
-                <!-- Row 1: quick options -->
-                <div data-tour="rl-fp-quick" class="rl-fp-row">
-                    <div class="rl-fp-item rl-fp-fmt-wrap" v-if="!isFilterHidden('format')">
-                        <!-- the chosen format with its logo and colour, like the rows' format badge -->
-                        <format-select v-model="ruleType" :formats="rulesFormats" @change="onFilterChange"></format-select>
-                    </div>
-
-                    <div class="rl-fp-item" v-if="!isFilterHidden('search_field')">
-                        <select v-model="searchField" class="rl-fp-select" @change="onFilterChange"
-                                aria-label="Search in">
-                            <option value="all">All fields</option>
-                            <option value="title">Title only</option>
-                            <option value="content">Content only</option>
-                            <option value="uuid">UUID / ID</option>
-                        </select>
-                    </div>
-
-                    <label v-if="!isFilterHidden('exact_match')"
-                           class="rl-fp-switch" title="Exact match">
-                        <input type="checkbox" v-model="exactMatch" @change="onFilterChange" />
-                        <span>Exact</span>
-                    </label>
-
-                    <label v-if="!isFilterHidden('org_badge') && orgOwners" class="rl-fp-switch"
-                           :title="'Only rules from a ' + orgOwners.label + ' repository or written by a ' + orgOwners.label + ' member'">
-                        <input type="checkbox" v-model="orgBadgeOnly" @change="onFilterChange" />
-                        <span class="d-inline-flex align-items-center gap-1">
-                            <img v-if="orgOwners.logo" :src="orgOwners.logo" alt="" style="width:14px;height:14px;object-fit:contain;">{{ orgOwners.label }}
-                        </span>
-                    </label>
-
-                    <label v-if="!isFilterHidden('has_relations')"
-                           class="rl-fp-switch" title="Only rules linked to at least one other rule">
-                        <input type="checkbox" v-model="hasRelationsOnly" @change="onFilterChange" />
-                        <span><i class="fa-solid fa-diagram-project me-1"></i>Linked rules</span>
-                    </label>
-
-                    <template v-if="!isFilterHidden('presence')">
-                        <label v-if="!hasCveOnly" class="rl-fp-switch" title="Only rules with at least one CVE / vulnerability id">
-                            <input type="checkbox" v-model="cveOnly" @change="onFilterChange" />
-                            <span><i class="fa-solid fa-shield-virus me-1"></i>Has CVE</span>
-                        </label>
-                        <label class="rl-fp-switch" title="Only rules with at least one tag (tlp:/pap: markings don't count)">
-                            <input type="checkbox" v-model="hasTagsOnly" @change="onFilterChange" />
-                            <span><i class="fa-solid fa-tags me-1"></i>Has tags</span>
-                        </label>
-                        <label class="rl-fp-switch" title="Only rules with a real license (not empty / Unknown)">
-                            <input type="checkbox" v-model="hasLicenseOnly" @change="onFilterChange" />
-                            <span><i class="fa-solid fa-scale-balanced me-1"></i>Has license</span>
-                        </label>
-                        <label class="rl-fp-switch" title="Only rules mapped to at least one ATT&amp;CK technique">
-                            <input type="checkbox" v-model="hasAttackOnly" @change="onFilterChange" />
-                            <span><i class="fa-solid fa-crosshairs me-1"></i>Has ATT&amp;CK</span>
-                        </label>
+        <!-- ── Filters in use: each filter with every value it holds, each value removable ── -->
+        <div v-if="showFilters && (filterSummary.length || activeFilterCount > 0)" class="rl-fchips" data-tour="rl-fp-multi">
+            <span class="rl-fchips__label">Filtered by</span>
+            <span v-for="c in filterSummary" :key="c.key" class="rl-fgroup">
+                <button type="button" class="rl-fgroup__head" :title="'Change ' + c.label"
+                        @click="openFilterBrowser($event.currentTarget, c.key)">
+                    <img v-if="c.logo" :src="c.logo" alt="" class="rl-tchip__logo">
+                    <i v-else :class="c.icon"></i>{{ c.label }}
+                </button>
+                <span v-for="v in c.values" :key="v.value" class="rl-fval" :title="v.title">
+                    <span v-if="v.look.tag" class="tag-split rl-fval__tag">
+                        <span v-if="v.look.tag.icon" class="tag-left" v-html="mapIcon(v.look.tag.icon)"></span>
+                        <span class="tag-right" :style="{ backgroundColor: v.look.tag.color, color: getTextColor(v.look.tag.color) }">{{ v.label }}</span>
+                    </span>
+                    <template v-else>
+                        <span v-if="v.look.icon" class="rfb-logo rfb-logo--sm" :style="{ '--brand': v.look.color || '#0d6efd' }"><i :class="v.look.icon"></i></span>
+                        <span class="rl-fval__text">{{ v.label }}</span>
                     </template>
-
-                    <div data-tour="rl-fp-quality" class="rl-quality-range" v-if="!isFilterHidden('quality')" title="Filter by quality score">
-                        <i class="fa-solid fa-gauge-high rl-quality-range__icon"></i>
-                        <input type="number" min="0" max="100" step="1"
-                               v-model.number="qualityMin" @change="onQualityRangeChange"
-                               class="rl-quality-range__input" placeholder="0" aria-label="Minimum quality score">
-                        <span class="rl-quality-range__sep">–</span>
-                        <input type="number" min="0" max="100" step="1"
-                               v-model.number="qualityMax" @change="onQualityRangeChange"
-                               class="rl-quality-range__input" placeholder="100" aria-label="Maximum quality score">
-                        <span class="rl-quality-range__label">quality</span>
-                    </div>
-
-                    <div v-if="currentUserIsAuthenticated && !numericUserId && !showValidationFilters"
-                         class="rl-scope-toggle">
-                        <button :class="['rl-scope-btn', !scopeMine ? 'rl-scope-btn--active' : '']"
-                                @click="scopeMine = false; onFilterChange()">
-                            <i class="fa-solid fa-globe"></i> All
-                        </button>
-                        <button :class="['rl-scope-btn', scopeMine ? 'rl-scope-btn--active' : '']"
-                                @click="scopeMine = true; onFilterChange()">
-                            <i class="fa-solid fa-user"></i> Mine
-                        </button>
-                    </div>
-
-                    <button v-if="activeFilterCount > 0"
-                            class="rl-fp-reset" @click="resetFilters">
-                        <i class="fas fa-rotate-left"></i> Reset
+                    <button type="button" class="rl-fval__x" @click="removeFilterValue(c.key, v.value)" :aria-label="'Remove ' + v.label">
+                        <i class="fa-solid fa-xmark"></i>
                     </button>
-                </div>
+                </span>
+                <button v-if="!c.values.length" type="button" class="rl-fval__x" @click="removeFilter(c.key)" :aria-label="'Remove ' + c.label">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </span>
+            <button type="button" class="rl-fchips__clear" @click="resetFilters">
+                <i class="fa-solid fa-rotate-left"></i> Clear all
+            </button>
+        </div>
+        </div>
 
-                <!-- Row 2: multi-selects (sources, vulns, licenses, tags) -->
-                <div data-tour="rl-fp-multi" class="rl-fp-row rl-fp-row--multi">
-                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('sources') && !source">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-code-branch text-primary"></i> Sources
-                        </span>
-                        <multi-source-filter data-tour="rl-fp-sources" v-model="selectedSources"
-                            api-endpoint="/rule/get_rules_sources_usage"
-                            placeholder="Sources"
-                            :userId="numericUserId"
-                            :filter-context="facetContextParams"
-                            @change="onFilterChange">
-                        </multi-source-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('branches') && !branch">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-code-branch text-secondary"></i> Branch
-                        </span>
-                        <multi-branch-filter v-model="selectedBranches"
-                            api-endpoint="/rule/get_rules_branches_usage"
-                            placeholder="main, dev…"
-                            :userId="numericUserId"
-                            :source-rules="source || ''"
-                            :filter-context="facetContextParams"
-                            @change="onFilterChange">
-                        </multi-branch-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('vulnerabilities')">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-shield-virus text-danger"></i> Vulnerabilities
-                        </span>
-                        <multi-vulnerability-filter data-tour="rl-fp-vulns" v-model="selectedVulns"
-                            api-endpoint="/rule/get_all_rules_vulnerabilities_usage"
-                            placeholder="CVE, GHSA…"
-                            :user-id="numericUserId"
-                            :source-rules="source || ''"
-                            :filter-context="facetContextParams"
-                            @change="onFilterChange">
-                        </multi-vulnerability-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('attacks')">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-crosshairs text-warning"></i> ATT&amp;CK
-                        </span>
-                        <multi-attack-filter data-tour="rl-fp-attacks" v-model="selectedAttacks"
-                            placeholder="T1059, Command…"
-                            :filter-context="facetContextParams"
-                            @change="onFilterChange">
-                        </multi-attack-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('licenses')">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-scale-balanced text-info"></i> Licenses
-                        </span>
-                        <multi-license-filter data-tour="rl-fp-licenses" v-model="selectedLicenses"
-                            api-endpoint="/rule/get_rules_licenses_usage"
-                            placeholder="MIT, GPL…"
-                            :user-id="numericUserId"
-                            :source-rules="source || ''"
-                            :filter-context="facetContextParams"
-                            @change="onFilterChange">
-                        </multi-license-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('platforms')">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-desktop text-primary"></i> Platforms
-                        </span>
-                        <multi-platform-filter data-tour="rl-fp-platforms" v-model="selectedPlatforms"
-                            api-endpoint="/rule/get_rules_platforms_usage"
-                            :user-id="numericUserId"
-                            :source-rules="source || ''"
-                            :filter-context="facetContextParams"
-                            @change="onFilterChange">
-                        </multi-platform-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('malware')">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-virus" style="color:#C62828"></i> Malware & tools
-                        </span>
-                        <multi-platform-filter data-tour="rl-fp-malware" v-model="selectedMalware"
-                            api-endpoint="/rule/get_rules_malware_usage"
-                            placeholder="LockBit, Mimikatz…"
-                            icon="fa-solid fa-virus" color="#C62828"
-                            search-placeholder="Search a malware family or tool…"
-                            empty-title="No malware or tool found"
-                            empty-text="Families and tools named in the rules' title, description and metadata (Emotet, LockBit, Mimikatz…)."
-                            :user-id="numericUserId"
-                            :source-rules="source || ''"
-                            :filter-context="facetContextParams"
-                            @change="onFilterChange">
-                        </multi-platform-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('tags')">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-tags text-primary"></i> Tags
-                        </span>
-                        <multi-tag-filter data-tour="rl-fp-tags" v-model="selectedTags"
-                            api-endpoint="/rule/get_all_tags_usage"
-                            placeholder="tlp:clear, malware…"
-                            :user-id="numericUserId"
-                            target-type="rule"
-                            :filter-context="facetContextParams"
-                            @change="onFilterChange">
-                        </multi-tag-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="!isFilterHidden('person')">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-person-circle-check text-warning"></i> Author / Editor
-                        </span>
-                        <multi-person-filter data-tour="rl-fp-person" v-model="personFilter"
-                            :user-id="numericUserId"
-                            :source-rules="source || ''"
-                            :filter-context="facetContextParams"
-                            @change="onPersonFilterChange">
-                        </multi-person-filter>
-                    </div>
-
-                    <!-- Risk level + Binary — dedicated dropdown-pill components,
-                         same look/behavior as the Tags/Vulnerabilities pickers
-                         above rather than a hand-rolled row of buttons. -->
-                    <div class="rl-fp-multi-item" v-if="showValidationFilters">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-triangle-exclamation text-danger"></i> Risk level
-                        </span>
-                        <multi-risk-filter data-tour="rl-fp-risk" v-model="riskFilter"
-                            :levels="validationRiskLevels"
-                            placeholder="Risk"
-                            @change="onFilterChange">
-                        </multi-risk-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="showValidationFilters">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-microchip text-danger"></i> Binary
-                        </span>
-                        <multi-binary-filter v-model="selectedBinaries"
-                            :options="validationBinaryOptions"
-                            placeholder="Binary"
-                            @change="onBinaryFilterChange">
-                        </multi-binary-filter>
-                    </div>
-
-                    <div class="rl-fp-multi-item" v-if="showValidationFilters">
-                        <span class="rl-fp-multi-label">
-                            <i class="fa-solid fa-eye-slash text-danger"></i> Display
-                        </span>
-                        <label class="rl-fp-switch" title="Hide rules that already have a verdict">
-                            <input type="checkbox" :checked="pendingOnly" @change="setPendingOnly($event.target.checked)" />
-                            <span>Hide already-tagged</span>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- ── Export / Bundle — visible only when at least one filter is active ── -->
-                <div data-tour="rl-fp-export" v-if="showExport && hasActiveFilters" class="rl-fp-export-row">
-                    <rule-export-action
-                        :search-query="search"
-                        :sort-by="sortKey"
-                        :rule-type="ruleType"
-                        :selected-sources="selectedSources"
-                        :selected-vulnerabilities="selectedVulns"
-                        :selected-licenses="selectedLicenses"
-                        :selected-tags="selectedTags"
-                        :total-rules="exportTotalRules"
-                        :rule-ids="exportRuleIds"
-                        :filter-query="exportFilterQuery"
-                        :csrf-token="csrfToken"
-                        :current-user-is-authenticated="currentUserIsAuthenticated ? 'True' : 'False'"
-                        :start-view="exportActionView"
-                        modal-id="rl-export-modal">
-                    </rule-export-action>
-                </div>
+        <template v-if="showFilters">
+            <rule-filter-browser ref="filterBrowser" :kinds="browserKinds" :model-value="browserValue"
+                :filter-context="facetContextParams" :user-id="numericUserId" :source-rules="source || ''"
+                @apply="onBrowserApply"></rule-filter-browser>
 
 
+            <!-- ── Export / Bundle — visible only when at least one filter is active ── -->
+            <div data-tour="rl-fp-export" v-if="showExport && hasActiveFilters" class="rl-fp-export-row">
+                <rule-export-action
+                    :search-query="search"
+                    :sort-by="sortKey"
+                    :rule-type="ruleType"
+                    :selected-sources="selectedSources"
+                    :selected-vulnerabilities="selectedVulns"
+                    :selected-licenses="selectedLicenses"
+                    :selected-tags="selectedTags"
+                    :total-rules="exportTotalRules"
+                    :rule-ids="exportRuleIds"
+                    :filter-query="exportFilterQuery"
+                    :csrf-token="csrfToken"
+                    :current-user-is-authenticated="currentUserIsAuthenticated ? 'True' : 'False'"
+                    :start-view="exportActionView"
+                    modal-id="rl-export-modal">
+                </rule-export-action>
             </div>
         </template>
 
@@ -1080,7 +894,8 @@ export default {
 
                     <!-- Tags -->
                     <div data-tour="rl-card-tags" class="mb-3" @click.stop>
-                        <tags-displays-list object-type="rule" :object-id="rule.id" :max-visible="3"
+                        <!-- a card has the room: most tags show, the rest behind "+N" -->
+                        <tags-displays-list object-type="rule" :object-id="rule.id" :max-visible="12"
                             :initial-tags="rule.tags || []">
                         </tags-displays-list>
                     </div>
@@ -2220,6 +2035,183 @@ export default {
             return props.hiddenFilters.includes(key)
         }
 
+        // ── Filter browser (ruleFilterBrowser.js): every filter in one panel ──
+        // The panel works on a copy of the filters and hands it back on close (onBrowserApply):
+        // one reload for all the picks. The toggles ("Has…") are one list of keys.
+        const filterBrowser = ref(null)
+        const toggleRefs = computed(() => {
+            const out = []
+            if (!isFilterHidden('presence')) {
+                if (!props.hasCveOnly) out.push(['has_cve', 'Has CVE', 'fa-solid fa-shield-virus', cveOnly])
+                out.push(['has_tags', 'Has tags', 'fa-solid fa-tags', hasTagsOnly])
+                out.push(['has_license', 'Has a real license', 'fa-solid fa-scale-balanced', hasLicenseOnly])
+                out.push(['has_attack', 'Has ATT&CK', 'fa-solid fa-crosshairs', hasAttackOnly])
+            }
+            if (!isFilterHidden('has_relations')) out.push(['has_relations', 'Linked to other rules', 'fa-solid fa-diagram-project', hasRelationsOnly])
+            if (!isFilterHidden('org_badge') && orgOwners.value) out.push(['org_badge', 'From ' + orgOwners.value.label, 'fa-solid fa-building', orgBadgeOnly])
+            if (props.showValidationFilters) out.push(['pending_only', 'Hide already-tagged', 'fa-solid fa-eye-slash', pendingOnly])
+            return out
+        })
+        // [key, group, label, icon, type, ref, extra]
+        const browserDefs = computed(() => {
+            const d = []
+            if (!isFilterHidden('sources') && !props.source) d.push(['sources', 'Origin', 'Sources', 'fa-solid fa-code-branch text-primary', 'list', selectedSources])
+            if (!isFilterHidden('branches') && !props.branch) d.push(['branches', 'Origin', 'Branch', 'fa-solid fa-code-branch text-secondary', 'list', selectedBranches])
+            if (!isFilterHidden('person')) d.push(['person', 'Origin', 'Author / Editor', 'fa-solid fa-person-circle-check text-warning', 'person', personFilter])
+            if (!isFilterHidden('tags')) d.push(['tags', 'Content', 'Tags', 'fa-solid fa-tags text-primary', 'list', selectedTags])
+            if (!isFilterHidden('vulnerabilities')) d.push(['vulnerabilities', 'Content', 'Vulnerabilities', 'fa-solid fa-shield-virus text-danger', 'list', selectedVulns])
+            if (!isFilterHidden('attacks')) d.push(['attacks', 'Content', 'ATT&CK', 'fa-solid fa-crosshairs text-warning', 'list', selectedAttacks])
+            if (!isFilterHidden('platforms')) d.push(['platforms', 'Content', 'Platforms', 'fa-solid fa-desktop text-primary', 'list', selectedPlatforms])
+            if (!isFilterHidden('malware')) d.push(['malware', 'Content', 'Malware & tools', 'fa-solid fa-virus text-danger', 'list', selectedMalware])
+            if (!isFilterHidden('licenses')) d.push(['licenses', 'Content', 'Licenses', 'fa-solid fa-scale-balanced text-info', 'list', selectedLicenses])
+            if (!isFilterHidden('quality')) d.push(['quality', 'Quality', 'Quality score', 'fa-solid fa-gauge-high text-success', 'range', null])
+            if (toggleRefs.value.length) d.push(['has', 'Quality', 'Has…', 'fa-solid fa-circle-check text-success', 'list', null,
+                toggleRefs.value.map(([value, label, icon]) => ({ value, label, icon, img: value === 'org_badge' ? orgOwners.value?.logo : null }))])
+            if (props.showValidationFilters) {
+                d.push(['risk', 'Validation', 'Risk level', 'fa-solid fa-triangle-exclamation text-danger', 'single', riskFilter,
+                    [...(props.validationRiskLevels || []).map(l => ({ value: l.level, label: l.label, icon: 'fa-solid fa-circle', color: l.color })),
+                     { value: 'mismatch', label: "Disagrees with rule's own claim", icon: 'fa-solid fa-circle', color: '#dc3545' }]])
+                d.push(['binaries', 'Validation', 'Binary', 'fa-solid fa-microchip text-danger', 'list', selectedBinaries,
+                    (props.validationBinaryOptions || []).map(o => (typeof o === 'string' ? { value: o, label: o, icon: 'fa-solid fa-microchip' } : { value: o.value ?? o.name, label: o.label ?? o.name ?? o.value, icon: 'fa-solid fa-microchip' }))])
+            }
+            return d
+        })
+        const browserKinds = computed(() => browserDefs.value.map(([key, group, label, icon, type, , values]) =>
+            values ? { key, group, label, icon, type, values } : { key, group, label, icon, type }))
+        const browserValue = computed(() => {
+            const v = {}
+            for (const [key, , , , type, r] of browserDefs.value) {
+                if (key === 'quality') v.quality = [qualityMin.value, qualityMax.value]
+                else if (key === 'has') v.has = toggleRefs.value.filter(t => t[3].value).map(t => t[0])
+                else if (type === 'person') v.person = { mode: r.value.mode, values: [...r.value.values] }
+                else if (type === 'single') v[key] = r.value || ''
+                else v[key] = [...r.value]
+            }
+            return v
+        })
+        const browserCount = computed(() => {
+            let n = 0
+            for (const [key, val] of Object.entries(browserValue.value)) {
+                if (key === 'quality') n += val[0] !== null || val[1] !== null ? 1 : 0
+                else if (key === 'person') n += val.values.length
+                else if (Array.isArray(val)) n += val.length
+                else if (val) n += 1
+            }
+            return n
+        })
+        function onBrowserApply(v) {
+            let binariesChanged = false
+            for (const [key, , , , type, r] of browserDefs.value) {
+                if (!(key in v)) continue
+                if (key === 'quality') { qualityMin.value = v.quality[0]; qualityMax.value = v.quality[1] }
+                else if (key === 'has') {
+                    for (const [k, , , tr] of toggleRefs.value) {
+                        const on = v.has.includes(k)
+                        if (k === 'pending_only' && on) resolvedOnly.value = false
+                        tr.value = on
+                    }
+                }
+                else if (type === 'person') r.value = { mode: v.person.mode, values: [...v.person.values] }
+                else if (type === 'single') r.value = v[key] || ''
+                else {
+                    if (key === 'binaries' && JSON.stringify(r.value) !== JSON.stringify(v[key])) binariesChanged = true
+                    r.value = [...v[key]]
+                }
+            }
+            if (binariesChanged) onBinaryFilterChange()
+            else onFilterChange()
+        }
+        function openFilterBrowser(anchor, kindKey = null) {
+            filtersOpen.value = true
+            const key = kindKey && toggleRefs.value.some(t => t[0] === kindKey) ? 'has' : kindKey
+            filterBrowser.value && filterBrowser.value.open(anchor, key)
+        }
+        // the chips under the bar: one per filter in use (each toggle on its own)
+        const shortSourceName = (n) => { const m = String(n).match(/^https?:\/\/[^/]+\/(.+?)\/?$/); return m ? m[1] : n }
+        const looksReady = ref(0)
+        // the filters in use under the bar: [{ key, label, icon, values: [{ value, label, title, look }] }]
+        // (a value's look — tag colour / icon, logo — comes from the filter browser, which saw it)
+        const filterSummary = computed(() => {
+            const out = []
+            const val = browserValue.value
+            looksReady.value   // re-read once the looks of URL picks are known
+            const lookOf = (key, value) => (filterBrowser.value && filterBrowser.value.lookFor(key, value)) || {}
+            const one = (key, value, label) => ({ value, label, title: value, look: lookOf(key, value) })
+            for (const [key, , label, icon, type] of browserDefs.value) {
+                const v = val[key]
+                if (key === 'has') {
+                    for (const [k, l, ic] of toggleRefs.value) if (v.includes(k)) out.push({ key: k, label: l, icon: ic + ' text-success', values: [],
+                        logo: k === 'org_badge' ? orgOwners.value?.logo : null })
+                } else if (key === 'quality') {
+                    if (v[0] !== null || v[1] !== null) out.push({ key, label: 'Quality', icon, values: [{ value: 'q', label: (v[0] ?? 0) + ' – ' + (v[1] ?? 100), title: 'Quality score', look: {} }] })
+                } else if (type === 'person') {
+                    if (v.values.length) out.push({ key, label: v.mode === 'editor' ? 'Editor' : 'Author', icon, values: v.values.map(x => one(key, x, x)) })
+                } else if (type === 'single') {
+                    if (v) { const k = browserKinds.value.find(x => x.key === key); const f = k && k.values && k.values.find(x => x.value === v)
+                        out.push({ key, label, icon, values: [{ value: v, label: f ? f.label : v, title: v, look: f ? { icon: f.icon, color: f.color } : {} }] }) }
+                } else if (v.length) {
+                    const fmt = key === 'sources' ? shortSourceName : key === 'tags' ? tagShort : key === 'platforms' || key === 'malware' ? x => x.replace(':', ' · ') : x => x
+                    out.push({ key, label, icon, values: v.map(x => one(key, x, fmt(x))) })
+                }
+            }
+            return out
+        })
+        // × on one value of a filter
+        function removeFilterValue(key, value) {
+            const def = browserDefs.value.find(d => d[0] === key)
+            if (!def) return
+            const [, , , , type, r] = def
+            if (key === 'quality' || type === 'single') { removeFilter(key); return }
+            if (type === 'person') r.value = { mode: r.value.mode, values: r.value.values.filter(x => x !== value) }
+            else r.value = r.value.filter(x => x !== value)
+            if (key === 'binaries') onBinaryFilterChange()
+            else onFilterChange()
+        }
+        // the sticky head sits right under the site's navbar — which slides away when scrolling
+        // down: follow where its bottom edge really is (0 once it is hidden)
+        const stickyTop = ref(0)
+        let stickyFrame = 0
+        function measureSticky() {
+            cancelAnimationFrame(stickyFrame)
+            stickyFrame = requestAnimationFrame(() => {
+                const nav = document.querySelector('.main-navbar.sticky-top, nav.sticky-top')
+                stickyTop.value = nav ? Math.max(0, Math.round(nav.getBoundingClientRect().bottom)) : 0
+            })
+        }
+        onMounted(() => {
+            // chips of filters coming from the URL: their tag colours / logos
+            nextTick(() => filterBrowser.value && filterBrowser.value.primeLooks(browserValue.value).then(() => { looksReady.value++ }))
+            if (!props.syncUrl) return      // the head is sticky on a page of its own only
+            measureSticky()
+            window.addEventListener('resize', measureSticky)
+            window.addEventListener('scroll', measureSticky, { passive: true })
+            // the navbar slides with a CSS transition: measure again when it ends
+            document.querySelector('.main-navbar')?.addEventListener('transitionend', measureSticky)
+        })
+        onUnmounted(() => {
+            window.removeEventListener('resize', measureSticky)
+            window.removeEventListener('scroll', measureSticky)
+            document.querySelector('.main-navbar')?.removeEventListener('transitionend', measureSticky)
+        })
+        function removeFilter(key) {
+            const toggle = toggleRefs.value.find(t => t[0] === key)
+            if (toggle) {
+                if (key === 'pending_only') { setPendingOnly(false); return }
+                toggle[3].value = false
+                onFilterChange()
+                return
+            }
+            const def = browserDefs.value.find(d => d[0] === key)
+            if (!def) return
+            const [, , , , type, r] = def
+            if (key === 'quality') { qualityMin.value = null; qualityMax.value = null }
+            else if (type === 'person') r.value = { mode: r.value.mode, values: [] }
+            else if (type === 'single') r.value = ''
+            else r.value = []
+            if (key === 'binaries') onBinaryFilterChange()
+            else onFilterChange()
+        }
+
         function onPersonFilterChange(payload) {
             personFilter.value = payload
             onFilterChange()
@@ -3067,6 +3059,8 @@ export default {
             isOwner, isFilterHidden, rlRiskTextColor, rlRiskTitle, binaryBadgeStyle, isResolved,
             riskFilter, selectedBinaries, toggleBinary, pendingOnly, resolvedOnly, setPendingOnly, setResolvedOnly,
             fetchData, onFilterChange, filterByFormat, resetFilters,
+            filterBrowser, browserKinds, browserValue, browserCount, onBrowserApply, openFilterBrowser, filterSummary, removeFilter,
+            removeFilterValue, stickyTop, mapIcon, getTextColor,
             onSearchInput, clearSearch,
             setSort, sortIcon, onCardSortChange,
             goToPage,
