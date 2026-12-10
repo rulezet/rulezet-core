@@ -1,3 +1,4 @@
+import { useLazyLoad } from '/static/js/components/dropdown-picker.js';
 import { rankMatches } from '/static/js/components/combobox-keys.js';
 const MultiSourceFilter = {
     props: {
@@ -103,8 +104,7 @@ const MultiSourceFilter = {
             return m ? m[1].replace(/\.git$/, '') : name;
         };
 
-        Vue.onMounted(fetchSources);
-        Vue.watch(() => props.filterContext, fetchSources);
+        useLazyLoad(fetchSources, () => props.filterContext);   // on opening only (dropdown-picker.js)
 
         return {
             searchCtx, groupedSources, selectedNames, activePrefix, list_sources,
@@ -119,7 +119,7 @@ const MultiSourceFilter = {
     template: `
     <div class="dropdown multi-source-filter mf-dropdown w-100">
         <div class="form-control mf-trigger d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
-             data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
+             tabindex="0" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}'
              style="cursor: pointer; min-height: 48px; border-radius: 12px;">
             
             <i class="fa-solid fa-code-branch text-primary opacity-75 ms-1 me-1"></i>
@@ -169,7 +169,7 @@ const MultiSourceFilter = {
             </div>
             
             <div class="d-flex align-items-center mb-3">
-                <button v-if="activePrefix && !searchCtx" @click="activePrefix = null" 
+                <button v-if="activePrefix && !searchCtx" data-kb-back @click="activePrefix = null" 
                         class="btn btn-sm btn-outline-primary border-0 me-2 rounded-circle d-flex align-items-center justify-content-center"
                         style="width: 30px; height: 30px;">
                     <i class="fa-solid fa-arrow-left"></i>
@@ -193,7 +193,7 @@ const MultiSourceFilter = {
 
                 <div v-else-if="searchCtx" class="d-flex flex-column gap-1">
                     <div v-for="s in filteredList" :key="s.name" 
-                         @click="toggleSource(s.name)" 
+                         data-kb-item @click="toggleSource(s.name)" 
                          class="p-2 rounded border d-flex align-items-center justify-content-between tag-item-hover"
                          :class="{'border-primary bg-primary-subtle shadow-sm': selectedNames.includes(s.name)}"
                          style="cursor:pointer;">
@@ -207,7 +207,7 @@ const MultiSourceFilter = {
 
                 <div v-else-if="!activePrefix" class="d-flex flex-column gap-2">
                     <div v-for="(items, prefix) in groupedSources" :key="prefix" 
-                         @click="activePrefix = prefix"
+                         data-kb-item @click="activePrefix = prefix"
                          class="p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between tag-item-hover shadow-xs" 
                          style="cursor: pointer; min-height: 50px;">
                         <div class="d-flex align-items-center">
@@ -231,7 +231,7 @@ const MultiSourceFilter = {
 
                     <div class="d-flex flex-column gap-2 mt-2">
                         <div v-for="s in (groupedSources[activePrefix] || [])" :key="s.name"
-                             @click="toggleSource(s.name)" 
+                             data-kb-item @click="toggleSource(s.name)" 
                              class="p-2 rounded-3 border d-flex align-items-center justify-content-between tag-item-hover"
                              :class="selectedNames.includes(s.name) ? 'border-primary bg-primary-subtle' : ''"
                              style="cursor:pointer;">

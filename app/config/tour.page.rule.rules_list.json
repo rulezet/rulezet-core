@@ -12,9 +12,9 @@
         "text": "All public rules of this instance, whatever their format. This tour goes through the search, every filter and what a rule card tells you."
       },
       {
-        "target": ".rl-toolbar .dt-search",
+        "target": "[data-tour=\"rl-search\"]",
         "title": "Search",
-        "text": "Type words, a rule name, a CVE or a technique id. The search runs on the field chosen in the filters (all fields by default) and the list updates as you type."
+        "text": "Type a word, a CVE, a UUID… The two buttons at the end of the bar choose **where** the search looks (all fields, title, content, UUID / ID) and whether it must match **exactly**. Escape clears it."
       },
       {
         "target": "[data-tour=\"rl-sort\"]",
@@ -31,81 +31,16 @@
       {
         "target": "[data-tour=\"rl-filters-btn\"]",
         "title": "Filters",
-        "text": "Opens the filter box. The number on the button is how many filters are active. Every filter is kept in the address of the page: copy it and others see the same list.",
-        "level": "detail"
+        "text": "Every filter in one panel, in columns: the filters (**Origin**: source, branch, author or editor · **Content**: tags, CVE, ATT&CK, platforms, malware, licence · **Quality** score and **Has…** switches · risk and binary when checking rules), then their groups (tag family, ATT&CK tactic, CVE year…), then the values.\n\nType to search, ↑ ↓ ← → to move, Enter to pick, ⌫ to go back. Your picks gather at the bottom and apply when the panel closes (Esc or Apply). A list loads only when you open it."
       },
       {
-        "target": "[data-tour=\"rl-filter-panel\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "The filter box",
-        "text": "Narrow the list down by **format**, **quality score**, **source**, **CVE**, **ATT&CK technique**, **licence**, **tags**, **author** and **risk level**, plus quick switches (only rules with a CVE, with tags, mapped to ATT&CK…). Once a filter is set, export the result or turn it into a bundle."
-      },
-      {
-        "target": "[data-tour=\"rl-fp-quick\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "Format and quick options",
-        "text": "**Format**: only YARA, Sigma, Suricata…\n\n**Search in**: where the search box looks (title, description, content, author…).\n\nThe switches keep only rules that: match exactly, are linked to other rules, have a CVE, have tags, have a real licence, are mapped to ATT&CK.",
-        "level": "detail"
-      },
-      {
-        "target": "[data-tour=\"rl-fp-quality\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "Quality score",
-        "text": "Keep only rules whose quality score (0 to 100) is in this range — e.g. 70 to 100 for the best ones.",
-        "level": "detail"
-      },
-      {
-        "target": "[data-tour=\"rl-fp-sources\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "Sources",
-        "text": "Where the rules come from: a Git repository, an import, a file. Pick one or several.",
-        "level": "detail"
-      },
-      {
-        "target": "[data-tour=\"rl-fp-vulns\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "Vulnerabilities",
-        "text": "Rules that detect given CVEs or GHSA ids.",
-        "level": "detail"
-      },
-      {
-        "target": "[data-tour=\"rl-fp-attacks\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "ATT&CK techniques",
-        "text": "Rules mapped to given MITRE ATT&CK techniques (T1059, Command and Scripting Interpreter…).",
-        "level": "detail"
-      },
-      {
-        "target": "[data-tour=\"rl-fp-licenses\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "Licences",
-        "text": "Only rules under the licences you can use (MIT, DRL, GPL…).",
-        "level": "detail"
-      },
-      {
-        "target": "[data-tour=\"rl-fp-tags\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "Tags",
-        "text": "Malware families, platforms, TLP / PAP levels, threat actors… Several tags = rules having all of them.",
-        "level": "detail"
-      },
-      {
-        "target": "[data-tour=\"rl-fp-person\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "Author or editor",
-        "text": "Rules written by someone, or published by a given Rulezet user.",
-        "level": "detail"
-      },
-      {
-        "target": "[data-tour=\"rl-fp-risk\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
-        "title": "Risk level",
-        "text": "The risk level computed for each rule (how likely it is to be noisy or dangerous to deploy).",
-        "level": "detail"
+        "target": "[data-tour=\"rl-fp-multi\"]",
+        "title": "Filters in use",
+        "level": "detail",
+        "text": "One chip per filter in use: click it to open the panel on that filter, × to remove it, **Clear all** to start again. Next to the search bar, **Format** and **All / Mine** narrow the list in one click."
       },
       {
         "target": "[data-tour=\"rl-fp-export\"]",
-        "open": "[data-tour=\"rl-filters-btn\"]",
         "title": "Take the result",
         "text": "Once a filter is set: export the matching rules or turn them into a bundle in one click.",
         "level": "detail"

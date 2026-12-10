@@ -194,7 +194,7 @@ httpx==0.28.1
     #   anthropic
     #   huggingface-hub
     #   openai
-huggingface-hub==1.18.0
+huggingface-hub==2.5.0
     # via
     #   sentence-transformers
     #   tokenizers
@@ -316,7 +316,7 @@ nvidia-nvshmem-cu13==3.7.2 ; sys_platform == 'linux'
     # via torch
 nvidia-nvtx==13.2.86 ; (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')
     # via cuda-toolkit
-openai==1.109.1
+openai==3.63.0
     # via
     #   nova-hunting
     #   rulezet-core
@@ -394,7 +394,7 @@ pytest==9.0.3
     # via rulezet-core
 python-baseconv==1.2.2
     # via cccs-yara
-python-dateutil==2.9.0.post0
+python-dateutil==4.0.0
     # via
     #   pymisp
     #   rulezet-core

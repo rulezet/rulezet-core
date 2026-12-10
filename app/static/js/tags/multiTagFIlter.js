@@ -257,7 +257,7 @@ const MultiTagFilter = {
 
             <!-- Trigger pill -->
             <div class="form-control mf-trigger d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
-                 data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}' @click="ensureLoaded"
+                 tabindex="0" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}' @click="ensureLoaded"
                  style="cursor:pointer; min-height:48px; border-radius:12px;">
                 <i class="fa-solid fa-tags text-primary opacity-75 ms-1 me-1"></i>
                 <span v-if="selectedTagsObjects.length === 0" class="text-muted small fw-bold">[[ placeholder ]]</span>
@@ -294,7 +294,7 @@ const MultiTagFilter = {
                 <!-- Search -->
                 <div class="d-flex align-items-center mb-2">
                     <button v-if="activeNamespace && !tagSearchQuery"
-                            @click="closeFolder"
+                            data-kb-back @click="closeFolder"
                             class="btn btn-sm btn-outline-primary border-0 me-2 rounded-circle d-flex align-items-center justify-content-center"
                             style="width:30px; height:30px;">
                         <i class="fa-solid fa-arrow-left"></i>
@@ -334,7 +334,7 @@ const MultiTagFilter = {
                             <h6 class="text-muted fw-bold">No tags found</h6>
                         </div>
                         <div v-for="tag in searchResults" :key="tag.name"
-                             @click="toggleTag(tag.name)"
+                             data-kb-item @click="toggleTag(tag.name)"
                              class="p-2 rounded border d-flex align-items-center justify-content-between"
                              :class="{ 'border-primary bg-primary-subtle': isNameSelected(tag.name) }"
                              style="cursor:pointer">
@@ -362,7 +362,7 @@ const MultiTagFilter = {
                             <h6 class="text-muted fw-bold">No tags found</h6>
                         </div>
                         <div v-for="folder in (isLoading ? [] : namespaces || [])" :key="folder.namespace"
-                             @click="openFolder(folder)"
+                             data-kb-item @click="openFolder(folder)"
                              class="p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between"
                              style="cursor:pointer; min-height:50px;">
                             <div class="d-flex align-items-center">
@@ -384,7 +384,7 @@ const MultiTagFilter = {
                         </div>
                         <div class="d-flex flex-column gap-2">
                             <div v-for="tag in folderTags" :key="tag.name"
-                                 @click="toggleTag(tag.name)"
+                                 data-kb-item @click="toggleTag(tag.name)"
                                  class="p-2 rounded-3 border d-flex align-items-center justify-content-between"
                                  :class="{ 'border-primary bg-primary-subtle': isNameSelected(tag.name) }"
                                  style="cursor:pointer">

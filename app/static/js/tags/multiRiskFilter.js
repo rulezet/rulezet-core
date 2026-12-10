@@ -37,7 +37,7 @@ const MultiRiskFilter = {
     template: `
     <div class="dropdown multi-risk-filter w-100">
         <div class="form-control d-flex flex-wrap gap-2 align-items-center p-2 shadow-sm border-secondary-subtle"
-             data-bs-toggle="dropdown" data-bs-auto-close="outside"
+             tabindex="0" data-bs-toggle="dropdown" data-bs-auto-close="outside"
              style="cursor:pointer; min-height:48px; border-radius:12px;">
             <i class="fa-solid fa-triangle-exclamation opacity-75 ms-1 me-1"
                :style="{ color: selectedMeta ? selectedMeta.color : '' }"></i>
@@ -53,7 +53,7 @@ const MultiRiskFilter = {
 
         <div class="dropdown-menu shadow-lg border-0 p-2 mt-2" style="border-radius:15px; z-index:1060; min-width:270px;">
             <div v-for="lvl in levels" :key="lvl.level"
-                 @click="select(lvl.level)"
+                 data-kb-item @click="select(lvl.level)"
                  class="p-2 rounded-3 d-flex align-items-center justify-content-between mb-1"
                  style="cursor:pointer;"
                  :style="{
@@ -67,7 +67,7 @@ const MultiRiskFilter = {
                 <i v-if="modelValue === lvl.level" class="fa-solid fa-check-circle" :style="{ color: lvl.color }"></i>
             </div>
 
-            <div @click="select('mismatch')"
+            <div data-kb-item @click="select('mismatch')"
                  class="p-2 rounded-3 d-flex align-items-center justify-content-between"
                  style="cursor:pointer;"
                  :class="modelValue === 'mismatch' ? 'bg-danger-subtle' : ''"

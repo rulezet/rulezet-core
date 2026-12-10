@@ -579,9 +579,18 @@ def usage_view(snapshot: list, args) -> dict:
         folders = {}
         for t in tags:
             f = folders.setdefault(t["namespace"], {"namespace": t["namespace"], "label": _label(t["namespace"]),
-                                                    "tag_count": 0, "usage": 0})
+                                                    "tag_count": 0, "usage": 0, "icon": None, "color": None,
+                                                    "source": t["source"], "_best": -1})
             f["tag_count"] += 1
             f["usage"] += t["usage_count"]
+            # the folder's look: its galaxy icon (a family's icon matters) and colour, from its most used tag
+            # with a real icon ('fa-tag' is the plain default)
+            if t.get("icon") and t["icon"] != "fa-tag" and t["usage_count"] > f["_best"]:
+                f["icon"], f["color"], f["_best"] = t["icon"], t.get("color"), t["usage_count"]
+            if f["source"] != t["source"]:
+                f["source"] = "mixed"
+        for f in folders.values():
+            del f["_best"]
         return {"namespaces": sorted(folders.values(), key=lambda f: (-f["usage"], f["namespace"]))}
 
     # view == 'tags'
