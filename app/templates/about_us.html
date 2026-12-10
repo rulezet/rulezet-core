@@ -2,224 +2,207 @@
 {% block title %}About Rulezet{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/account/user_detail.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/home/about.css') }}">
 {% endblock %}
 
+{#
+  One page for "About" and "Why Rulezet" (/why_choose_rulezet redirects here).
+  Written as a text to read, in one column: few boxes, the logos kept.
+#}
 {% block content %}
 <div class="container mt-4 mb-5 ab-page">
 
-    <!-- ── Banner ── -->
-    <div class="explorer-banner mb-4">
-        <i class="fa-solid fa-circle-info banner-watermark"></i>
-        <nav aria-label="breadcrumb" class="mb-2">
-            <ol class="breadcrumb mb-0">
-                <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
-                <li class="breadcrumb-item active text-muted" aria-current="page">About</li>
-            </ol>
-        </nav>
-        <div class="d-flex align-items-center gap-3 mb-3">
-            <div class="banner-icon"><i class="fa-solid fa-circle-info"></i></div>
-            <div><h2 class="fw-bold mb-1">About Rulezet</h2><div class="banner-accent"></div></div>
-        </div>
-        <p class="text-muted mb-0" style="max-width:640px;font-size:.95rem;">
-            An open platform where the security community shares, improves and uses detection rules —
-            built in the open by CIRCL.
+    <article class="ab-article">
+
+        <section class="ab-sec">
+        <!-- ── Why ── -->
+        <header class="ab-intro">
+            <div>
+                <span class="ab-eyebrow">Why Rulezet</span>
+                <h1 class="ab-title">Every detection rule, <span>in one place</span> — open, checked and ready to use.</h1>
+            </div>
+            <img src="{{ url_for('static', filename='images/projects/rulezet-family.png') }}" alt="The Rulezet family of projects" class="ab-intro__art">
+        </header>
+
+        <p class="ab-lead">
+            Detection rules — YARA, Sigma, Suricata, Zeek and many more — are written every day by analysts,
+            researchers and vendors. Most of them end up scattered across thousands of git repositories, blog posts
+            and private folders: hard to find, often outdated, sometimes broken, and copied from one place to the
+            next without their author or license.
         </p>
-    </div>
+        <p>
+            Rulezet brings them together in one open place. Rules are imported with their source, author and license,
+            checked for their format, compared with similar rules and kept up to date when their repository changes.
+            Today this instance holds <b>{{ '{:,}'.format(stats.rules or 0) }} rules</b> in <b>{{ stats.formats or 0 }} formats</b>,
+            from <b>{{ '{:,}'.format(stats.repos or 0) }} git sources</b>, grouped into <b>{{ '{:,}'.format(stats.bundles or 0) }} bundles</b>.
+        </p>
+        </section>
 
-    <!-- ── Hero: mission + this instance ── -->
-    <section class="ab-hero mb-5">
-        <div class="ab-hero__text">
-            <span class="ab-eyebrow"><i class="fa-solid fa-bullseye me-1"></i>Our mission</span>
-            <h1 class="ab-hero__title">Every detection rule, <span>in one place</span> — open, checked and ready to use.</h1>
-            <p class="ab-hero__lead">
-                Detection rules live scattered across thousands of git repositories, blogs and private folders.
-                Rulezet brings them together, checks them, lets the community improve them and hands them to
-                the tools that need them — YARA, Sigma, Suricata, Zeek and many more.
-            </p>
-            <div class="d-flex flex-wrap gap-2 mt-4">
-                <a href="/rule/rules_list" class="btn btn-primary rounded-pill px-4"><i class="fa-solid fa-shield-halved me-2"></i>Browse the rules</a>
-                <a href="https://github.com/rulezet/rulezet-core" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary rounded-pill px-4"><i class="fa-brands fa-github me-2"></i>Source code</a>
-            </div>
-        </div>
-        <div class="ab-hero__art">
-            <img src="{{ url_for('static', filename='images/projects/rulezet-family.png') }}" alt="The Rulezet family of projects">
-        </div>
-    </section>
+        <section class="ab-sec">
+        <!-- ── What it does ── -->
+        <h2 id="what" class="ab-h2">What you can do with it</h2>
+        <p>
+            <b>Find and share.</b> <a href="/rule/rules_list">Search every rule</a> by format, tag, CVE, ATT&amp;CK technique,
+            platform or malware family. Add your own <a href="/rule/create_rule">in the editor, from a file or from a git repository</a>
+            — Rulezet follows the repository and picks up its updates. Group rules into <a href="/bundle/list">bundles</a> to share
+            a ready-made set with your team or with everyone.
+        </p>
+        <p>
+            <b>Improve together.</b> Rules get better the way code does: through review. Anyone can vote, comment, report a
+            false positive or propose an edit, which the owner reviews like a pull request. Every change is kept in the
+            rule's history, and the <a href="/account/contributor">contributors</a> who make the base better are credited.
+        </p>
+        <p>
+            <b>Use it where detection happens.</b> Follow a <a href="/vulnerability/">CVE</a> or an
+            <a href="/attack/heatmap">ATT&amp;CK technique</a> and get every rule for it at once, convert rules between
+            <a href="/rule/formats">formats</a>, and pull them into your tools through the <a href="/api/">REST API</a>,
+            feeds and connectors. Rulezy, the assistant, can explain, fix or suggest tags for a rule — on a local model,
+            so nothing leaves the instance.
+        </p>
+        </section>
 
-    <div class="ab-kpis mb-5">
-        <div class="ud-kpi-card ud-kpi-card--blue"><div class="ud-kpi-icon"><i class="fa-solid fa-shield-halved"></i></div>
-            <div class="ud-kpi-body"><div class="ud-kpi-value">{{ '{:,}'.format(stats.rules or 0) }}</div><div class="ud-kpi-label">Detection rules</div></div></div>
-        <div class="ud-kpi-card ud-kpi-card--teal"><div class="ud-kpi-icon"><i class="fa-solid fa-file-code"></i></div>
-            <div class="ud-kpi-body"><div class="ud-kpi-value">{{ stats.formats or 0 }}</div><div class="ud-kpi-label">Rule formats</div></div></div>
-        <div class="ud-kpi-card ud-kpi-card--purple"><div class="ud-kpi-icon"><i class="fa-solid fa-layer-group"></i></div>
-            <div class="ud-kpi-body"><div class="ud-kpi-value">{{ '{:,}'.format(stats.bundles or 0) }}</div><div class="ud-kpi-label">Bundles</div></div></div>
-        <div class="ud-kpi-card ud-kpi-card--orange"><div class="ud-kpi-icon"><i class="fa-brands fa-git-alt"></i></div>
-            <div class="ud-kpi-body"><div class="ud-kpi-value">{{ '{:,}'.format(stats.repos or 0) }}</div><div class="ud-kpi-label">Git sources</div></div></div>
-        <div class="ud-kpi-card ud-kpi-card--green"><div class="ud-kpi-icon"><i class="fa-solid fa-users"></i></div>
-            <div class="ud-kpi-body"><div class="ud-kpi-value">{{ '{:,}'.format(stats.users or 0) }}</div><div class="ud-kpi-label">Members</div></div></div>
-    </div>
+        <section class="ab-sec">
+        <!-- ── Connections (the blog post "Rulezet and its ecosystem") ── -->
+        <h2 id="tools" class="ab-h2">Connected to other tools</h2>
+        <p>
+            A detection rule is only useful once it reaches a sensor, a SIEM, an EDR or an analyst's case. Rulezet is
+            built to be read by other tools through its public <a href="/api/">REST API</a>, and to send rules on to the
+            platforms that run them. Its connections fall into three groups.
+        </p>
 
-    <!-- ── What Rulezet does ── -->
-    <section class="mb-5">
-        <div class="ud-section-header mb-3">
-            <i class="fa-solid fa-compass ud-section-icon"></i>
-            <div><div class="ud-section-title">What Rulezet does</div><div class="ud-section-sub">Three things, for detection engineers, SOC analysts and researchers.</div></div>
-        </div>
-        <div class="ab-pillars">
-            <div class="ab-pillar">
-                <div class="ab-pillar__icon ab-pillar__icon--blue"><i class="fa-solid fa-share-nodes"></i></div>
-                <h3>Share</h3>
-                <p>Import rules straight from git repositories (GitHub, GitLab, Gitea…), write new ones in a real editor, and keep the original author, license and source attached.</p>
-            </div>
-            <div class="ab-pillar">
-                <div class="ab-pillar__icon ab-pillar__icon--green"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
-                <h3>Improve</h3>
-                <p>Every rule is validated. The community votes, comments, proposes edits like pull requests, reports false positives — and repositories are watched for updates.</p>
-            </div>
-            <div class="ab-pillar">
-                <div class="ab-pillar__icon ab-pillar__icon--purple"><i class="fa-solid fa-rocket"></i></div>
-                <h3>Use</h3>
-                <p>Group rules into bundles, follow a CVE or an ATT&amp;CK technique, and pull them into your tools through the API, feeds, MISP or Velociraptor.</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- ── Who is behind it ── -->
-    <section class="mb-5">
-        <div class="ud-section-header mb-3">
-            <i class="fa-solid fa-building-shield ud-section-icon"></i>
-            <div><div class="ud-section-title">Who is behind it</div><div class="ud-section-sub">A CIRCL project, open source and co-funded by the European Union.</div></div>
-        </div>
-        <div class="ab-orgs">
-            <a class="ab-org" href="https://www.circl.lu/" target="_blank" rel="noopener noreferrer">
-                <img src="{{ url_for('static', filename='images/brands/circl.png') }}" alt="CIRCL">
-                <div>
-                    <div class="ab-org__name">CIRCL</div>
-                    <div class="ab-org__desc">Computer Incident Response Center Luxembourg — the national CERT, which leads and develops Rulezet, alongside tools such as MISP and vulnerability-lookup.</div>
-                </div>
-            </a>
-            <a class="ab-org" href="https://www.lhc.lu/" target="_blank" rel="noopener noreferrer">
-                <img src="{{ url_for('static', filename='images/brands/lhc.png') }}" alt="LHC">
-                <div>
-                    <div class="ab-org__name">Luxembourg House of Cybersecurity</div>
-                    <div class="ab-org__desc">CIRCL is part of the LHC, Luxembourg's hub for cybersecurity.</div>
-                </div>
-            </a>
-            <a class="ab-org" href="https://www.circl.lu/pub/press/20240131/" target="_blank" rel="noopener noreferrer">
-                <img src="{{ url_for('static', filename='images/flags/eu.svg') }}" alt="European Union">
-                <div>
-                    <div class="ab-org__name">Co-funded by the European Union</div>
-                    <div class="ab-org__desc">Rulezet is co-funded by CIRCL and by the European Union under the FETTA project (Federated European Team for Threat Analysis).</div>
-                </div>
-            </a>
-        </div>
-    </section>
-
-    <!-- ── Ecosystem ── -->
-    <section class="mb-5">
-        <div class="ud-section-header mb-3">
-            <i class="fa-solid fa-cubes ud-section-icon"></i>
-            <div><div class="ud-section-title">The Rulezet ecosystem</div><div class="ud-section-sub">Rulezet is more than this website: each piece is its own open-source project, usable on its own.</div></div>
-        </div>
-        {% set projects = [
-            ('rulezet-core', 'The platform you are using: rules, bundles, community, API.'),
-            ('rulezet-editor', 'A standalone editor for detection rules — YARA, Sigma and more.'),
-            ('rulezet-tester', 'Runs rules on sample sets in a sandbox: detections, misses, false positives.'),
-            ('rulezet-rulesets', 'Every rule of rulezet.org, mirrored as a read-only git repository.'),
-            ('rulezet-cast', 'Parses and normalises rules of many formats into structured JSON.'),
-            ('rulezet-validation', 'The validation used to check rules, as its own package.'),
-            ('rulezet-sample-rules', 'Ready-to-import rules for workshops, CTFs and training.'),
-            ('rulezet-workshop', 'Material of the Rulezet workshops.'),
-            ('rulezet-scripts', 'Scripts that use Rulezet.'),
+        <h3 class="ab-h3">Tools that use Rulezet</h3>
+        <p>
+            <b>vulnerability-lookup</b> shows, on every CVE page, the rules that detect its exploitation.
+            <b>AIL</b> imports a Rulezet rule as a YARA tracker. <b>Flowintel</b> attaches a rule or a bundle to an
+            analyst's case. <b>MISP-Workbench</b> lists the rules matching a vulnerability, and <b>zsazsa</b> searches
+            existing coverage by CVE or ATT&amp;CK technique and validates a rule before it goes live.
+        </p>
+        {% set users_of = [
+            ('vulnerability-lookup', 'pivograph/logos/circl/vulnerability-lookup.png', 'https://vulnerability.circl.lu/', 'Rules for each CVE'),
+            ('AIL', 'pivograph/logos/circl/ail-project.png', 'https://www.ail-project.org/', 'Rules as YARA trackers'),
+            ('Flowintel', 'images/brands/flowintel.png', 'https://github.com/flowintel/flowintel', 'Rules attached to cases'),
+            ('MISP-Workbench', 'pivograph/logos/misp-workbench.png', 'https://github.com/MISP/misp-workbench', 'Rules for a vulnerability'),
+            ('zsazsa', 'pivograph/logos/zsazsa.png', 'https://github.com/zsazsa-project/zsazsa', 'Coverage and validation'),
         ] %}
-        <div class="ab-projects">
-            {% for name, desc in projects %}
-            <a class="ab-project" href="https://github.com/rulezet/{{ name }}" target="_blank" rel="noopener noreferrer">
-                <img src="{{ url_for('static', filename='images/projects/' ~ name ~ '-icon.png') }}" alt="" loading="lazy">
-                <div class="min-w-0">
-                    <div class="ab-project__name">{{ name }} <i class="fa-solid fa-arrow-up-right-from-square"></i></div>
-                    <div class="ab-project__desc">{{ desc }}</div>
-                </div>
+        <div class="ab-logos">
+            {% for name, logo, link, role in users_of %}
+            <a class="ab-logo" href="{{ link }}" target="_blank" rel="noopener noreferrer" title="{{ name }}">
+                <span class="ab-logo__img"><img src="{{ url_for('static', filename=logo) }}" alt="" loading="lazy"></span>
+                <span class="ab-logo__txt"><b>{{ name }}</b><small>{{ role }}</small></span>
             </a>
             {% endfor %}
         </div>
-    </section>
 
-    <!-- ── Connected tools ── -->
-    <section class="mb-5">
-        <div class="ud-section-header mb-3">
-            <i class="fa-solid fa-plug ud-section-icon"></i>
-            <div><div class="ud-section-title">Connected to your tools</div><div class="ud-section-sub">Rules flow where they are needed.</div></div>
-        </div>
-        {% set tools = [
-            ('MISP', 'pivograph/logos/misp.png', 'Push rules and bundles as MISP events and objects.', 'https://www.misp-project.org/'),
-            ('vulnerability-lookup', 'pivograph/logos/vulnerability-lookup.png', 'Shows the Rulezet rules that detect each CVE.', 'https://vulnerability.circl.lu/'),
-            ('Velociraptor', 'pivograph/logos/velociraptor.png', 'Rules exported as ready-to-run artifacts.', 'https://docs.velociraptor.app/'),
-            ('Feeds & connectors', 'images/connector_rulezet.png', 'Suricata feed, sync between Rulezet instances.', None),
+        <h3 class="ab-h3">Tools Rulezet uses</h3>
+        <p>
+            <b>MISP</b> is its closest neighbour: rules and bundles are pushed to MISP as objects or events, and Rulezet
+            speaks the same vocabulary through the MISP taxonomies and galaxies. <b>CTI-Transmute</b> turns a rule into
+            STIX 2.1. <b>vulnerability-lookup</b> is also Rulezet's CVE reference. <b>Velociraptor</b> receives YARA and
+            Sigma rules as artifacts deployed straight to the endpoints, and <b>Pivotick</b> draws the interactive graphs.
+        </p>
+        {% set used = [
+            ('MISP', 'pivograph/logos/circl/misp.png', 'https://www.misp-project.org/', 'Push rules, taxonomies, galaxies'),
+            ('CTI-Transmute', 'pivograph/logos/cti-transmute.png', 'https://cti-transmute.org/', 'Export as STIX 2.1'),
+            ('Velociraptor', 'pivograph/logos/velociraptor.png', 'https://docs.velociraptor.app/', 'Deploy rules as artifacts'),
+            ('Pivotick', 'pivograph/logos/circl/pivotick.png', 'https://pivotick.github.io/Pivotick/', 'The interactive graphs'),
         ] %}
-        <div class="ab-tools">
-            {% for name, logo, desc, link in tools %}
-            <{{ 'a' if link else 'div' }} class="ab-tool"{% if link %} href="{{ link }}" target="_blank" rel="noopener"{% endif %}>
-                <span class="ab-tool__logo"><img src="{{ url_for('static', filename=logo) }}" alt="" loading="lazy"></span>
-                <b>{{ name }}{% if link %} <i class="fa-solid fa-arrow-up-right-from-square ab-tool__ext"></i>{% endif %}</b>
-                <span>{{ desc }}</span>
-            </{{ 'a' if link else 'div' }}>
-            {% endfor %}
-            <a class="ab-tool" href="/api/">
-                <span class="ab-tool__logo ab-tool__logo--icon"><i class="fa-solid fa-code"></i></span>
-                <b>REST API</b><span>Everything the site does, scriptable — see the documentation.</span>
+        <div class="ab-logos">
+            {% for name, logo, link, role in used %}
+            <a class="ab-logo" href="{{ link }}" target="_blank" rel="noopener noreferrer" title="{{ name }}">
+                <span class="ab-logo__img"><img src="{{ url_for('static', filename=logo) }}" alt="" loading="lazy"></span>
+                <span class="ab-logo__txt"><b>{{ name }}</b><small>{{ role }}</small></span>
             </a>
-            <div class="ab-tool">
-                <span class="ab-tool__logo ab-tool__logo--icon"><i class="fa-brands fa-git-alt"></i></span>
-                <b>Git hosts</b>
-                <span class="ab-tool__brands"><i class="fa-brands fa-github" title="GitHub"></i><i class="fa-brands fa-gitlab" title="GitLab"></i><i class="fa-brands fa-bitbucket" title="Bitbucket"></i> GitHub, GitLab, Gitea / Forgejo, Bitbucket</span>
-            </div>
+            {% endfor %}
         </div>
-    </section>
 
-    <!-- ── Principles ── -->
-    <section class="mb-5">
-        <div class="ud-section-header mb-3">
-            <i class="fa-solid fa-scale-balanced ud-section-icon"></i>
-            <div><div class="ud-section-title">Our principles</div><div class="ud-section-sub">What you can count on.</div></div>
+        <h3 class="ab-h3">Rulezet with itself</h3>
+        <p>
+            Rulezet runs anywhere — for a team, a company or a sector. Through <b>connectors</b>, one instance pulls rules
+            and bundles from another, with their tags, CVEs and ATT&amp;CK techniques. The whole public catalogue is also
+            mirrored to Git in <a href="https://github.com/rulezet/rulezet-rulesets" target="_blank" rel="noopener noreferrer">rulezet-rulesets</a>,
+            and rules are imported from GitHub, GitLab, Gitea / Forgejo and Bitbucket.
+        </p>
+        <div class="ab-logos">
+            <span class="ab-logo"><span class="ab-logo__img"><img src="{{ url_for('static', filename='images/connector_rulezet.png') }}" alt=""></span><span class="ab-logo__txt"><b>Federation</b><small>Instances share rules</small></span></span>
+            <a class="ab-logo" href="https://github.com/rulezet/rulezet-rulesets" target="_blank" rel="noopener noreferrer"><span class="ab-logo__img"><img src="{{ url_for('static', filename='images/projects/rulezet-rulesets-icon.png') }}" alt=""></span><span class="ab-logo__txt"><b>Rulesets on Git</b><small>Every rule, mirrored</small></span></a>
+            <span class="ab-logo ab-logo--icons" title="Git hosts">
+                <span class="ab-logo__img ab-logo__icons"><i class="fa-brands fa-github"></i><i class="fa-brands fa-gitlab"></i><i class="fa-brands fa-bitbucket"></i></span><span class="ab-logo__txt"><b>Git hosts</b><small>Rules imported and followed</small></span>
+            </span>
         </div>
-        <div class="ab-principles">
-            <div><i class="fa-brands fa-osi"></i><b>Open source</b><span>Rulezet is free software under the GNU AGPL v3. Run your own instance, even fully offline.</span></div>
-            <div><i class="fa-solid fa-copyright"></i><b>Licenses respected</b><span>Each rule keeps its own license and author, and links back to where it comes from.</span></div>
-            <div><i class="fa-solid fa-eye"></i><b>Open by default</b><span>Rules are public; bundles can be private for your own team.</span></div>
-            <div><i class="fa-solid fa-traffic-light"></i><b>Sharing labels</b><span>TLP and PAP on every rule, so you know how it may be shared and used.</span></div>
-            <div><i class="fa-solid fa-flag"></i><b>Community moderation</b><span>Anyone can report a broken or harmful rule; admins review every report.</span></div>
-            <div><i class="fa-solid fa-clock-rotate-left"></i><b>Full history</b><span>Every change of a rule is kept, with who made it and why.</span></div>
-        </div>
-    </section>
+        {% if ecosystem_url %}
+        <p class="ab-more"><a href="{{ ecosystem_url }}"><i class="fa-solid fa-diagram-project me-2"></i>Every connection, with its interactive map, in the blog post “Rulezet and its ecosystem”</a></p>
+        {% endif %}
+        </section>
 
-    <!-- ── Get involved + story ── -->
-    <section class="ab-bottom mb-4">
-        <div class="ab-involved">
-            <div class="ud-section-header mb-3">
-                <i class="fa-solid fa-hands-holding-circle ud-section-icon"></i>
-                <div><div class="ud-section-title">Get involved</div><div class="ud-section-sub">Rulezet gets better with every contribution.</div></div>
-            </div>
-            <ul class="ab-list">
-                <li><i class="fa-solid fa-file-circle-plus"></i><a href="/rule/create_rule">Add your rules</a> or import a git repository</li>
-                <li><i class="fa-solid fa-code-pull-request"></i>Propose an edit, vote and comment on rules</li>
-                <li><i class="fa-brands fa-github"></i><a href="https://github.com/rulezet/rulezet-core/issues" target="_blank" rel="noopener noreferrer">Report a bug or ask for a feature</a></li>
-                <li><i class="fa-solid fa-chalkboard-user"></i><a href="https://github.com/rulezet/rulezet-workshop" target="_blank" rel="noopener noreferrer">Follow a workshop</a></li>
-            </ul>
+        <section class="ab-sec">
+        <!-- ── Principles ── -->
+        <h2 id="principles" class="ab-h2">What you can count on</h2>
+        <p>
+            Rulezet is free software under the GNU AGPL v3: use rulezet.org or run your own instance, even fully offline.
+            Every rule keeps its own license and author and links back to where it comes from. Rules are public, carry their
+            TLP and PAP sharing labels, and anyone can report a broken or harmful one — admins review every report.
+            Nothing is lost: each change is recorded, with who made it and why.
+        </p>
+        </section>
+
+        <section class="ab-sec">
+        <!-- ── Who ── -->
+        <h2 id="who" class="ab-h2">Who is behind it</h2>
+        <p>
+            Rulezet is developed by <a href="https://www.circl.lu/" target="_blank" rel="noopener noreferrer">CIRCL</a>,
+            the Computer Incident Response Center Luxembourg — the national CERT, also behind MISP and vulnerability-lookup —
+            part of the <a href="https://www.lhc.lu/" target="_blank" rel="noopener noreferrer">Luxembourg House of Cybersecurity</a>.
+            It is co-funded by the European Union under the FETTA project (Federated European Team for Threat Analysis).
+        </p>
+        <div class="ab-logos ab-logos--orgs">
+            <a class="ab-logo" href="https://www.circl.lu/" target="_blank" rel="noopener noreferrer"><span class="ab-logo__img"><img src="{{ url_for('static', filename='images/brands/circl.png') }}" alt=""></span><span class="ab-logo__txt"><b>CIRCL</b><small>Leads and develops Rulezet</small></span></a>
+            <a class="ab-logo" href="https://www.lhc.lu/" target="_blank" rel="noopener noreferrer"><span class="ab-logo__img"><img src="{{ url_for('static', filename='images/brands/lhc.png') }}" alt=""></span><span class="ab-logo__txt"><b>LHC</b><small>Luxembourg House of Cybersecurity</small></span></a>
+            <a class="ab-logo" href="https://www.circl.lu/pub/press/20240131/" target="_blank" rel="noopener noreferrer"><span class="ab-logo__img"><img src="{{ url_for('static', filename='images/flags/eu.svg') }}" alt=""></span><span class="ab-logo__txt"><b>European Union</b><small>Co-funds Rulezet (FETTA)</small></span></a>
         </div>
+        </section>
+
+        <section class="ab-sec">
+        <!-- ── Ecosystem ── -->
+        <h2 id="ecosystem" class="ab-h2">More than a website</h2>
+        <p>
+            Each piece of Rulezet is its own open-source project, usable on its own: the platform itself, a standalone
+            rule editor, a sandbox that tests rules on samples, a parser that turns rules of every format into JSON,
+            the validation package, a git mirror of every rule, sample rules and workshop material.
+        </p>
+        <div class="ab-logos ab-logos--projects">
+            {% for name, role in [('rulezet-core', 'This platform'), ('rulezet-editor', 'Rule editor'), ('rulezet-tester', 'Tests on samples'), ('rulezet-cast', 'Rules to JSON'), ('rulezet-validation', 'Validation package'), ('rulezet-rulesets', 'Git mirror'), ('rulezet-sample-rules', 'Sample rules'), ('rulezet-workshop', 'Workshops'), ('rulezet-scripts', 'Scripts')] %}
+            <a class="ab-logo" href="https://github.com/rulezet/{{ name }}" target="_blank" rel="noopener noreferrer" title="{{ name }} on GitHub">
+                <span class="ab-logo__img"><img src="{{ url_for('static', filename='images/projects/' ~ name ~ '-icon.png') }}" alt="" loading="lazy"></span><span class="ab-logo__txt"><b>{{ name }}</b><small>{{ role }}</small></span>
+            </a>
+            {% endfor %}
+        </div>
+        </section>
+
+        <section class="ab-sec">
+        <!-- ── Story + get involved ── -->
+        <h2 id="story" class="ab-h2">How it started</h2>
         <div class="ab-story">
             <img src="{{ url_for('static', filename='images/rulezy/simple.png') }}" alt="Rulezy, the Rulezet mascot" class="ab-story__mascot">
             <div>
-                <div class="ab-story__title">How it started</div>
-                <p>Rulezet began with an idea of Alexandre Dulaunoy, head of CIRCL, taken up as an internship project — and grew into the platform you see today, with Rulezy, its mascot, along the way.</p>
-                <div class="d-flex flex-wrap gap-2">
-                    <a href="/history_logo#video" class="btn btn-sm btn-primary rounded-pill px-3"><i class="fa-solid fa-circle-play me-1"></i>Watch the video</a>
-                    <a href="/history_logo" class="btn btn-sm btn-outline-primary rounded-pill px-3"><i class="fa-solid fa-timeline me-1"></i>Our story</a>
-                </div>
+                <p>
+                    Rulezet began with an idea of Alexandre Dulaunoy, head of CIRCL, taken up as an internship project, and grew
+                    into the platform you see today — with Rulezy, its mascot, along the way.
+                    <a href="/history_logo">Read the story</a> or <a href="/history_logo#video">watch the video</a>.
+                </p>
+                <p class="mb-0">
+                    It gets better with every contribution: <a href="/rule/create_rule">add your rules</a>, review the others,
+                    <a href="https://github.com/rulezet/rulezet-core/issues" target="_blank" rel="noopener noreferrer">report a bug or ask for a feature</a>,
+                    or <a href="https://github.com/rulezet/rulezet-workshop" target="_blank" rel="noopener noreferrer">follow a workshop</a>.
+                </p>
             </div>
         </div>
-    </section>
+        </section>
+
+        <div class="ab-cta">
+            <a href="/rule/rules_list" class="btn btn-primary rounded-pill px-4"><i class="fa-solid fa-shield-halved me-2"></i>Explore rules</a>
+            <a href="/docs/" class="btn btn-outline-primary rounded-pill px-4"><i class="fa-solid fa-book me-2"></i>Documentation</a>
+            <a href="https://github.com/rulezet/rulezet-core" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary rounded-pill px-4"><i class="fa-brands fa-github me-2"></i>Source code</a>
+        </div>
+    </article>
 </div>
 {% endblock %}

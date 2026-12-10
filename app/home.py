@@ -73,30 +73,8 @@ def global_search() -> jsonify:
 ###################
 @home_blueprint.route("/why_choose_rulezet")
 def why():
-    """"Why Rulezet" page: what the platform does, feature by feature, with
-    links to each page and to its documentation chapter. The hero counters
-    are platform-wide and cached like the home page's."""
-    stats = None
-    try:
-        stats = cache.get('why_platform_stats')
-    except Exception:
-        stats = None
-    if stats is None:
-        from app.core.db_class.bundle import Bundle
-        from app.core.db_class.rule import FormatRule, Rule
-        from app.core.db_class.user import User
-        from sqlalchemy import func
-        stats = {
-            'rules':   Rule.query.filter_by(is_deleted=False).count(),
-            'formats': FormatRule.query.filter(func.lower(FormatRule.name) != 'no format').count(),
-            'bundles': Bundle.query.count(),
-            'users':   User.query.count(),
-        }
-        try:
-            cache.set('why_platform_stats', stats, timeout=60 * 60 * 6)
-        except Exception:
-            pass
-    return render_template("why.html", stats=stats, version=get_version())
+    """"Why Rulezet" is now part of the About page."""
+    return redirect('/about', 301)
 
 
 @home_blueprint.route("/roadmap")
@@ -818,7 +796,17 @@ def about() -> render_template:
         'formats':  len(cached.get('rule_formats') or []) if cached else len(RuleModel.get_all_rule_format()),
         'users':    User.query.count(),
     }
-    return render_template("about_us.html", stats=stats)
+    # the blog post that maps every connection, when this instance has it (public)
+    ecosystem_post = None
+    try:
+        from app.core.db_class.blog import BlogPost
+        ecosystem_post = BlogPost.query.filter_by(
+            slug='rulezet-and-its-ecosystem-how-detection-rules-travel-between-tools',
+            is_public=True, is_draft=False).first()
+    except Exception:
+        ecosystem_post = None
+    return render_template("about_us.html", stats=stats,
+                           ecosystem_url=f"/blog/post/{ecosystem_post.uuid}" if ecosystem_post else None)
 
 # privacy policy page
 @home_blueprint.route("/privacy")
