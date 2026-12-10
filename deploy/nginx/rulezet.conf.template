@@ -122,6 +122,16 @@ __FORWARD_HEADERS__
     location ~ ^/static/(.*/)?\. {
         return 404;
     }
+    # Site images: an admin can replace / edit / delete them on Admin → Media (stored in
+    # app/media_overrides/, not in static/): only the app knows which copy to serve.
+    location ~ ^/static/images?/ {
+        proxy_cache off;
+        proxy_pass http://rulezet_site;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control $rz_static_cache always;
+        add_header X-Content-Type-Options nosniff always;
+        access_log off;
+    }
     location @rulezet_static {
         proxy_cache off;
         proxy_pass http://rulezet_site;
