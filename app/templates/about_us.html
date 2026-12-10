@@ -153,13 +153,29 @@
             <i class="fa-solid fa-plug ud-section-icon"></i>
             <div><div class="ud-section-title">Connected to your tools</div><div class="ud-section-sub">Rules flow where they are needed.</div></div>
         </div>
+        {% set tools = [
+            ('MISP', 'pivograph/logos/misp.png', 'Push rules and bundles as MISP events and objects.', 'https://www.misp-project.org/'),
+            ('vulnerability-lookup', 'pivograph/logos/vulnerability-lookup.png', 'Shows the Rulezet rules that detect each CVE.', 'https://vulnerability.circl.lu/'),
+            ('Velociraptor', 'pivograph/logos/velociraptor.png', 'Rules exported as ready-to-run artifacts.', 'https://docs.velociraptor.app/'),
+            ('Feeds & connectors', 'images/connector_rulezet.png', 'Suricata feed, sync between Rulezet instances.', None),
+        ] %}
         <div class="ab-tools">
-            <div class="ab-tool"><i class="fa-solid fa-diagram-project"></i><b>MISP</b><span>Push rules and bundles as MISP events and objects.</span></div>
-            <div class="ab-tool"><i class="fa-solid fa-bug"></i><b>vulnerability-lookup</b><span>Shows the Rulezet rules that detect each CVE.</span></div>
-            <div class="ab-tool"><i class="fa-solid fa-person-running"></i><b>Velociraptor</b><span>Rules exported as ready-to-run artifacts.</span></div>
-            <div class="ab-tool"><i class="fa-solid fa-satellite-dish"></i><b>Feeds &amp; connectors</b><span>Suricata feed, sync between Rulezet instances.</span></div>
-            <div class="ab-tool"><i class="fa-solid fa-code"></i><b>REST API</b><span>Everything the site does, scriptable — <a href="/api/">documentation</a>.</span></div>
-            <div class="ab-tool"><i class="fa-brands fa-git-alt"></i><b>Git hosts</b><span>GitHub, GitLab, Gitea / Forgejo, Bitbucket.</span></div>
+            {% for name, logo, desc, link in tools %}
+            <{{ 'a' if link else 'div' }} class="ab-tool"{% if link %} href="{{ link }}" target="_blank" rel="noopener"{% endif %}>
+                <span class="ab-tool__logo"><img src="{{ url_for('static', filename=logo) }}" alt="" loading="lazy"></span>
+                <b>{{ name }}{% if link %} <i class="fa-solid fa-arrow-up-right-from-square ab-tool__ext"></i>{% endif %}</b>
+                <span>{{ desc }}</span>
+            </{{ 'a' if link else 'div' }}>
+            {% endfor %}
+            <a class="ab-tool" href="/api/">
+                <span class="ab-tool__logo ab-tool__logo--icon"><i class="fa-solid fa-code"></i></span>
+                <b>REST API</b><span>Everything the site does, scriptable — see the documentation.</span>
+            </a>
+            <div class="ab-tool">
+                <span class="ab-tool__logo ab-tool__logo--icon"><i class="fa-brands fa-git-alt"></i></span>
+                <b>Git hosts</b>
+                <span class="ab-tool__brands"><i class="fa-brands fa-github" title="GitHub"></i><i class="fa-brands fa-gitlab" title="GitLab"></i><i class="fa-brands fa-bitbucket" title="Bitbucket"></i> GitHub, GitLab, Gitea / Forgejo, Bitbucket</span>
+            </div>
         </div>
     </section>
 
