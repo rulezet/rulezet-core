@@ -25,7 +25,16 @@ _map_cache = {'built_at': 0.0, 'imports': {}}
 
 
 def file_version(filename):
-    """Modification time of a static file as an int, or None if it doesn't exist."""
+    """Modification time of a static file as an int, or None if it doesn't exist.
+
+    An image changed on Admin → Media is served from app/media_overrides/<root>/
+    instead: its version comes from that copy, or the page keeps the old one cached."""
+    root, _, rel = filename.replace('\\', '/').partition('/')
+    if root in ('images', 'image') and rel and '..' not in rel.split('/'):
+        try:
+            return int(os.path.getmtime(os.path.join(os.path.dirname(STATIC_DIR), 'media_overrides', root, rel)))
+        except OSError:
+            pass
     try:
         return int(os.path.getmtime(os.path.join(STATIC_DIR, filename)))
     except (OSError, ValueError):
