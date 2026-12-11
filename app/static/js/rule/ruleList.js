@@ -1790,9 +1790,9 @@ export default {
         const search           = ref(_p('search', init.search || ''))
         const searchField      = ref(_p('search_field', init.search_field || 'all'))
         // the typed search, when it looks in the rules' content: highlighted in each rule shown below
-        // (content preview) and carried to the rule's page (?q=), whose viewer highlights it too
+        // (content preview); the rule's page link stays clean, without the search
         const contentSearch    = computed(() => (['all', 'content'].includes(searchField.value) ? (search.value || '').trim() : ''))
-        const ruleHref         = (rule) => '/rule/detail_rule/' + rule.id + (contentSearch.value ? '?q=' + encodeURIComponent(contentSearch.value) : '')
+        const ruleHref         = (rule) => '/rule/detail_rule/' + rule.id
         const exactMatch       = ref(_p('exact_match') === 'true' || init.exact_match === 'true' || false)
         const ruleType         = ref(_p('rule_type', init.format || ''))
         const selectedTags     = ref(_arr('tags',            init.tags || ''))

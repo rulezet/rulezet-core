@@ -6,6 +6,23 @@ from ...rule import rule_core as RuleModel
 from ...attack.attack_core import get_techniques_for_rule
 from ..object_templates import load_object_template
 
+
+def rule_git_file_url(rule):
+    """Full URL of the rule's file on its Git host, built like the source button
+    of the rule page (detail_rule.html githubBlobUrl): the MISP 'github-path'
+    attribute is a link and must be a valid URL, never a bare repo path."""
+    path = (rule.github_path or '').strip()
+    if not path:
+        return None
+    if path.lower().startswith(('http://', 'https://')):
+        return path
+    marker = 'Rules_Github/'
+    if marker in path:   # stored as the local clone path: drop <owner>/<repo[--branch]>
+        path = '/'.join(path.split(marker, 1)[1].split('/')[2:])
+    from app.features.rule.issue_report import blob_url
+    return blob_url(rule.source, path, getattr(rule, 'branch', None),
+                    getattr(rule, 'git_provider', None))
+
 #############################################
 #   Get rule in MISP Object or MISP Event   #
 #############################################
@@ -133,8 +150,9 @@ def create_rulezet_metadata_misp_object(rule_id: int) -> MISPObject:
     # if rule.to_string:
     #     misp_object.add_attribute('to-string', value=rule.to_string)
 
-    if rule.github_path:
-        misp_object.add_attribute('github-path', value=rule.github_path)
+    github_url = rule_git_file_url(rule)
+    if github_url:
+        misp_object.add_attribute('github-path', value=github_url)
 
     # cve_id stored as comma-separated string → multiple attributes
     for cve in cve_list(rule.cve_id):

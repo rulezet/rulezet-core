@@ -80,30 +80,86 @@ function esc(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-// ── Search injection ───────────────────────────────────────────────────────────
-// Injects <mark> tags into already-highlighted HTML while staying outside HTML tags.
+// ── Search (same model as Vitrine core/search.js) ─────────────────────────────
+// Marks are put in the RENDERED DOM (text nodes, entities decoded), never in the
+// HTML string: Vue keeps them until the code itself changes, and moving to another
+// match only switches a class — no re-render, so nothing cancels the scroll.
+// A match spanning several highlight tokens gets several <mark>, same index.
 
-function inject_search_marks(html, term, matches_map, focus_key) {
-    if (!term) return html
-    let match_n = 0
-    return html.replace(/>([^<]*)</g, (full, text) => {
-        if (!text) return full
-        const re = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
-        const marked = text.replace(re, m => {
-            const key = match_n++
-            const cls = key === focus_key ? 'cv-match cv-match--focus' : 'cv-match'
-            return `<mark class="${cls}" data-match="${key}">${m}</mark>`
+const MAX_MATCHES = 5000
+
+class TextSearch {
+    constructor(root, skip) { this.root = root; this.skip = skip || ''; this.matches = []; this.current = -1 }
+
+    run(query) {
+        this.clear()
+        if (!query || !this.root) return 0
+        const skip = this.skip
+        const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_TEXT, {
+            acceptNode: n => (skip && n.parentElement && n.parentElement.closest(skip)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
         })
-        return `>${marked}<`
-    })
+        const nodes = [], starts = []
+        let text = ''
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (!n.nodeValue) continue
+            nodes.push(n); starts.push(text.length); text += n.nodeValue
+        }
+        const hay = text.toLowerCase(), q = query.toLowerCase(), found = []
+        for (let k = hay.indexOf(q); k !== -1 && found.length < MAX_MATCHES; k = hay.indexOf(q, k + q.length)) found.push(k)
+        const matches = found.map(() => [])
+        // wrap from the end so the offsets still to do stay valid while nodes are split
+        for (let m = found.length - 1; m >= 0; m--) {
+            const start = found[m], end = start + q.length
+            let i = find_node(starts, end - 1)
+            while (i >= 0 && starts[i] + nodes[i].nodeValue.length > start) {
+                const from = Math.max(start, starts[i]) - starts[i]
+                const to = Math.min(end, starts[i] + nodes[i].nodeValue.length) - starts[i]
+                if (to > from) matches[m].unshift(wrap_mark(nodes[i], from, to, m))
+                i--
+            }
+        }
+        this.matches = matches
+        return matches.length
+    }
+
+    // makes match `index` the current one; returns its first mark
+    go(index) {
+        if (!this.matches.length) return null
+        const n = this.matches.length, next = ((index % n) + n) % n
+        for (const mk of this.matches[this.current] || []) mk.classList.remove('cv-match--focus')
+        this.current = next
+        for (const mk of this.matches[next]) mk.classList.add('cv-match--focus')
+        return this.matches[next][0] || null
+    }
+
+    clear() {
+        const parents = new Set()
+        for (const group of this.matches) for (const mk of group) {
+            const parent = mk.parentNode
+            if (!parent) continue
+            mk.replaceWith(...mk.childNodes)
+            parents.add(parent)
+        }
+        for (const p of parents) p.normalize()
+        this.matches = []; this.current = -1
+    }
 }
 
-// Counts matches of a search term in a plain-text string.
-function count_matches(text, term) {
-    if (!term) return 0
-    try {
-        return (text.match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')) || []).length
-    } catch { return 0 }
+function find_node(starts, offset) {
+    let lo = 0, hi = starts.length - 1
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= offset) lo = mid; else hi = mid - 1 }
+    return lo
+}
+
+function wrap_mark(node, from, to, index) {
+    const middle = node.splitText(from)
+    middle.splitText(to - from)
+    const mark = document.createElement('mark')
+    mark.className = 'cv-match'
+    mark.dataset.match = String(index)
+    middle.replaceWith(mark)
+    mark.appendChild(middle)
+    return mark
 }
 
 // ── Auto-highlight (non-interactive) ────────────────────────────────────────────
@@ -270,7 +326,8 @@ export default {
                         type="text"
                         placeholder="Search…"
                         v-model="search_term"
-                        @keydown.enter.prevent="go_next_match"
+                        @input="typed = true"
+                        @keydown.enter.exact.prevent="go_next_match"
                         @keydown.shift.enter.prevent="go_prev_match"
                         :class="{ 'cv-search-input--has-val': search_term }"
                     />
@@ -336,7 +393,7 @@ export default {
         </div>
 
         <!-- ── JSON tree mode ────────────────────────────────────────── -->
-        <div v-else-if="json_mode && json_lines" class="cv-body" :style="{ maxHeight: maxHeight }">
+        <div v-else-if="json_mode && json_lines" class="cv-body" ref="body_ref" :style="{ maxHeight: maxHeight }">
             <div class="cv-gutter" v-if="showLines" aria-hidden="true">
                 <div v-for="(line, i) in visible_json_lines" :key="i" class="cv-lnum">{{ i + 1 }}</div>
             </div>
@@ -356,7 +413,7 @@ export default {
                 v-else
                 class="cv-fold-spacer"></span><span
                 class="cv-json-content"
-                v-html="inject_marks(line.html, i)"></span><span
+                v-html="line.html"></span><span
                 v-if="line.type === 'open' && collapsed.has(line.open_idx)"
                 class="cv-fold-summary"
                 @click="toggle_fold(line.open_idx)"
@@ -372,7 +429,7 @@ export default {
             <pre
                 class="cv-pre"
                 :class="{ 'cv-pre--wrap': wrap }"
-                v-html="highlighted_with_search"
+                v-html="highlighted_with_extras"
                 ref="pre_ref"
                 @scroll="sync_gutter_scroll">
             </pre>
@@ -437,7 +494,7 @@ export default {
         })
 
         // Total matches for current search
-        const total_matches = computed(() => count_matches(normalized_code.value, search_term.value))
+        const total_matches = ref(0)
 
         // Auto-highlighted HTML (extraHighlights only, no interactive search yet)
         const highlighted_with_extras = computed(() => {
@@ -453,29 +510,6 @@ export default {
                 return html.replace(re, m => `<mark class="cv-match cv-match--auto">${m}</mark>`)
             }
             return inject_auto_marks(html, props.extraHighlights)
-        })
-
-        // Highlighted HTML with search marks injected. A manual search takes over
-        // from the auto-highlights entirely (avoids re-processing already-marked
-        // HTML) — extras come back as soon as the search box is cleared.
-        const highlighted_with_search = computed(() => {
-            if (!search_term.value) return highlighted_with_extras.value
-            const html = highlighted_html.value
-            // Plain-text mode: highlighted_html is just escaped text with no HTML tags.
-            // inject_search_marks relies on >text< patterns; none exist here.
-            // Instead, search directly on the escaped text using the escaped term.
-            if (!html.includes('<')) {
-                const term = search_term.value
-                const escapedTerm = esc(term)
-                const re = new RegExp(escapedTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
-                let match_n = 0
-                return html.replace(re, m => {
-                    const key = match_n++
-                    const cls = key === cur_match.value ? 'cv-match cv-match--focus' : 'cv-match'
-                    return `<mark class="${cls}" data-match="${key}">${m}</mark>`
-                })
-            }
-            return inject_search_marks(html, search_term.value, null, cur_match.value)
         })
 
         // JSON tree lines
@@ -515,35 +549,63 @@ export default {
         })
 
         // ── Search navigation ─────────────────────────────────────────
+        let searcher = null
+
+        // Re-run the search on the rendered code: after a new term, and after any
+        // re-render that rebuilt the code (code / language / JSON tree / folds).
+        // reveal: bring the current match into view (only for the user's own search,
+        // so a search set by the initialSearch prop never moves the page).
+        async function run_search(reveal = false) {
+            await nextTick()
+            if (searcher) searcher.clear()
+            const root = body_ref.value
+            searcher = root ? new TextSearch(root, '.cv-gutter, .cv-fold-btn, .cv-fold-summary') : null
+            total_matches.value = searcher ? searcher.run(search_term.value) : 0
+            if (cur_match.value >= total_matches.value) cur_match.value = 0
+            show_match(reveal)
+        }
+
+        // As Vitrine core/code-view.js revealMatch: the browser scrolls the code pane
+        // and, only if needed, the page ('nearest'), so the match is on screen.
+        function show_match(reveal) {
+            const mark = searcher && searcher.go(cur_match.value)
+            if (!mark || !reveal) return
+            // centre the match in the code pane (the element that scrolls inside the viewer)…
+            let pane = mark.parentElement
+            while (pane && pane !== body_ref.value?.parentElement && pane.scrollHeight <= pane.clientHeight) pane = pane.parentElement
+            if (pane && pane !== body_ref.value?.parentElement) {
+                const m = mark.getBoundingClientRect(), b = pane.getBoundingClientRect()
+                pane.scrollTop += (m.top + m.height / 2) - (b.top + pane.clientHeight / 2)
+            }
+            // …then the page, so the match also sits in the middle of the screen
+            mark.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+        }
+
         function go_next_match() {
             if (!total_matches.value) return
             cur_match.value = (cur_match.value + 1) % total_matches.value
-            scroll_to_match()
+            show_match(true)
         }
 
         function go_prev_match() {
             if (!total_matches.value) return
             cur_match.value = (cur_match.value - 1 + total_matches.value) % total_matches.value
-            scroll_to_match()
+            show_match(true)
         }
 
-        async function scroll_to_match() {
-            await nextTick()
-            const container = body_ref.value || pre_ref.value
-            if (!container) return
-            const el = container.querySelector(`[data-match="${cur_match.value}"]`)
-            if (!el) return
-            // scroll the code pane only — scrollIntoView also scrolled the PAGE, so on a list of
-            // viewers (rules list) the page jumped to the lowest one's match
-            let box = el.parentElement
-            while (box && box !== container.parentElement && box.scrollHeight <= box.clientHeight) box = box.parentElement
-            if (!box || box === container.parentElement) return
-            const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
-            box.scrollTo({ top: Math.max(0, top - box.clientHeight / 2), behavior: 'smooth' })
-        }
+        // Typing in the box (set by @input) reveals the first match
+        const typed = ref(false)
+        watch(search_term, () => {
+            cur_match.value = 0
+            const reveal = typed.value
+            typed.value = false
+            run_search(reveal)
+        })
 
-        // Reset to first match on new search
-        watch(search_term, () => { cur_match.value = 0 })
+        // The code was re-rendered (v-html replaced): its marks are gone, put them back
+        watch([highlighted_with_extras, visible_json_lines, json_mode, hljs_ready], () => {
+            if (search_term.value) run_search(false)
+        }, { flush: 'post' })
 
         // ── JSON fold controls ────────────────────────────────────────
         function toggle_fold(open_idx) {
@@ -566,20 +628,6 @@ export default {
         }
 
         // ── Inject search marks in JSON tree ──────────────────────────
-        function inject_marks(html, line_idx) {
-            if (!search_term.value) return html
-            // Count matches before this line to offset the global match index
-            let offset = 0
-            const lines = visible_json_lines.value
-            for (let i = 0; i < line_idx; i++) {
-                offset += count_matches(
-                    lines[i].html.replace(/<[^>]+>/g, ''),
-                    search_term.value
-                )
-            }
-            return inject_search_marks(html, search_term.value, null, cur_match.value - offset)
-        }
-
         // Auto-enable JSON tree when language is JSON
         watch(effective_lang, (lang) => {
             if (lang === 'json' && props.foldable) json_mode.value = true
@@ -608,7 +656,7 @@ export default {
             } catch (e) {
                 hljs_ready.value = true // degrade gracefully: show plain text
             }
-            if (search_term.value) scroll_to_match()
+            if (search_term.value) run_search(false)
         })
 
         return {
@@ -617,11 +665,10 @@ export default {
             collapsed,
             body_ref, gutter_ref, pre_ref,
             effective_lang, line_count,
-            highlighted_with_search,
+            highlighted_with_extras,
             json_lines, visible_json_lines,
-            go_next_match, go_prev_match,
+            go_next_match, go_prev_match, typed,
             toggle_fold, collapse_all, expand_all,
-            inject_marks,
             sync_gutter_scroll,
             copy_code,
         }
