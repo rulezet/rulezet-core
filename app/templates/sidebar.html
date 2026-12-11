@@ -378,6 +378,11 @@
                </div>
                {% endif %}
 
+               <!-- Interface switch: classic / v2 (app/features/ui) -->
+               <a href="/ui/switch/v2" class="nav-icon-btn" title="Try the new interface (v2)">
+                  <i class="fa-solid fa-wand-magic-sparkles fs-5"></i>
+               </a>
+
                <!-- Settings -->
                <a href="/settings" class="nav-icon-btn" title="Settings">
                   <i class="fa-solid fa-gear fs-5"></i>
@@ -463,68 +468,7 @@
    const isAdmin         = {{ current_user.is_admin() | tojson if current_user.is_authenticated else 'false' }}
    const isAuthenticated = {{ current_user.is_authenticated | tojson }}
 
-   const NAV_PAGES = [
-      { label: 'Explore Rules', url: '/rule/rules_list', icon: 'fa-shield-halved', keywords: ['rules', 'security', 'detections'] },
-      { label: 'ATT&CK Heatmap', url: '/attack/heatmap', icon: 'fa-crosshairs', keywords: ['attack', 'mitre', 'heatmap'] },
-      { label: 'Rule Formats', url: '/rule/formats', icon: 'fa-layer-group', keywords: ['formats', 'yara', 'sigma', 'suricata', 'zeek'] },
-      { label: 'Explore Bundles', url: '/bundle/list', icon: 'fa-box', keywords: ['bundles'] },
-      { label: 'Roadmap', url: '/roadmap', icon: 'fa-road', keywords: ['roadmap', 'future', 'next', 'plans'] },
-      { label: 'Blog', url: '/blog/', icon: 'fa-newspaper', keywords: ['blog', 'news'] },
-      { label: 'Insights', url: '/platform/insights', icon: 'fa-chart-pie', keywords: ['insights', 'stats'] },
-      { label: 'Contributors', url: '/account/contributor', icon: 'fa-user-group', keywords: ['contributors', 'community'] },
-      { label: 'Comments Hub', url: '/community/comments', icon: 'fa-comments', keywords: ['comments'] },
-      {% if current_user.is_authenticated %}
-      { label: 'My Rules', url: '/rule/owner_rules', icon: 'fa-user-shield', keywords: ['my rules', 'owner'] },
-      { label: 'My Tags', url: '/tags/my_tags', icon: 'fa-tags', keywords: ['my tags', 'tags'] },
-      { label: 'My Jobs', url: '/jobs/list', icon: 'fa-tasks', keywords: ['my jobs', 'jobs'] },
-      { label: 'Workspaces', url: '/workspace', icon: 'fa-layer-group', keywords: ['workspaces'] },
-      { label: 'Notifications', url: '/notifications/', icon: 'fa-bell', keywords: ['notifications'] },
-      { label: 'Messages', url: '/messages/', icon: 'fa-comments', keywords: ['messages', 'chat', 'channel', 'direct message', 'dm'] },
-      { label: 'My Alerts', url: '/alert/', icon: 'fa-satellite-dish', keywords: ['alerts', 'watch', 'subscribe', 'notify me'] },
-      { label: 'New Alert', url: '/alert/new', icon: 'fa-bell', keywords: ['new alert', 'watch', 'notify me', 'subscribe'] },
-      { label: 'Create Bundle', url: '/bundle/create', icon: 'fa-folder-plus', keywords: ['create bundle'] },
-      { label: 'Add Rules', url: '/rule/create_rule', icon: 'fa-file-circle-plus', keywords: ['create rule', 'add rule'] },
-      { label: 'Proposals', url: '/rule/rule_propose_edit', icon: 'fa-lightbulb', keywords: ['proposals'] },
-      { label: 'Bad Rules', url: '/rule/bad_rules_summary', icon: 'fa-bug', keywords: ['bad rules', 'invalid'] },
-      { label: 'Git Sources', url: '/rule/github/list_github_url', icon: 'fa-code-branch', keywords: ['git', 'github', 'gitlab', 'repository'] },
-      { label: 'Dashboard', url: '/dashboard/', icon: 'fa-gauge-high', keywords: ['dashboard'] },
-      { label: 'Profile', url: '/account/', icon: 'fa-user-circle', keywords: ['profile', 'account'] },
-      { label: 'Settings', url: '/settings', icon: 'fa-sliders', keywords: ['settings'] },
-      {% endif %}
-      {% if current_user.is_authenticated and not current_user.is_admin() and current_user.has_permission('rule.tag_any') %}
-      { label: 'Manage Tags', url: '/tags/admin/list', icon: 'fa-tag', keywords: ['manage tags', 'tags'] },
-      { label: 'Rule Validation', url: '/tags/admin/validation', icon: 'fa-shield-virus', keywords: ['rule validation', 'quarantine', 'false positive'] },
-      { label: 'Platforms coverage', url: '/coverage/platforms', icon: 'fa-desktop', keywords: ['platforms', 'windows', 'linux', 'cloud', 'coverage'] },
-      { label: 'Malware & tools coverage', url: '/coverage/malware', icon: 'fa-virus', keywords: ['malware', 'families', 'tools', 'ransomware', 'coverage'] },
-      { label: 'Rule actions', url: '/rule-actions/', icon: 'fa-list-check', keywords: ['rule actions', 'bulk', 'platform tags', 'field parser', 'malware'] },
-      {% endif %}
-      {% if current_user.is_authenticated and current_user.is_admin() %}
-      { label: 'Admin: Users', url: '/account/admin/all_users', icon: 'fa-users', keywords: ['admin users'] },
-      { label: 'Admin: Ownership Requests', url: '/requests', icon: 'fa-envelope', keywords: ['ownership requests'] },
-      { label: 'Admin: Reports', url: '/report/admin', icon: 'fa-triangle-exclamation', keywords: ['reports'] },
-      { label: 'Admin: Messages', url: '/admin/messages/', icon: 'fa-comments', keywords: ['messages', 'oversight', 'moderation', 'channels'] },
-      { label: 'Admin: Blog', url: '/blog/admin/', icon: 'fa-newspaper', keywords: ['admin blog'] },
-      { label: 'Admin: Formats', url: '/rule/admin/manage_format_rule', icon: 'fa-file-code', keywords: ['formats'] },
-      { label: 'Admin: Tags', url: '/tags/admin/list', icon: 'fa-tag', keywords: ['admin tags'] },
-      { label: 'Admin: Rule Validation', url: '/tags/admin/validation', icon: 'fa-shield-virus', keywords: ['rule validation', 'quarantine', 'false positive'] },
-      { label: 'Admin: ATT&CK', url: '/attack/admin/list', icon: 'fa-crosshairs', keywords: ['admin attack'] },
-      { label: 'Admin: Roles & Permissions', url: '/admin/roles/list', icon: 'fa-user-shield', keywords: ['roles', 'permissions', 'tagger'] },
-      { label: 'Trash', url: '/rule/trash', icon: 'fa-trash-can-arrow-up', keywords: ['trash', 'deleted rules'] },
-      { label: 'Connectors', url: '/connector/list', icon: 'fa-plug', keywords: ['connectors'] },
-      { label: 'Velociraptor', url: '/velociraptor/list', icon: 'fa-diagram-project', keywords: ['velociraptor'] },
-      { label: 'MISP', url: '/misp/list', icon: 'fa-share-nodes', keywords: ['misp', 'threat intelligence'] },
-      { label: 'Admin: Jobs', url: '/admin/jobs/list', icon: 'fa-gears', keywords: ['admin jobs'] },
-      { label: 'Admin: Workflows', url: '/admin/tasks/', icon: 'fa-code-branch', keywords: ['workflows', 'task scheduler', 'scheduled tasks'] },
-      { label: 'Admin: Rulesets', url: '/admin/rule_mirror', icon: 'fa-brands fa-git-alt', keywords: ['rulesets', 'rule mirror', 'git mirror', 'github mirror', 'export rules'] },
-      { label: 'Logs', url: '/admin/logs', icon: 'fa-list-ul', keywords: ['logs'] },
-      { label: 'Admin: User Connections', url: '/admin/logs/connections', icon: 'fa-right-to-bracket', keywords: ['login', 'logout', 'connections', 'sign in', 'sign out'] },
-      { label: 'Admin: API Activity', url: '/admin/logs/api', icon: 'fa-code', keywords: ['api', 'api logs', 'api requests'] },
-      { label: 'Server', url: '/admin/settings', icon: 'fa-server', keywords: ['server', 'server settings', 'backups', 'submodules', 'env', 'cache'] },
-      { label: 'Admin: Media', url: '/admin/media', icon: 'fa-images', keywords: ['media', 'images', 'uploads', 'files', 'avatars'] },
-      { label: 'CVE Response Kits', url: '/vulnerability/', icon: 'fa-bug-slash', keywords: ['cve', 'vulnerability', 'ghsa', 'response kit', 'vulnerabilities'] },
-      { label: 'Admin: Configuration', url: '/admin/configuration', icon: 'fa-sliders', keywords: ['configuration', 'settings', 'config', 'hardcoded', 'json', 'lists'] },
-      {% endif %}
-   ]
+   const NAV_PAGES = {% include 'macros/nav_pages.html' %}
 
    createApp({
       delimiters: ['[[', ']]'],

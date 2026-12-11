@@ -1,0 +1,44 @@
+/* Rulezet v2 — page frame for v2 pages rendered inside the classic base.html.
+   Uses the classic theme variables so light / dark / custom themes still apply. */
+.v2-page { max-width: 1180px; margin: 0 auto; padding: 1.75rem 1.25rem 4rem; }
+.v2-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.v2-page-title { font-family: inherit; font-size: 1.65rem; font-weight: 700; letter-spacing: -.01em; margin: 0 0 .2rem; color: var(--text-color); }
+.v2-page-sub { margin: 0; max-width: 640px; color: var(--subtle-text-color); font-size: .95rem; }
+@media (max-width: 600px) { .v2-page { padding: 1rem .75rem 3rem; } .v2-page-title { font-family: inherit; font-size: 1.35rem; } }
+
+
+/* page header: a white band under the menu, the title, one line, the neighbouring pages as tabs
+   (the tabs underline like the menu's active entry) */
+/* placed first inside .v2-page: the band spans the screen, its content lines up with the page */
+.v2-ph { position: relative; isolation: isolate; margin: -1.75rem 0 1.5rem; overflow: visible; }
+.v2-ph::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%);
+    background: var(--card-bg-color); border-bottom: 1px solid var(--v2-border, var(--border-color)); }
+.v2-ph-inner { padding: 1.25rem 0 1.35rem; display: flex; align-items: center; gap: 1.1rem; }
+.v2-ph-icon {
+    /* a white tile edged in blue, its pale blue shadow shifted down-right */
+    flex: none; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 12px;
+    background: var(--card-bg-color); color: #1d4ed8; font-size: 1.3rem;
+    border: 1.5px solid #1d4ed8; box-shadow: 5px 5px 0 rgba(29, 78, 216, .2);
+}
+/* Rulezet identity: breadcrumb, the Space Mono title, an offset icon tile */
+.v2-ph-title { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1.7rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin: 0; color: var(--text-color); }
+.v2-ph-desc { margin: .15rem 0 0; font-size: .9rem; color: var(--subtle-text-color); }
+.v2-ph-tabs { display: flex; gap: 1.5rem; margin-top: 1rem; overflow-x: auto; scrollbar-width: none; }
+.v2-ph-tabs a {
+    display: inline-flex; align-items: center; gap: .45rem; padding: .55rem 0 .7rem; white-space: nowrap;
+    font-size: .88rem; font-weight: 500; color: var(--subtle-text-color); text-decoration: none;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.v2-ph-tabs a i { font-size: .8rem; opacity: .8; }
+.v2-ph-tabs a:hover { color: var(--text-color); }
+.v2-ph-tabs a.is-active { color: var(--text-color); font-weight: 600; border-bottom-color: #1d4ed8; }
+.v2-ph-tabs a.is-active i { color: #1d4ed8; opacity: 1; }
+@media (max-width: 640px) { .v2-ph { margin-top: -1rem; } .v2-ph-inner { padding: 1rem 0; flex-wrap: wrap; } .v2-ph-icon { width: 42px; height: 42px; font-size: 1.1rem; box-shadow: 4px 4px 0 rgba(29, 78, 216, .2); } .v2-ph-title { font-size: 1.3rem; } .v2-ph-tabs { gap: 1.1rem; } }
+
+.v2-page--wide { max-width: 2000px; padding-left: 1.5rem; padding-right: 1.5rem; }
+@media (max-width: 640px) { .v2-page--wide { padding-left: .75rem; padding-right: .75rem; } }
+
+/* a v2 page sets its own width: the classic page container steps aside */
+body:has(.v2-page) { overflow-x: clip; }
+body:has(.v2-page) #rz-page { max-width: none; padding: 0; }
+body:has(.v2-page) #rz-page > main { padding: 0 !important; }

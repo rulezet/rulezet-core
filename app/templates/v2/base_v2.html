@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+{# Rulezet v2 — layout of every v2 page. Nothing here is shared with the classic
+   base.html: v2 can be removed by deleting templates/v2, css/v2, js/v2 and
+   features/ui (docs/design/ui_v2.md). #}
+<html lang="en" data-ui="v2">
+<head>
+    <meta charset="utf-8">
+    <script type="importmap">{{ static_import_map(import_map_hidden|default(none)) | tojson }}</script>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{% block title %}Rulezet{% endblock %}</title>
+    <link rel="icon" href="{{ url_for('static', filename='image/rulezet_official_logo.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome-7.3.1/css/fontawesome.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome-7.3.1/css/solid.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome-7.3.1/css/regular.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base/toaster.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome-7.3.1/css/brands.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/v2/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components/global-search.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/v2/topbar.css') }}">
+    <script src="{{ url_for('static', filename='js/vue.global.js') }}"></script>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {% include 'v2/_topbar.html' %}
+
+    <main class="v2-main">
+        {% if csrf_token()|safe %}<input type="hidden" id="csrf_token" value="{{ csrf_token()|safe }}">{% endif %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <div id="rz-toast-app">
+        <div class="rz-toast-container">
+            <div v-for="m in message_list" :key="m.id" :class="['alert', 'alert-' + m.toast_class]">[[ m.message ]]</div>
+        </div>
+    </div>
+    <script type="module">
+        import { message_list } from '/static/js/toaster.js'
+        Vue.createApp({ delimiters: ['[[', ']]'], setup: () => ({ message_list }) }).mount('#rz-toast-app')
+    </script>
+    {% block script %}{% endblock %}
+</body>
+</html>

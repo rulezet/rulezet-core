@@ -1,0 +1,115 @@
+{# Rulezet v2 — top menu. A few sections in the order people need them
+   (find rules → coverage → my work → git → community → admin), each opens a
+   panel of labelled entries. Same pages and same rights as the classic sidebar.html. #}
+{% set p = request.path %}
+{% set authed = current_user.is_authenticated %}
+{% set admin = authed and current_user.is_admin() %}
+{% macro item(href, icon, label, sub=none, active=false, badge=none, brand=false) -%}
+<a href="{{ href }}" class="v2m-item{% if active %} is-active{% endif %}">
+    <span class="v2m-ico"><i class="fa-{{ 'brands' if brand else 'solid' }} fa-{{ icon }}"></i></span>
+    <span class="v2m-txt"><span class="v2m-label">{{ label }}{% if badge %}<span class="v2m-badge">{{ badge }}</span>{% endif %}</span>
+    {% if sub %}<span class="v2m-desc">{{ sub }}</span>{% endif %}</span>
+</a>
+{%- endmacro %}
+{% macro menu(title, active=false, wide=false) -%}
+<div class="v2m-menu{% if active %} is-active{% endif %}">
+    <button type="button" class="v2m-top">{{ title }} <i class="fa-solid fa-chevron-down"></i></button>
+    <div class="v2m-panel{% if wide %} v2m-panel--wide{% endif %}">{{ caller() }}</div>
+</div>
+{%- endmacro %}
+
+<nav class="v2m" id="v2-menu">
+    {% call menu('Explore', p.startswith('/rule/rules_list') or p.startswith('/bundle') or p == '/rule/formats') %}
+        {{ item('/rule/rules_list', 'shield-halved', 'Rules', 'Search every detection rule', p == '/rule/rules_list') }}
+        {{ item('/bundle/list', 'box', 'Bundles', 'Ready-made sets of rules', p == '/bundle/list') }}
+        {{ item('/rule/formats', 'file-code', 'Formats', 'YARA, Sigma, Suricata, Zeek…', p == '/rule/formats') }}
+    {% endcall %}
+
+    {% call menu('Coverage', p.startswith('/dashboard') or p.startswith('/vulnerability') or p.startswith('/coverage') or (p.startswith('/attack') and '/admin' not in p)) %}
+        {% if authed %}{{ item('/dashboard/', 'chart-line', 'Dashboard', 'Your overview', p.startswith('/dashboard')) }}{% endif %}
+        {{ item('/attack/heatmap', 'crosshairs', 'ATT&CK', 'Rules per technique', p.startswith('/attack') and '/admin' not in p) }}
+        {{ item('/vulnerability/', 'bug-slash', 'CVE kits', 'Every rule for a vulnerability', p.startswith('/vulnerability')) }}
+        {{ item('/coverage/platforms', 'desktop', 'Platforms', 'Windows, Linux, cloud…', p.startswith('/coverage/platform')) }}
+        {{ item('/coverage/malware', 'virus', 'Malware & tools', 'Families and tools covered', p.startswith('/coverage/malware')) }}
+    {% endcall %}
+
+    {% if authed %}
+    {% call menu('My work', p in ['/rule/owner_rules', '/tags/my_tags', '/jobs/list', '/rule/rule_propose_edit', '/rule/bad_rules_summary'] or p.startswith('/workspace') or p.startswith('/rule-actions'), true) %}
+        <div class="v2m-col">
+            <div class="v2m-head">Mine</div>
+            {{ item('/rule/owner_rules', 'user-shield', 'My rules', 'Rules and folders', p == '/rule/owner_rules') }}
+            {{ item('/workspace', 'layer-group', 'Workspaces', 'Work on rules with others', p.startswith('/workspace')) }}
+            {{ item('/tags/my_tags', 'tags', 'My tags', none, p == '/tags/my_tags') }}
+            {{ item('/jobs/list', 'gears', 'My jobs', none, p == '/jobs/list') }}
+        </div>
+        <div class="v2m-col">
+            <div class="v2m-head">Contribute</div>
+            {{ item('/rule/rule_propose_edit', 'code-pull-request', 'Proposals', 'Changes suggested on rules', p == '/rule/rule_propose_edit') }}
+            {{ item('/rule/bad_rules_summary', 'bug', 'Rules to fix', 'Imports that failed validation', p == '/rule/bad_rules_summary') }}
+            {{ item('/rule-actions/', 'list-check', 'Bulk actions', 'Tag, parse, fix many rules', p.startswith('/rule-actions')) }}
+            {% if not admin %}{{ item('/requests', 'envelope', 'Ownership requests', none, p == '/requests') }}{% endif %}
+        </div>
+    {% endcall %}
+
+    {% if admin or not current_user.has_permission('github.manage') %}
+    {% call menu('Git', '/github' in p) %}
+        {{ item('/rule/github/list_github_url', 'code-branch', 'Repositories', 'Git sources of rules', p == '/rule/github/list_github_url') }}
+        {{ item('/rule/github/manage', 'bars-progress', 'Manage', 'Import and follow a repository', p == '/rule/github/manage') }}
+        {{ item('/rule/github/update_github/update_rules_from_github', 'rotate', 'Updates', 'Pull new versions of rules', 'update_github' in p) }}
+        {% if admin %}{{ item('/rule/github/settings', 'key', 'Tokens & hosts', none, p == '/rule/github/settings') }}{% endif %}
+    {% endcall %}
+    {% endif %}
+    {% endif %}
+
+    {% call menu('Community', p.startswith('/blog') or p == '/platform/insights' or p == '/account/contributor' or p.startswith('/community')) %}
+        {{ item('/blog/', 'newspaper', 'Blog', 'News and write-ups', p.startswith('/blog') and '/admin' not in p) }}
+        {{ item('/platform/insights', 'chart-pie', 'Insights', 'The platform in numbers', p == '/platform/insights') }}
+        {{ item('/account/contributor', 'user-group', 'Contributors', none, p == '/account/contributor') }}
+        {{ item('/community/comments', 'comments', 'Comments', 'Latest discussions', p == '/community/comments') }}
+    {% endcall %}
+
+    {% if authed and (admin or current_user.has_permission('rule.tag_any') or current_user.has_permission('ai.manage')) %}
+    {% call menu('Admin', '/admin' in p or p == '/rule/trash', admin) %}
+        {% if admin %}
+        <div class="v2m-col">
+            <div class="v2m-head">People</div>
+            {{ item('/account/admin/all_users', 'users', 'Users', none, p == '/account/admin/all_users') }}
+            {{ item('/admin/roles/list', 'user-lock', 'Roles', none, p.startswith('/admin/roles')) }}
+            {{ item('/requests', 'envelope', 'Ownerships', none, p == '/requests') }}
+            {{ item('/report/admin', 'triangle-exclamation', 'Reports', none, p.startswith('/report/admin')) }}
+            <div class="v2m-head">Content</div>
+            {{ item('/rule/admin/manage_format_rule', 'file-code', 'Formats', none, p == '/rule/admin/manage_format_rule') }}
+            {{ item('/attack/admin/list', 'crosshairs', 'ATT&CK', none, p.startswith('/attack/admin')) }}
+            {{ item('/rule/trash', 'trash-can-arrow-up', 'Trash', none, p == '/rule/trash') }}
+            {{ item('/blog/admin/', 'newspaper', 'Blog', none, p.startswith('/blog/admin')) }}
+        </div>
+        {% endif %}
+        <div class="v2m-col">
+            {% if admin or current_user.has_permission('rule.tag_any') %}
+            <div class="v2m-head">Tags</div>
+            {{ item('/tags/admin/list', 'tag', 'Tags', none, p.startswith('/tags/admin/list')) }}
+            {{ item('/tags/admin/validation', 'shield-virus', 'Rule validation', none, p == '/tags/admin/validation') }}
+            {% endif %}
+            <div class="v2m-head">Automation</div>
+            {% if admin or current_user.has_permission('ai.manage') %}
+            {{ item('/ai/admin/overview', 'robot', 'AI', none, p.startswith('/ai/admin'), ai_pending_requests() or none) }}
+            {% endif %}
+            {% if admin %}
+            {{ item('/admin/jobs/list', 'gears', 'Jobs', none, p.startswith('/admin/jobs')) }}
+            {{ item('/admin/tasks/', 'calendar-check', 'Workflows', none, p.startswith('/admin/tasks')) }}
+            {{ item('/admin/rule_mirror', 'git-alt', 'Rulesets mirror', none, p == '/admin/rule_mirror', brand=true) }}
+            {% endif %}
+        </div>
+        {% if admin %}
+        <div class="v2m-col">
+            <div class="v2m-head">System</div>
+            {{ item('/connector/list', 'plug', 'Integrations', none, p.startswith('/connector')) }}
+            {% if is_official %}{{ item('/account/admin/instances', 'earth-americas', 'Instances', none, p == '/account/admin/instances') }}{% endif %}
+            {{ item('/admin/configuration', 'sliders', 'Configuration', none, p.startswith('/admin/configuration')) }}
+            {{ item('/admin/settings', 'server', 'Server', none, p == '/admin/settings') }}
+            {{ item('/admin/logs', 'list-ul', 'Logs', none, p == '/admin/logs') }}
+        </div>
+        {% endif %}
+    {% endcall %}
+    {% endif %}
+</nav>

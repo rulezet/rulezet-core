@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — rule index. Shown instead of rule/rules_list.html in v2 mode (features/ui).
+   Uses the classic page layout (base.html shows the v2 top bar in v2 mode) and the
+   classic RuleList component, restyled by css/v2/rule/rule_list.css (scoped to .v2-rules). #}
+{% block title %}Detection rules — YARA, Sigma, Suricata, Zeek, Wazuh… | Rulezet{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/report-modal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+
+{% endblock %}
+
+{% block content %}
+<div class="v2-page v2-page--wide v2-rules" id="main-container" v-cloak>
+{# page header (css/v2/page.css .v2-ph) #}
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-shield-halved"></i></span>
+        <div>
+            <h1 class="v2-ph-title">Rules</h1>
+            <p class="v2-ph-desc">Every detection rule shared on Rulezet, in every format.</p>
+        </div>
+    </div>
+</div>
+    
+    <rule-list
+        mode="read"
+        default-view="card"
+        fetch-url="/rule/data_table"
+        :can-vote="{{ current_user.is_authenticated | tojson }}"
+        :can-favorite="{{ current_user.is_authenticated | tojson }}"
+        :current-user-id="{{ current_user.id if current_user.is_authenticated else 'null' }}"
+        :current-user-is-admin="{{ current_user.is_admin() | tojson }}"
+        :show-create="false"
+        :show-rulezy-filter="false"
+        :card-chips-max="999"
+        :current-user-is-authenticated="{{ current_user.is_authenticated | tojson }}"
+        :csrf-token="csrfToken"
+        :sync-url="true"
+        @create="goToAddRule"
+        @delete="handleDelete">
+    </rule-list>
+
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+    const { createApp } = Vue
+    import RuleList                  from '/static/js/rule/ruleList.js'
+    import TagsDisplaysList          from '/static/js/tags/tagsDisplaysList.js'
+    import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
+    import { create_message }        from '/static/js/toaster.js'
+
+    const csrfToken = '{{ csrf_token() }}'
+
+    createApp({
+        delimiters: ['[[', ']]'],
+        components: {
+            'rule-list':                   RuleList,
+            'tags-displays-list':          TagsDisplaysList,
+            'vulnerability-displays-list': VulnerabilityDisplaysList,
+        },
+        setup() {
+            function goToAddRule() { window.location.href = '/rule/create_rule' }
+
+            async function handleDelete(rule) {
+                if (!(await window.rzConfirm(`Delete "${rule.title}"?`))) return
+                try {
+                    const res = await fetch('/rule/delete_rule', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                        body: JSON.stringify({ id: rule.id }),
+                    })
+                    const data = await res.json()
+                    create_message(data.message, data.toast_class || (res.ok ? 'success' : 'danger'))
+                } catch (e) {
+                    create_message('Delete failed.', 'danger')
+                }
+            }
+
+            return { csrfToken, goToAddRule, handleDelete }
+        }
+    }).mount('#main-container')
+
+// The cards show only taxonomy tags (icon fa-tag) and manual tags (no icon: drawn as fa-atom) (css/v2/rule/rule_list.css).
+// CSS cannot tell whether any such tag is left on a card (:has cannot be nested), so mark the cards that have one.
+const HIDDEN_TAGS = new Set();
+function markTagRows() {
+    document.querySelectorAll('.v2-rules [data-tour="rl-card-tags"]').forEach(row => {
+        const shown = [...row.querySelectorAll('.tag-wrapper')].some(w =>
+            w.querySelector('.tag-left > .fa-tag, .tag-left > .fa-atom') && !HIDDEN_TAGS.has((w.querySelector('.tag-right')?.title || '').toLowerCase()));
+        row.classList.toggle('v2-has-tags', shown);
+    });
+}
+let markQueued = false;
+new MutationObserver(() => {
+    if (markQueued) return;
+    markQueued = true;
+    requestAnimationFrame(() => { markQueued = false; markTagRows(); });
+}).observe(document.getElementById('main-container'), { childList: true, subtree: true });
+
+// ── "Show on cards" menu (card view): replaces the Expand button, chooses what each card shows.
+// Kept in localStorage; each choice is a class on the page (v2-off-<key> / v2-on-<key>) that
+// css/v2/rule/rule_list.css reads.
+const CARD_FIELDS = [
+    { key: 'code',      label: 'Rule preview',      icon: 'fa-code',              on: true  },
+    { key: 'desc',      label: 'Description',       icon: 'fa-align-left',        on: true  },
+    { key: 'cves',      label: 'CVE',               icon: 'fa-bug',               on: true  },
+    { key: 'attack',    label: 'ATT&CK',            icon: 'fa-crosshairs',        on: true  },
+    { key: 'platforms', label: 'Platforms',         icon: 'fa-desktop',           on: true  },
+    { key: 'malware',   label: 'Malware',           icon: 'fa-virus',             on: true  },
+    { key: 'tags',      label: 'Tags',              icon: 'fa-tag',               on: true  },
+    { key: 'score',     label: 'Quality score',     icon: 'fa-gauge-high',        on: true  },
+    { key: 'votes',     label: 'Votes',             icon: 'fa-thumbs-up',         on: true  },
+    { key: 'details',   label: 'Details — source, license, version, author', icon: 'fa-circle-info', on: false },
+    { key: 'ids',       label: 'Id and UUID',       icon: 'fa-fingerprint',       on: false },
+];
+const FIELDS_KEY = 'rz_v2_card_fields';
+const pageEl = document.getElementById('main-container');
+let fieldState = {};
+try { fieldState = JSON.parse(localStorage.getItem(FIELDS_KEY) || '{}') || {}; } catch (e) { fieldState = {}; }
+const isOn = f => (f.key in fieldState ? fieldState[f.key] : f.on);
+function applyFields() {
+    CARD_FIELDS.forEach(f => {
+        pageEl.classList.toggle('v2-off-' + f.key, !isOn(f));
+        pageEl.classList.toggle('v2-on-' + f.key, isOn(f));
+    });
+}
+function buildFieldsMenu() {
+    const box = document.createElement('details');
+    box.className = 'v2-fields';
+    box.innerHTML = '<summary class="dt-toolbar-btn" title="Choose what the cards show"><i class="fa-solid fa-sliders"></i><span>Show on cards</span></summary>'
+        + '<div class="v2-fields__menu" role="menu">'
+        + CARD_FIELDS.map(f => `<label class="v2-fields__item"><input type="checkbox" data-key="${f.key}" ${isOn(f) ? 'checked' : ''}><i class="fa-solid ${f.icon}"></i><span>${f.label}</span></label>`).join('')
+        + '<button type="button" class="v2-fields__reset">Back to default</button></div>';
+    box.addEventListener('change', e => {
+        const k = e.target.dataset.key; if (!k) return;
+        fieldState[k] = e.target.checked;
+        localStorage.setItem(FIELDS_KEY, JSON.stringify(fieldState));
+        applyFields();
+    });
+    box.querySelector('.v2-fields__reset').addEventListener('click', () => {
+        fieldState = {}; localStorage.removeItem(FIELDS_KEY); applyFields();
+        box.querySelectorAll('input[data-key]').forEach(i => { i.checked = isOn(CARD_FIELDS.find(f => f.key === i.dataset.key)); });
+    });
+    document.addEventListener('click', e => { if (!box.contains(e.target)) box.open = false; });
+    return box;
+}
+const fieldsMenu = buildFieldsMenu();
+function placeFieldsMenu() {
+    if (fieldsMenu.isConnected) return;
+    const expand = pageEl.querySelector('.dt-toolbar-btn .fa-expand-alt, .dt-toolbar-btn .fa-compress-alt');
+    if (expand) expand.closest('.dt-toolbar-btn').after(fieldsMenu);
+}
+applyFields();
+new MutationObserver(placeFieldsMenu).observe(pageEl, { childList: true, subtree: true });
+placeFieldsMenu();
+</script>
+{% endblock %}

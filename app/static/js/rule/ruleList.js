@@ -145,6 +145,8 @@ export default {
         // rules that already have a Rulezy (Rule Analysis) report. Off by
         // default so every other RuleList consumer is unaffected.
         showRulezyFilter:   { type: Boolean,          default: false },
+        // how many CVE / ATT&CK chips a card shows before "+N" (the v2 page shows them all)
+        cardChipsMax:       { type: Number,           default: 3 },
         canVote:            { type: Boolean,          default: false },
         canFavorite:        { type: Boolean,          default: false },
         canEdit:            { type: Boolean,          default: false },
@@ -700,6 +702,11 @@ export default {
                                 <span class="text-muted opacity-50">|</span>
                             </template>
                             <small class="text-muted">{{ fromNow(rule.last_modif) }}</small>
+                            <!-- v2 interface only (hidden in the classic one, shown by css/v2/rule/rule_list.css): the quality score by the date -->
+                            <small v-if="rule.quality_score !== null && rule.quality_score !== undefined" class="rl-meta-score-v2 d-none"
+                                   :class="qualityBadgeClass(rule.quality_score)" :title="'Quality score: ' + rule.quality_score">
+                                <i class="fa-solid fa-gauge-high"></i>{{ Math.round(rule.quality_score) }}
+                            </small>
                         </div>
                     </div>
 
@@ -822,14 +829,14 @@ export default {
 
                     <!-- CVEs -->
                     <div data-tour="rl-card-cves" v-if="colVisible.cves" class="mb-2" @click.stop>
-                        <vulnerability-displays-list object-type="rule" :object-id="rule.id" :max-visible="3"
+                        <vulnerability-displays-list object-type="rule" :object-id="rule.id" :max-visible="cardChipsMax"
                             :initial-vulnerabilities="rule.cves || []">
                         </vulnerability-displays-list>
                     </div>
 
                     <!-- ATT&CK techniques -->
                     <div data-tour="rl-card-attack" v-if="colVisible.attacks && rule.attacks && rule.attacks.length" class="mb-2" @click.stop>
-                        <attack-display-list :initial-attacks="rule.attacks" :max-visible="3"></attack-display-list>
+                        <attack-display-list :initial-attacks="rule.attacks" :max-visible="cardChipsMax"></attack-display-list>
                     </div>
 
                     <!-- Platforms (Windows, Linux, AWS…): logo, colour and details (Windows · Sysmon…) -->
@@ -992,6 +999,18 @@ export default {
                                         <a class="dropdown-item rounded-2" :href="ruleHref(rule)">
                                             <i class="fas fa-eye me-2 text-muted"></i>View Detail
                                         </a>
+                                    </li>
+                                    <!-- v2 interface only (hidden in the classic one, shown by css/v2/rule/rule_list.css):
+                                         the footer's show-content and favorite buttons, moved into this menu -->
+                                    <li class="rl-menu-v2 d-none">
+                                        <button class="dropdown-item rounded-2" @click="toggleExpand(rule)">
+                                            <i class="me-2 text-muted" :class="expandedIds.has(rule.id) ? 'fas fa-eye-slash' : 'fas fa-code'"></i>{{ expandedIds.has(rule.id) ? 'Hide the rule' : 'Show the whole rule' }}
+                                        </button>
+                                    </li>
+                                    <li v-if="canFavorite" class="rl-menu-v2 d-none">
+                                        <button class="dropdown-item rounded-2" @click="handleFavorite(rule)">
+                                            <i class="fa-star me-2" :class="rule.is_favorited ? 'fas text-warning' : 'far text-muted'"></i>{{ rule.is_favorited ? 'Remove from favorites' : 'Add to favorites' }}
+                                        </button>
                                     </li>
                                     <li v-for="act in extraRowActions" :key="act.key">
                                         <button class="dropdown-item rounded-2" @click="$emit('row-action', { action: act.key, rule })">

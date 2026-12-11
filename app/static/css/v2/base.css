@@ -1,0 +1,22 @@
+/* Rulezet v2 — base layout. Only loaded by templates/v2/base_v2.html. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--v2-bg); color: var(--v2-text); font: 14px/1.5 var(--v2-font); }
+a { color: inherit; text-decoration: none; }
+
+.v2-main { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+.v2-page-title { font-size: 1.6rem; font-weight: 700; margin: 0 0 .25rem; letter-spacing: -.01em; }
+.v2-page-sub { color: var(--v2-muted); margin: 0 0 1.5rem; }
+
+.v2-btn {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .45rem .9rem; border-radius: 8px; border: 1px solid var(--v2-border);
+    background: var(--v2-surface); color: var(--v2-text); font: 500 13px var(--v2-font); cursor: pointer;
+}
+.v2-btn:hover { border-color: var(--v2-muted); }
+.v2-btn:disabled { opacity: .45; cursor: default; }
+
+/* classic variable names, for the shared components used in v2 pages (GlobalSearch…) */
+:root {
+    --text-color: var(--v2-text); --subtle-text-color: var(--v2-muted);
+    --card-bg-color: var(--v2-surface); --border-color: var(--v2-border); --light-bg-color: var(--v2-bg);
+}

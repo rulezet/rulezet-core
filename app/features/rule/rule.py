@@ -29,6 +29,7 @@ from . import rule_core as RuleModel
 from ..bundle import bundle_core as BundleModel
 from .rule_from_github.import_rule import session_class as SessionModel
 from app.core.utils.activity_log import log_activity
+from app.features.ui.ui_core import render_ui
 from .rule_from_github.update_rule import update_class as UpdateModel
 from .utils.similar_rules import similarity_class as SimilarityModel
 from ..account import account_core as AccountModel
@@ -295,7 +296,7 @@ def rules_list() -> render_template:
     url_filters = request.args.to_dict()
 
 
-    return render_template("rule/rules_list.html", url_filters=url_filters)
+    return render_ui("rule/rules_list.html", url_filters=url_filters)
 
 
 @rule_blueprint.route("/formats", methods=['GET'])

@@ -1,0 +1,598 @@
+/* Rulezet v2 — rule index: the classic RuleList (js/rule/ruleList.js), restyled.
+   Scoped to .v2-rules: the classic page is untouched. The card's parts are put
+   in reading order with CSS `order` (the markup stays the classic one). */
+
+/* ── top section: the classic search + toolbar, sticky under the v2 bar ── */
+.v2-rules .rl-sticky { top: 72px !important; }
+
+/* ── cards: same language as the v2 menu and header — flat surface, fine border,
+   Space Mono title, the header tile's offset shadow when hovered ── */
+.v2-rules .rl-rule-card {
+    background: var(--card-bg-color) !important; border: 1px solid var(--border-color) !important; border-radius: 12px !important;
+    box-shadow: none !important; margin-bottom: 1.1rem !important; transform: none !important; overflow: hidden;
+    transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.v2-rules .rl-rule-card:hover {
+    border-color: #1d4ed8 !important; box-shadow: 5px 5px 0 rgba(29, 78, 216, .18) !important; transform: translate(-2px, -2px) !important;
+}
+.v2-rules .rl-rule-card .card-watermark-list,
+.v2-rules .rl-rule-card .premium-accent-line { display: none; }
+.v2-rules .rl-rule-card > .card-body { padding: 1.15rem 1.3rem 0 !important; }
+
+/* order: title · code · description · coverage · tags · details · actions */
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-title"]     { order: 1; }
+.v2-rules .rl-rule-card > .card-body > .rl-card-preview,
+.v2-rules .rl-rule-card > .card-body > .rl-card-content                { order: 2; }
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-desc"]      { order: 3; }
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-cves"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-platforms"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-malware"]   { order: 4; }
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-tags"]      { order: 5; }
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-meta"]      { order: 6; }
+.v2-rules .rl-rule-card > .card-body > :last-child                     { order: 7; }
+
+/* title: Space Mono like the page title, dark, blue on hover */
+.v2-rules .rl-rule-card h5 { margin-bottom: 0 !important; }
+.v2-rules .rl-rule-card .custom-rule-link {
+    font-family: 'Space Mono', ui-monospace, monospace !important; font-size: 1.02rem !important; font-weight: 700 !important;
+    letter-spacing: -.01em; line-height: 1.4; border-left: 0 !important; padding-left: 0 !important; color: var(--text-color) !important;
+}
+.v2-rules .rl-rule-card .custom-rule-link:hover { color: #1d4ed8 !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-title"] { margin-bottom: .75rem !important; padding-right: 8rem; }
+.v2-rules .rl-rule-card [data-tour="rl-card-title"] .mt-2 { margin-top: .3rem !important; font-size: .78rem; }
+
+/* code: the main block, framed like the menu panels */
+.v2-rules .rl-card-preview .cv-header { display: none; }
+.v2-rules .rl-card-preview, .v2-rules .rl-card-content {
+    border: 1px solid var(--border-color); border-radius: 10px; margin-bottom: .8rem !important; overflow: hidden; background: var(--card-bg-color);
+}
+.v2-rules .rl-card-preview__more { color: #1d4ed8 !important; }
+
+.v2-rules .rl-card-desc { color: var(--subtle-text-color); font-size: .88rem; line-height: 1.55; margin: 0 0 .65rem !important; -webkit-line-clamp: 2 !important; }
+
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"],
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"],
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"] { zoom: .9; margin-bottom: .45rem !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] { zoom: .85; margin: .1rem 0 .6rem !important; }
+
+/* details: one line, items split by thin dots, mono for the values */
+.v2-rules .rl-card-meta { border: 0 !important; padding: 0 !important; margin: 0 0 .2rem !important; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 0 !important; font-size: .76rem; }
+.v2-rules .rl-card-meta .rl-meta-item { display: inline-flex; align-items: center; gap: .35rem; max-width: 380px; color: var(--subtle-text-color) !important; opacity: 1 !important; }
+.v2-rules .rl-card-meta .rl-meta-item + .rl-meta-item::before { content: "·"; margin: 0 .6rem; opacity: .6; }
+.v2-rules .rl-card-meta .rl-meta-item i { color: var(--subtle-text-color) !important; font-size: .7rem; }
+.v2-rules .rl-card-meta .rl-meta-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-rules .rl-meta-item--uuid { display: none !important; }
+
+/* actions: a plain line under a fine border */
+.v2-rules .rl-rule-card .border-top.mt-auto {
+    margin: .75rem -1.3rem 0 !important; padding: .5rem 1.3rem !important; border-top: 1px solid var(--border-color) !important; background: transparent;
+}
+.v2-rules .rl-rule-card .btn-group.rounded-pill,
+.v2-rules .rl-rule-card .home-btn.rounded-circle { box-shadow: none !important; }
+.v2-rules .rl-rule-card .home-btn.rounded-circle { border-color: var(--border-color) !important; }
+
+@media (max-width: 640px) {
+    .v2-rules .rl-rule-card > .card-body { padding: 1rem .95rem 0 !important; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-title"] { padding-right: 0; }
+    .v2-rules .rl-rule-card .border-top.mt-auto { margin: .6rem -.95rem 0 !important; padding: .5rem .95rem !important; }
+}
+
+/* ── cards, round 2: the rule itself is the hero ──────────────────────────
+   a dark editor-like code panel, the title above it, then one quiet line
+   (description), small tags; the rest lives on the rule page */
+.v2-rules .rl-rule-card [data-tour="rl-card-meta"],
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"],
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"],
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] .rz-role-chip--owner,
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] .rz-role-chip--admin { display: none !important; }
+
+.v2-rules .rl-rule-card [data-tour="rl-card-title"] { margin-bottom: .7rem !important; }
+
+/* the code panel: light, framed, a touch of tint so it reads as the rule */
+.v2-rules .rl-card-preview { background: var(--light-bg-color) !important; border: 1px solid var(--border-color) !important; border-radius: 10px; }
+.v2-rules .rl-card-preview:hover { box-shadow: 0 0 0 2px rgba(29, 78, 216, .35); }
+
+/* description: one line */
+.v2-rules .rl-card-desc { -webkit-line-clamp: 1 !important; margin-bottom: .55rem !important; }
+
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] { zoom: 1; margin: 0 0 .6rem !important; }
+
+/* ── round 3: no hover, the format on a left rail (the card's identity), one line of chips ── */
+.v2-rules .rl-rule-card, .v2-rules .rl-rule-card:hover {
+    transform: none !important; box-shadow: none !important; border-color: var(--border-color) !important; transition: none !important;
+}
+.v2-rules .rl-card-preview:hover { box-shadow: none !important; }
+/* the rail: the format first, then the other badges, stacked on the left */
+.v2-rules .rl-rule-card { padding-left: var(--v2-rail, 150px); }
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] {
+    left: 0 !important; right: auto !important; top: 0 !important; bottom: 0 !important; width: var(--v2-rail, 150px);
+    margin: 0 !important; padding: 1.1rem .75rem; flex-direction: column; align-items: flex-start; gap: .45rem !important;
+    background: var(--light-bg-color); border-right: 1px solid var(--border-color);
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] > * { order: 2; max-width: 100%; }
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] > .fmt-chip,
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] > :has(.fmt-chip) { order: 1; zoom: 1.08; }
+.v2-rules .rl-rule-card [data-tour="rl-card-title"] { padding-right: 0 !important; }
+.v2-rules .rl-rule-card .border-top.mt-auto { border-radius: 0; }
+/* chips: ATT&CK and tags each on one line, cut at the card's edge */
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"] { margin-bottom: .35rem !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"] > *, .v2-rules .rl-rule-card [data-tour="rl-card-cves"] > * { flex-wrap: nowrap !important; overflow: hidden; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] { margin-bottom: .5rem !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .d-flex.flex-wrap { flex-wrap: nowrap !important; overflow: hidden; gap: .35rem !important;
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper { flex: none; }
+@media (max-width: 640px) {
+    .v2-rules .rl-rule-card { padding-left: 0; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-badges"] { position: static !important; width: auto; flex-direction: row; padding: .6rem .95rem; border-right: 0; border-bottom: 1px solid var(--border-color); }
+}
+
+/* footer: votes on the left, then the score, the ⋮ menu on the right;
+   show-content and favorite live in that menu (li.rl-menu-v2 in ruleList.js) */
+.v2-rules .rl-rule-card [data-tour="rl-card-collapse"],
+.v2-rules .rl-rule-card [data-tour="rl-card-favorite"] { display: none !important; }
+.v2-rules .rl-rule-card .rl-menu-v2 { display: list-item !important; }
+.v2-rules .rl-rule-card .border-top.mt-auto { justify-content: flex-start !important; gap: .75rem; padding-top: .45rem !important; padding-bottom: .45rem !important; }
+.v2-rules .rl-rule-card .border-top.mt-auto > .d-flex:last-child { margin-left: auto; }
+.v2-rules .rl-rule-card [data-tour="rl-card-votes"] { border-color: var(--border-color) !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-votes"] .btn { padding: .15rem .65rem !important; font-size: .78rem; }
+.v2-rules .rl-rule-card [data-tour="rl-card-more"] > .btn { border-color: transparent !important; background: transparent !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-more"] > .btn:hover { background: var(--light-bg-color) !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-more"] .dropdown-menu { border: 1px solid var(--border-color) !important; font-size: .85rem; }
+
+/* ── display controls (sort, view, columns, expand, per page): quiet, text-like ── */
+.v2-rules .rl-toolbar-right { gap: .15rem !important; }
+.v2-rules .rl-toolbar-right .rl-sort-select,
+.v2-rules .rl-toolbar-right .dt-toolbar-btn,
+.v2-rules .rl-per-page select {
+    border: 0 !important; background-color: transparent !important; box-shadow: none !important;
+    color: var(--subtle-text-color) !important; font-size: .8rem !important; font-weight: 500 !important; height: 30px;
+}
+.v2-rules .rl-toolbar-right .dt-toolbar-btn:hover,
+.v2-rules .rl-toolbar-right .rl-sort-select:hover { color: var(--text-color) !important; background-color: var(--light-bg-color) !important; }
+.v2-rules .rl-toolbar-right .dt-toolbar-btn--active { color: #1d4ed8 !important; }
+.v2-rules .dt-view-toggle { border: 0 !important; background: transparent !important; box-shadow: none !important; gap: 0; }
+.v2-rules .dt-view-toggle .dt-view-btn {
+    border: 0 !important; background: transparent !important; color: var(--subtle-text-color) !important;
+    width: 30px; height: 30px; border-radius: 7px !important; font-size: .78rem; box-shadow: none !important;
+}
+.v2-rules .dt-view-toggle .dt-view-btn:hover { background: var(--light-bg-color) !important; color: var(--text-color) !important; }
+.v2-rules .dt-view-toggle .dt-view-btn--active { color: #1d4ed8 !important; background: rgba(29, 78, 216, .08) !important; }
+.v2-rules .rl-per-page { font-size: .78rem; color: var(--subtle-text-color); opacity: .85; }
+.v2-rules .rl-footer { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.v2-rules .rl-footer-info { font-size: .78rem; color: var(--subtle-text-color); }
+
+/* ── table view: one clean sheet, quiet header, compact even rows ── */
+.v2-rules .rl-table-wrap {
+    border: 1px solid var(--border-color) !important; border-radius: 12px !important; overflow: auto;
+    background: var(--card-bg-color); box-shadow: none !important;
+}
+.v2-rules .rl-table-wrap .dt-table { font-size: .85rem; border-collapse: separate; border-spacing: 0; }
+.v2-rules .rl-table-wrap .dt-thead th, .v2-rules .rl-table-wrap thead th {
+    background: var(--light-bg-color) !important; color: var(--subtle-text-color) !important;
+    font-size: .68rem !important; font-weight: 600 !important; letter-spacing: .06em;
+    padding: .6rem .75rem !important; border-bottom: 1px solid var(--border-color) !important; white-space: nowrap;
+}
+.v2-rules .rl-table-wrap tbody td {
+    padding: .55rem .75rem !important; vertical-align: middle !important;
+    border-bottom: 1px solid var(--border-color) !important; border-top: 0 !important;
+}
+.v2-rules .rl-table-wrap tbody tr:last-child td { border-bottom: 0 !important; }
+.v2-rules .rl-table-wrap tbody tr:hover td { background: rgba(29, 78, 216, .035) !important; }
+/* first column: the title, readable, never squeezed */
+.v2-rules .rl-table-wrap tbody td:first-child, .v2-rules .rl-table-wrap tbody td:first-child a { font-weight: 600; color: var(--text-color); }
+/* chips in cells: smaller and side by side, so a row stays one line high */
+.v2-rules .rl-table-wrap td .tag-display-container,
+.v2-rules .rl-table-wrap td .vdl-list,
+.v2-rules .rl-table-wrap td .adl-list,
+.v2-rules .rl-table-wrap td .rl-platforms { zoom: .78; }
+.v2-rules .rl-table-wrap td .tag-display-container > .d-flex,
+.v2-rules .rl-table-wrap td .tag-display-container .d-flex.flex-wrap { flex-direction: row !important; flex-wrap: wrap !important; gap: .25rem !important; }
+.v2-rules .rl-table-wrap td .tag-split { margin-bottom: 0 !important; }
+/* empty cells: a faint dash */
+.v2-rules .rl-table-wrap td { color: var(--text-color); }
+.v2-rules .rl-table-wrap td:has(.tag-display-container) { min-width: 210px; }
+.v2-rules .rl-table-wrap td:has(.adl-list), .v2-rules .rl-table-wrap td:has(attack-display-list) { min-width: 200px; }
+.v2-rules .rl-table-wrap tbody td:first-child { min-width: 230px; }
+
+/* ── round 4: the actions (votes, score, ⋮) move into the left rail, under the format ── */
+@media (min-width: 641px) {
+    .v2-rules .rl-rule-card { min-height: 190px; }
+    .v2-rules .rl-rule-card > .card-body { padding-bottom: 1rem !important; position: static !important; z-index: auto !important; }
+    .v2-rules .rl-rule-card .border-top.mt-auto {
+        position: absolute; left: 0; bottom: 0; width: var(--v2-rail, 150px); z-index: 3;
+        margin: 0 !important; padding: .9rem .75rem !important; border-top: 0 !important; background: transparent !important;
+        display: flex !important; flex-direction: column; align-items: flex-start !important; justify-content: flex-end !important; gap: .5rem;
+    }
+    .v2-rules .rl-rule-card .border-top.mt-auto > .d-flex:last-child { margin-left: 0; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] { background: var(--card-bg-color); }
+}
+
+/* ── round 5: the footer laid over the whole card, its pieces placed one by one:
+   votes + score at the bottom of the left rail, the ⋮ menu top right ── */
+@media (min-width: 641px) {
+    .v2-rules .rl-rule-card .border-top.mt-auto {
+        top: 0; right: 0; width: auto !important; padding: 0 !important; display: block !important; pointer-events: none;
+    }
+    .v2-rules .rl-rule-card .border-top.mt-auto > * { pointer-events: auto; }
+    .v2-rules .rl-rule-card .border-top.mt-auto > .d-flex:last-child { position: static; }
+    /* ⋮ top right */
+    .v2-rules .rl-rule-card [data-tour="rl-card-more"] { position: absolute; top: .8rem; right: .8rem; }
+    /* votes: two quiet counters, no pill */
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] {
+        position: absolute; left: .75rem; bottom: 2.6rem; background: transparent !important; border: 0 !important; box-shadow: none !important; gap: .1rem;
+    }
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .btn {
+        padding: .15rem .4rem !important; border: 0 !important; border-radius: 6px !important; background: transparent !important;
+        color: var(--subtle-text-color); font-size: .8rem; font-weight: 600;
+    }
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .btn:hover { background: var(--card-bg-color) !important; color: #1d4ed8; }
+    /* score: a small labelled figure */
+    .v2-rules .rl-rule-card .border-top.mt-auto > .badge {
+        position: absolute; left: .75rem; bottom: .9rem; background: transparent !important; color: var(--subtle-text-color) !important;
+        padding: .15rem .4rem; font-size: .74rem !important; font-weight: 600; border: 0;
+    }
+    .v2-rules .rl-rule-card .border-top.mt-auto > .badge::after { content: " quality"; font-weight: 400; opacity: .8; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-title"] { padding-right: 2.5rem !important; }
+}
+
+/* ── round 6: the score by the date, cleaner like buttons ── */
+.v2-rules .rl-rule-card .border-top.mt-auto > .badge { display: none !important; }
+.v2-rules .rl-rule-card .rl-meta-score-v2 {
+    display: inline-flex !important; align-items: center; gap: .3rem; padding: .1rem .45rem; border-radius: 6px; margin-left: .25rem;
+    font-size: .72rem; font-weight: 600; line-height: 1.4;
+}
+@media (min-width: 641px) {
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] {
+        bottom: .9rem; display: inline-flex !important; gap: 0; overflow: hidden;
+        background: var(--card-bg-color) !important; border: 1px solid var(--border-color) !important; border-radius: 8px !important;
+    }
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .btn {
+        border-radius: 0 !important; padding: .25rem .6rem !important; font-size: .78rem; color: var(--text-color);
+    }
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .btn + .btn { border-left: 1px solid var(--border-color) !important; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .btn i { color: var(--subtle-text-color); font-size: .72rem; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .btn:hover { background: var(--light-bg-color) !important; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .rl-vote-btn--active-up i,
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .rl-vote-btn--active-up { color: #1d4ed8 !important; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .rl-vote-btn--active-down i,
+    .v2-rules .rl-rule-card [data-tour="rl-card-votes"] .rl-vote-btn--active-down { color: #dc3545 !important; }
+}
+
+/* ── round 7: more description, fewer tags, TLP/PAP clear not shown ── */
+.v2-rules .rl-card-desc { -webkit-line-clamp: 3 !important; }
+/* tlp:clear and pap:clear are on almost every rule: not listed with the tags */
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper:has(.tag-right[title="tlp:clear" i]),
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper:has(.tag-right[title="pap:clear" i]) { display: none !important; }
+
+/* ── round 8: CVE · ATT&CK · tags as three labelled rows, one neutral chip style ──
+   each row: a small mono label on the left, then plain chips (white, fine border, dark text) */
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:has(.vdl-chip),
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]:has(.tag-wrapper) {
+    display: flex !important; align-items: center; gap: .6rem; zoom: 1 !important; margin: 0 0 .4rem !important; min-width: 0;
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:not(:has(.vdl-chip)) { display: none !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]::before {
+    flex: none; width: 3.6rem; font: 700 .6rem 'Space Mono', ui-monospace, monospace; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--subtle-text-color);
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before   { content: "CVE"; }
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"]::before { content: "ATT&CK"; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]::before   { content: "Tags"; }
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"] > *,
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"] > *,
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] > * { min-width: 0; flex: 1; }
+.v2-rules .rl-rule-card .adl-root, .v2-rules .rl-rule-card .vulnerability-display-container .d-flex.flex-wrap {
+    display: flex !important; flex-wrap: nowrap !important; gap: .35rem !important; overflow: hidden;
+}
+
+/* one chip look for all three */
+/* ids in mono */
+/* ATT&CK / CVE keep their own colours; only their size is aligned on the tags */
+.v2-rules .rl-rule-card .adl-chip, .v2-rules .rl-rule-card .adl-more, .v2-rules .rl-rule-card .vdl-chip {
+    flex: none; height: 22px; min-height: 0 !important; padding: 0 .5rem !important; border-radius: 6px !important;
+    box-shadow: none !important; transform: none !important; font-size: .72rem !important;
+}
+.v2-rules .rl-rule-card .adl-tid, .v2-rules .rl-rule-card .vdl-chip-label { font-family: 'Space Mono', ui-monospace, monospace !important; font-weight: 700; }
+.v2-rules .rl-rule-card .adl-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-rules .rl-rule-card .vdl-chip-icon { display: none !important; }
+.v2-rules .rl-rule-card .vdl-chip-label .opacity-75 { opacity: 1 !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .d-flex.flex-wrap > .btn { height: 22px; padding: 0 .5rem !important; box-shadow: none !important; }
+/* fixes: CVE chip at its own width; no "Tags" row when only tlp/pap clear (hidden) are left */
+.v2-rules .rl-rule-card .vdl-item { flex: none !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]:not(:has(.tag-wrapper:not(:has(.tag-right[title="tlp:clear" i])):not(:has(.tag-right[title="pap:clear" i])))) { display: none !important; }
+
+/* ── favorite: back on the card, a star next to the like / dislike buttons (not in the ⋮ menu) ── */
+.v2-rules .rl-rule-card .rl-menu-v2:has(.fa-star) { display: none !important; }
+@media (min-width: 641px) {
+    .v2-rules .rl-rule-card [data-tour="rl-card-favorite"] {
+        display: inline-flex !important; position: absolute; bottom: .9rem; left: calc(var(--v2-rail, 150px) - .75rem - 27px);
+        width: 27px !important; height: 27px !important; border-radius: 8px !important;
+        border: 1px solid var(--border-color) !important; background: var(--card-bg-color) !important; box-shadow: none !important;
+        font-size: .72rem; color: var(--subtle-text-color);
+    }
+    .v2-rules .rl-rule-card [data-tour="rl-card-favorite"]:hover { background: var(--light-bg-color) !important; }
+}
+@media (max-width: 640px) { .v2-rules .rl-rule-card [data-tour="rl-card-favorite"] { display: inline-flex !important; } }
+
+/* ── round 9: ⋮ bottom right, ★ top right, "Owner" back in the rail when the rule is mine ── */
+@media (min-width: 641px) {
+    .v2-rules .rl-rule-card [data-tour="rl-card-more"] { top: auto; bottom: .8rem; right: .8rem; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-favorite"] { bottom: auto; top: .8rem; left: auto; right: .8rem; border-color: transparent !important; background: transparent !important; font-size: .9rem; }
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] .rz-role-chip--owner {
+    display: inline-flex !important; order: 3; align-items: center; gap: .3rem; padding: .12rem .5rem; border-radius: 6px;
+    background: var(--card-bg-color); border: 1px solid var(--border-color); color: #198754; font-size: .7rem; font-weight: 600; box-shadow: none;
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] .rz-role-chip--owner .rz-role-chip__icon { background: none; color: #198754; width: auto; height: auto; }
+
+/* ── round 10: colours back, kept soft ──
+   ATT&CK and CVE chips: their own colours again (per tactic / per severity), only the size stays unified;
+   tags: a pale tint of the tag's colour, its dot in full colour, the text dark */
+
+/* ── round 11: classic colours everywhere; ATT&CK shows only the technique id (name on hover) ── */
+.v2-rules .rl-rule-card .adl-sep, .v2-rules .rl-rule-card .adl-name { display: none !important; }
+.v2-rules .rl-rule-card .adl-chip { padding: 0 .45rem !important; }
+
+/* ── round 12: CVE / ATT&CK / tags as one block — stacked rows on a light panel, labels aligned ── */
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:has(.vdl-chip),
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]:has(.tag-wrapper) {
+    background: var(--light-bg-color); padding: .4rem .65rem; margin: 0 0 2px !important; border-radius: 4px; gap: .75rem;
+}
+/* the panel's rounded ends: first row after the description, last row before the end */
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:has(.vdl-chip) { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:not(:has(.vdl-chip)) ~ [data-tour="rl-card-attack"] { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] { border-bottom-left-radius: 9px !important; border-bottom-right-radius: 9px !important; margin-bottom: .2rem !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-desc"] { margin-bottom: .7rem !important; }
+/* labels: an icon + the name, the same column width */
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]::before { width: 4.2rem; color: var(--text-color); opacity: .55; }
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before   { content: "▲ CVE"; }
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"]::before { content: "◆ ATT&CK"; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]::before   { content: "● Tags"; }
+/* room under the panel for the ⋮ button (bottom right) */
+@media (min-width: 641px) { .v2-rules .rl-rule-card > .card-body { padding-bottom: 2.6rem !important; } }
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"] { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:has(.vdl-chip) ~ [data-tour="rl-card-attack"] { border-top-left-radius: 4px; border-top-right-radius: 4px; }
+
+/* ── round 13: tags on one line, each a single pill in the tag's own colour (no dark icon block) ── */
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-display-container,
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-display-container > .d-flex { min-width: 0; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-display-container > .d-flex {
+    flex-wrap: nowrap !important; overflow: hidden; gap: .3rem !important;
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper { flex: none; display: inline-flex !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-left { display: none !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-split { border-radius: 999px; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-right { padding: .16rem .6rem; border-radius: 999px; white-space: nowrap; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-right > span { font-size: .7rem; font-weight: 600 !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-display-container .btn { flex: none; height: 20px; padding: 0 .5rem !important; box-shadow: none !important; font-size: .66rem !important; }
+
+/* ── round 14: ⋮ top right, ★ just left of it, both the same small bordered square ── */
+@media (min-width: 641px) {
+    .v2-rules .rl-rule-card > .card-body { padding-bottom: 1rem !important; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-more"] { top: .8rem; bottom: auto; right: .8rem; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-favorite"] { top: .8rem; right: calc(.8rem + 27px + .35rem); }
+    .v2-rules .rl-rule-card [data-tour="rl-card-more"] > .btn,
+    .v2-rules .rl-rule-card [data-tour="rl-card-favorite"] {
+        width: 27px !important; height: 27px !important; border-radius: 8px !important;
+        border: 1px solid var(--border-color) !important; background: var(--card-bg-color) !important; box-shadow: none !important;
+    }
+    .v2-rules .rl-rule-card [data-tour="rl-card-more"] > .btn i { color: var(--text-color) !important; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-more"] > .btn:hover,
+    .v2-rules .rl-rule-card [data-tour="rl-card-favorite"]:hover { background: var(--light-bg-color) !important; }
+    .v2-rules .rl-rule-card [data-tour="rl-card-title"] { padding-right: 4.5rem !important; }
+}
+
+/* ── round 15: no panel, no labels — CVE, ATT&CK and tags on ONE line under the description,
+   groups split by a thin divider; card border turns softly blue on hover ── */
+.v2-rules .rl-rule-card > .card-body { flex-direction: row !important; flex-wrap: wrap; align-content: flex-start; }
+.v2-rules .rl-rule-card > .card-body > * { flex: 0 0 100%; max-width: 100%; }
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-cves"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-tags"] { flex: 0 1 auto; min-width: 0; }
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:has(.vdl-chip),
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]:has(.tag-wrapper) {
+    background: none !important; padding: 0 !important; margin: 0 0 .25rem !important; border-radius: 0 !important; gap: 0;
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]::before {
+    content: "" !important; width: 1px !important; height: 14px; background: var(--border-color); margin: 0 .6rem; opacity: 1;
+}
+/* no divider in front of the first group */
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before { display: none; }
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:not(:has(.vdl-chip)) + [data-tour="rl-card-attack"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:not(:has(.vdl-chip)) ~ [data-tour="rl-card-attack"]::before { display: none; }
+.v2-rules .rl-rule-card:not(:has([data-tour="rl-card-attack"])):not(:has(.vdl-chip)) [data-tour="rl-card-tags"]::before { display: none; }
+
+/* hover: a soft blue edge */
+.v2-rules .rl-rule-card:hover { border-color: rgba(29, 78, 216, .4) !important; }
+.v2-rules .rl-rule-card { transition: border-color .15s !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .d-flex.flex-wrap { -webkit-mask-image: none !important; mask-image: none !important; }
+
+/* ── round 16: one line, the important things first — CVE · ATT&CK · platforms · malware,
+   then the tags fill what is left on the right; a tag that does not fit is dropped whole (never cut) ── */
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"],
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"] {
+    display: flex !important; align-items: center; flex: 0 1 auto !important; min-width: 0; margin: 0 0 .25rem !important;
+    flex-wrap: nowrap !important; gap: .3rem; zoom: 1 !important;
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"]::before {
+    content: ""; flex: none; width: 1px; height: 14px; background: var(--border-color); margin: 0 .3rem;
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"] .rl-platform,
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"] .rl-platform { flex: none; font-size: .72rem; }
+/* tags: take the rest of the line */
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-tags"] { flex: 1 1 0 !important; min-width: 120px; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-display-container { flex: 1; }
+/* whole tags only: they wrap, and every line after the first is clipped */
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-display-container > .d-flex {
+    flex-wrap: wrap !important; height: 22px; overflow: hidden; align-content: flex-start; align-items: center;
+}
+
+/* ── round 17: user tags (orange, fa-user-tag) not shown on the card;
+   the chips grouped in a bottom section: each group led by a small icon + name, groups split by a divider ── */
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper:has(.fa-user-tag) { display: none !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]:not(:has(.tag-wrapper:not(:has(.fa-user-tag)):not(:has(.tag-right[title="tlp:clear" i])):not(:has(.tag-right[title="pap:clear" i])))) { display: none !important; }
+
+/* the section: a fine line above, a little air */
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-desc"] { margin-bottom: .75rem !important; }
+.v2-rules .rl-rule-card > .card-body::after {
+    content: ""; order: 3; flex: 0 0 100%; height: 0; border-top: 1px dashed var(--border-color); margin: 0 0 .55rem;
+}
+/* each group: icon + label, then its chips */
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]::before {
+    display: inline-block !important; flex: none; width: auto !important; height: auto !important; background: none !important;
+    margin: 0 .45rem 0 0 !important; padding-left: .85rem; border-left: 1px solid var(--border-color);
+    font: 400 .66rem var(--bs-body-font-family); letter-spacing: .02em; color: var(--subtle-text-color); opacity: 1 !important;
+}
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before      { content: "\f188  CVE" !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"]::before    { content: "\f05b  ATT&CK" !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"]::before { content: "\f390  Platforms" !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"]::before   { content: "\f188  Malware" !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]::before      { content: "\f02b  Tags" !important; }
+/* the icon glyph comes from Font Awesome: the label font falls back to it for the private-use code point */
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]::before { font-family: var(--bs-body-font-family), "Font Awesome 7 Free"; font-weight: 900; }
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"], .v2-rules .rl-rule-card [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"], .v2-rules .rl-rule-card [data-tour="rl-card-malware"],
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] { margin-right: .85rem !important; }
+/* the first group of the line: no divider */
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]:not(:has(.vdl-chip)) ~ [data-tour="rl-card-attack"]::before { border-left: 0 !important; padding-left: 0 !important; display: inline-block !important; }
+.v2-rules .rl-rule-card:not(:has([data-tour="rl-card-attack"])):not(:has(.vdl-chip)) [data-tour="rl-card-platforms"]::before { border-left: 0 !important; padding-left: 0 !important; }
+
+/* ── round 18: a bigger, blue title ── */
+.v2-rules .rl-rule-card .custom-rule-link { font-size: 1.18rem !important; color: #1d4ed8 !important; }
+.v2-rules .rl-rule-card .custom-rule-link:hover { color: #1e3a8a !important; text-decoration: underline !important; text-underline-offset: 3px; }
+
+/* ── round 19: on the card, only taxonomy and manual tags (their icon is fa-tag);
+   galaxy tags (galaxy icon, atom by default) and imported rule tags (fa-user-tag) are on the rule page ── */
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper:not(:has(.tag-left .fa-tag)) { display: none !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]:not(:has(.tag-wrapper:has(.tag-left .fa-tag):not(:has(.tag-right[title="tlp:clear" i])):not(:has(.tag-right[title="pap:clear" i])))) { display: none !important; }
+/* (:has cannot be nested: the "empty tags row" test is done on the icon alone) */
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]:not(:has(.tag-left > .fa-tag)) { display: none !important; }
+/* the tags row only when it has a tag to show (class set by v2/rule/rules_list.html) */
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]:not(.v2-has-tags) { display: none !important; }
+
+/* ── round 20: the rail a bit wider, the format chip never overflows it ── */
+.v2-rules { --v2-rail: 150px; }
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] > :has(.fmt-chip),
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] > .fmt-chip { zoom: 1 !important; max-width: 100%; min-width: 0; }
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] .fmt-chip { max-width: 100%; min-width: 0; overflow: hidden; }
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] .fmt-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* no dashed line when the card has nothing to show under it */
+.v2-rules .rl-rule-card:not(:has(.vdl-chip, [data-tour="rl-card-attack"], [data-tour="rl-card-platforms"], [data-tour="rl-card-malware"], .v2-has-tags)) > .card-body::after { display: none; }
+
+/* ── round 21: tags = taxonomy (fa-tag) + manual (no icon, drawn as fa-atom); every chip shown, wrapping if needed ── */
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper:has(.tag-left > .fa-atom) { display: inline-flex !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper:has(.tag-right[title="tlp:clear" i]),
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper:has(.tag-right[title="pap:clear" i]) { display: none !important; }
+.v2-rules .rl-rule-card .adl-root,
+.v2-rules .rl-rule-card .vulnerability-display-container .d-flex.flex-wrap,
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"],
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"] { flex-wrap: wrap !important; overflow: visible !important; row-gap: .3rem !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-display-container > .d-flex { flex-wrap: wrap !important; height: auto !important; overflow: visible !important; row-gap: .3rem !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-display-container > .d-flex > .btn { display: none !important; }
+
+/* ── round 22: every card the same height — the code block and the description keep a fixed size,
+   the chip line keeps one line of room even when empty ── */
+.v2-rules .rl-card-preview { height: 152px; }
+.v2-rules .rl-card-desc { min-height: calc(1.55em * 3); }
+.v2-rules .rl-rule-card { min-height: 0; }
+@media (min-width: 641px) {
+    .v2-rules .rl-rule-card > .card-body { min-height: 382px; }
+}
+
+/* ── round 23: tlp / pap tags shown again ── */
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper:has(.tag-right[title="tlp:clear" i]),
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-wrapper:has(.tag-right[title="pap:clear" i]) { display: inline-flex !important; }
+
+/* ── round 24: the bottom section (CVE · ATT&CK · platforms · malware · tags) on a grey band ──
+   the groups sit edge to edge and grow to fill the line, so their backgrounds make one band */
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-cves"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-platforms"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-malware"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-tags"] {
+    flex-grow: 1 !important; background: var(--light-bg-color) !important;
+    margin: 0 !important; padding: .5rem .75rem !important; align-self: stretch;
+}
+.v2-rules .rl-rule-card > .card-body::after { border-top: 0; margin: 0; }
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-desc"] { margin-bottom: .8rem !important; }
+/* the band: rounded ends */
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-cves"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-attack"] { border-radius: 8px 0 0 8px !important; }
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-cves"]:has(.vdl-chip) ~ [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-platforms"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-malware"] { border-radius: 0 !important; }
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-tags"] { border-radius: 0 8px 8px 0 !important; }
+/* only the tags grow (they close the band on the right); the other groups keep their width */
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-cves"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-platforms"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-malware"] { flex-grow: 0 !important; }
+
+/* ── round 25: "mine" = a crown only, on the author / date line (not in the rail) ── */
+.v2-rules .rl-rule-card [data-tour="rl-card-badges"] .rz-role-chip--owner { display: none !important; }
+.v2-rules .rl-rule-card:has(.rz-role-chip--owner) [data-tour="rl-card-title"] > .mt-2::after {
+    content: "\f521"; font: 900 .8rem "Font Awesome 7 Free"; color: #198754; margin-left: .15rem;
+}
+
+/* ── round 26: card view — the Expand button replaced by "Show on cards" (built in v2/rule/rules_list.html) ── */
+.v2-rules:has(.rl-rule-card) .dt-toolbar-btn:has(> .fa-expand-alt),
+.v2-rules:has(.rl-rule-card) .dt-toolbar-btn:has(> .fa-compress-alt) { display: none !important; }
+.v2-rules:not(:has(.rl-rule-card)) .v2-fields { display: none; }
+.v2-fields { position: relative; }
+.v2-fields > summary { list-style: none; cursor: pointer; }
+.v2-fields > summary::-webkit-details-marker { display: none; }
+.v2-fields__menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 270px; padding: .4rem;
+    background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .12);
+}
+.v2-fields__item { display: flex; align-items: center; gap: .55rem; padding: .38rem .55rem; border-radius: 7px; cursor: pointer; font-size: .83rem; color: var(--text-color); margin: 0; }
+.v2-fields__item:hover { background: var(--light-bg-color); }
+.v2-fields__item input { accent-color: #1d4ed8; margin: 0; }
+.v2-fields__item i { width: 1rem; text-align: center; color: var(--subtle-text-color); font-size: .78rem; }
+.v2-fields__reset { display: block; width: 100%; margin-top: .3rem; padding: .35rem; border: 0; border-top: 1px solid var(--border-color); background: none; font-size: .76rem; color: #1d4ed8; }
+
+/* what the cards show */
+.v2-rules.v2-off-code .rl-card-preview,
+.v2-rules.v2-off-desc .rl-card-desc,
+.v2-rules.v2-off-cves .rl-rule-card [data-tour="rl-card-cves"],
+.v2-rules.v2-off-attack .rl-rule-card [data-tour="rl-card-attack"],
+.v2-rules.v2-off-platforms .rl-rule-card [data-tour="rl-card-platforms"],
+.v2-rules.v2-off-malware .rl-rule-card [data-tour="rl-card-malware"],
+.v2-rules.v2-off-tags .rl-rule-card [data-tour="rl-card-tags"],
+.v2-rules.v2-off-score .rl-rule-card .rl-meta-score-v2,
+.v2-rules.v2-off-votes .rl-rule-card [data-tour="rl-card-votes"] { display: none !important; }
+/* details line (source, license, version, author) and the ids, off by default */
+.v2-rules.v2-on-details .rl-rule-card [data-tour="rl-card-meta"],
+.v2-rules.v2-on-ids .rl-rule-card [data-tour="rl-card-meta"] {
+    display: flex !important; order: 7; margin: .55rem 0 0 !important; flex-wrap: wrap; gap: .25rem 0 !important;
+}
+.v2-rules.v2-on-details:not(.v2-on-ids) .rl-rule-card .rl-meta-item:has(.fa-hashtag),
+.v2-rules.v2-on-details:not(.v2-on-ids) .rl-rule-card .rl-meta-item--uuid { display: none !important; }
+.v2-rules.v2-on-ids:not(.v2-on-details) .rl-rule-card .rl-meta-item:not(.rl-meta-item--uuid):not(:has(.fa-hashtag)) { display: none !important; }
+.v2-rules.v2-on-ids .rl-rule-card .rl-meta-item--uuid { display: inline-flex !important; }
+.v2-rules.v2-on-ids .rl-rule-card .rl-meta-item--uuid span { font-family: 'Space Mono', ui-monospace, monospace; font-size: .72rem; }
+/* without the fixed-height blocks, the card may be shorter */
+.v2-rules.v2-off-code .rl-rule-card > .card-body,
+.v2-rules.v2-off-desc .rl-rule-card > .card-body { min-height: 0; }

@@ -1,0 +1,59 @@
+{# Rulezet v2 — top bar + menu. Included by v2/base_v2.html and, in v2 mode,
+   by the classic base.html in place of sidebar.html, so the v2 menu is on every page.
+   Styles: css/v2/topbar.css (scoped to .v2-top, safe on classic pages). #}
+    <header class="v2-top">
+        <a href="/" class="v2-brand" title="Rulezet home">
+            <img src="{{ url_for('static', filename='image/logo.png') }}" alt="Rulezet">
+        </a>
+        <button class="v2-icon-btn v2-burger" type="button" aria-label="Menu" aria-controls="v2-menu"
+                onclick="document.body.classList.toggle('v2m-open'); this.querySelector('i').className = document.body.classList.contains('v2m-open') ? 'fa-solid fa-xmark' : 'fa-solid fa-bars'">
+            <i class="fa-solid fa-bars"></i></button>
+        {% include 'v2/_menu.html' %}
+        {# same global search as the classic menu (components/GlobalSearch.js) #}
+        <div class="v2-search" id="v2-search-app">
+            <global-search :pages="pages" :is-authenticated="authed" :is-admin="admin"></global-search>
+        </div>
+        <div class="v2-top-actions">
+            {% if current_user.is_authenticated %}
+            <a href="/rule/create_rule" class="v2-btn v2-btn--primary"><i class="fa-solid fa-plus"></i> <span>New rule</span></a>
+            <a href="/notifications/" class="v2-icon-btn" title="Notifications"><i class="fa-regular fa-bell"></i></a>
+            <a href="/messages/" class="v2-icon-btn" title="Messages"><i class="fa-regular fa-envelope"></i></a>
+            <details class="v2-user">
+                <summary class="v2-avatar" title="{{ current_user.first_name }}">{{ (current_user.first_name or '?')[:1] | upper }}</summary>
+                <div class="v2-user-menu">
+                    <div class="v2-user-name">{{ current_user.first_name }} {{ current_user.last_name }}</div>
+                    <a href="/account/"><i class="fa-regular fa-user fa-fw"></i> Profile</a>
+                    <a href="/alert/"><i class="fa-regular fa-bell fa-fw"></i> Alerts</a>
+                    <a href="/settings"><i class="fa-solid fa-gear fa-fw"></i> Settings</a>
+                    <a href="/ui/switch/classic"><i class="fa-solid fa-clock-rotate-left fa-fw"></i> Classic interface</a>
+                    <a href="/account/logout" class="is-danger"><i class="fa-solid fa-right-from-bracket fa-fw"></i> Log out</a>
+                </div>
+            </details>
+            {% else %}
+            <a href="/account/login" class="v2-btn">Sign in</a>
+            <a href="/account/register" class="v2-btn v2-btn--primary">Register</a>
+            <a href="/ui/switch/classic" class="v2-icon-btn" title="Classic interface"><i class="fa-solid fa-clock-rotate-left"></i></a>
+            {% endif %}
+        </div>
+    </header>
+    <script type="module">
+        import GlobalSearch from '/static/js/components/GlobalSearch.js'
+        Vue.createApp({
+            delimiters: ['[[', ']]'],
+            components: { GlobalSearch },
+            setup: () => ({
+                pages: {% include 'macros/nav_pages.html' %},
+                authed: {{ current_user.is_authenticated | tojson }},
+                admin: {{ (current_user.is_authenticated and current_user.is_admin()) | tojson }},
+            }),
+        }).mount('#v2-search-app')
+    </script>
+    <script>
+        // menu: open on click too (touch), close on outside click / Escape
+        document.addEventListener('click', e => {
+            const m = e.target.closest('.v2m-menu')
+            document.querySelectorAll('.v2m-menu.is-open').forEach(x => x !== m && x.classList.remove('is-open'))
+            if (m && e.target.closest('.v2m-top')) m.classList.toggle('is-open')
+        })
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.v2m-menu.is-open').forEach(x => x.classList.remove('is-open')) })
+    </script>

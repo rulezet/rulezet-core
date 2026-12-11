@@ -73,6 +73,9 @@
     <link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/core.css') }}">
     <link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/components/confirm-dialog.css') }}">
     <link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/base/sidebar.css') }}">
+    {% if ui_mode == 'v2' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/topbar.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/v2/page.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/v2/tags.css') }}">{% endif %}
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/components/global-search.css') }}">
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/base/toaster.css') }}">
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/components/badge-popover.css') }}">
@@ -147,12 +150,17 @@
     })();
     </script>
 
+    {% if ui_mode == 'v2' %}
+    {# Rulezet v2 menu on every page (app/features/ui, docs/design/ui_v2.md) #}
+    {% include 'v2/_topbar.html' %}
+    {% else %}
     {% include 'sidebar.html' %}
 
     <!-- Collapsible nav: floating tab to restore hidden navbar -->
     <div class="nav-peek-tab" id="navPeekTab">
         <i class="fas fa-chevron-down"></i> Navigation
     </div>
+    {% endif %}
 
     <script>
     document.addEventListener('DOMContentLoaded', function() {

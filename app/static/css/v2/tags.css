@@ -1,0 +1,6 @@
+/* v2 tags — the classic tag component (singleTagDisplay.js, .tag-split) with its own colours,
+   only made more compact: smaller text and padding, a lighter shadow. v2 mode only. */
+.tag-split { font-size: .72rem; font-weight: 700; border-radius: 6px; box-shadow: none !important; margin-bottom: 0; }
+.tag-left { padding: .18rem .4rem; }
+.tag-left i, .tag-left svg { font-size: .66rem !important; }
+.tag-right { padding: .18rem .45rem; }
