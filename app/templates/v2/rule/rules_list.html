@@ -38,6 +38,10 @@
         :show-rulezy-filter="false"
         :card-chips-max="999"
         :chips-add-to-filter="true"
+        :default-hidden-columns="['description', 'editor']"
+        :table-chips-max="6"
+        :markdown-descriptions="true"
+        :actions-bar="true"
         :current-user-is-authenticated="{{ current_user.is_authenticated | tojson }}"
         :csrf-token="csrfToken"
         :sync-url="true"
@@ -95,6 +99,14 @@ function markTagRows() {
         const shown = [...row.querySelectorAll('.tag-wrapper')].some(w =>
             w.querySelector('.tag-left > .fa-tag, .tag-left > .fa-atom') && !HIDDEN_TAGS.has((w.querySelector('.tag-right')?.title || '').toLowerCase()));
         row.classList.toggle('v2-has-tags', shown);
+    });
+    // table: a tags cell whose tags are all left out (tlp / pap clear, imported) shows "—" like the other columns
+    document.querySelectorAll('.v2-rules .rl-table-wrap td .tag-display-container').forEach(box => {
+        const shown = [...box.querySelectorAll('.tag-wrapper')].some(w => {
+            const name = (w.querySelector('.tag-right')?.title || '').toLowerCase();
+            return !w.querySelector('.tag-left > .fa-user-tag') && name !== 'tlp:clear' && name !== 'pap:clear';
+        });
+        box.closest('td').classList.toggle('v2-tags-empty', !shown);
     });
 }
 let markQueued = false;

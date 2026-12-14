@@ -164,38 +164,64 @@
 .v2-rules .rl-footer { border: 0 !important; background: transparent !important; box-shadow: none !important; }
 .v2-rules .rl-footer-info { font-size: .78rem; color: var(--subtle-text-color); }
 
-/* ── table view: one clean sheet, quiet header, compact even rows ── */
+/* ── table view: one sheet in the cards' language — quiet header, the title in blue Space Mono,
+   chips as on the cards (ATT&CK ids, compact tags), every row the same rhythm; wide tables scroll inside ── */
 .v2-rules .rl-table-wrap {
-    border: 1px solid var(--border-color) !important; border-radius: 12px !important; overflow: auto;
-    background: var(--card-bg-color); box-shadow: none !important;
+    border: 1px solid var(--border-color) !important; border-radius: 12px !important; overflow-x: auto !important;
+    background: var(--card-bg-color) !important; box-shadow: none !important;
 }
-.v2-rules .rl-table-wrap .dt-table { font-size: .85rem; border-collapse: separate; border-spacing: 0; }
-.v2-rules .rl-table-wrap .dt-thead th, .v2-rules .rl-table-wrap thead th {
-    background: var(--light-bg-color) !important; color: var(--subtle-text-color) !important;
-    font-size: .68rem !important; font-weight: 600 !important; letter-spacing: .06em;
-    padding: .6rem .75rem !important; border-bottom: 1px solid var(--border-color) !important; white-space: nowrap;
+.v2-rules .rl-table-wrap .dt-table { width: 100%; font-size: .84rem; border-collapse: separate; border-spacing: 0; }
+.v2-rules .rl-table-wrap thead th {
+    background: var(--light-bg-color) !important; color: var(--subtle-text-color) !important; white-space: nowrap;
+    font: 600 .66rem var(--bs-body-font-family) !important; text-transform: uppercase; letter-spacing: .06em;
+    padding: .65rem .8rem !important; border-bottom: 1px solid var(--border-color) !important; width: auto !important;
 }
 .v2-rules .rl-table-wrap tbody td {
-    padding: .55rem .75rem !important; vertical-align: middle !important;
-    border-bottom: 1px solid var(--border-color) !important; border-top: 0 !important;
+    padding: .7rem .8rem !important; vertical-align: middle !important; color: var(--text-color);
+    border-bottom: 1px solid var(--border-color) !important; background: var(--card-bg-color);
 }
 .v2-rules .rl-table-wrap tbody tr:last-child td { border-bottom: 0 !important; }
-.v2-rules .rl-table-wrap tbody tr:hover td { background: rgba(29, 78, 216, .035) !important; }
-/* first column: the title, readable, never squeezed */
-.v2-rules .rl-table-wrap tbody td:first-child, .v2-rules .rl-table-wrap tbody td:first-child a { font-weight: 600; color: var(--text-color); }
-/* chips in cells: smaller and side by side, so a row stays one line high */
-.v2-rules .rl-table-wrap td .tag-display-container,
-.v2-rules .rl-table-wrap td .vdl-list,
-.v2-rules .rl-table-wrap td .adl-list,
-.v2-rules .rl-table-wrap td .rl-platforms { zoom: .78; }
-.v2-rules .rl-table-wrap td .tag-display-container > .d-flex,
-.v2-rules .rl-table-wrap td .tag-display-container .d-flex.flex-wrap { flex-direction: row !important; flex-wrap: wrap !important; gap: .25rem !important; }
-.v2-rules .rl-table-wrap td .tag-split { margin-bottom: 0 !important; }
-/* empty cells: a faint dash */
-.v2-rules .rl-table-wrap td { color: var(--text-color); }
-.v2-rules .rl-table-wrap td:has(.tag-display-container) { min-width: 210px; }
-.v2-rules .rl-table-wrap td:has(.adl-list), .v2-rules .rl-table-wrap td:has(attack-display-list) { min-width: 200px; }
-.v2-rules .rl-table-wrap tbody td:first-child { min-width: 230px; }
+.v2-rules .rl-table-wrap tbody tr:hover td { background: var(--light-bg-color) !important; }
+
+/* title: the rule's name, blue, at most two lines */
+.v2-rules .rl-table-wrap td:has(> .dt-rule-title) { min-width: 300px !important; max-width: 460px !important; }
+.v2-rules .rl-table-wrap .dt-rule-title {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    font: 700 .86rem/1.4 'Space Mono', ui-monospace, monospace !important; color: #1d4ed8 !important; text-decoration: none;
+}
+.v2-rules .rl-table-wrap .dt-rule-title:hover { color: #1e3a8a !important; text-decoration: underline; text-underline-offset: 3px; }
+
+/* chips: same look as on the cards */
+.v2-rules .rl-table-wrap td .tag-display-container > .d-flex { flex-wrap: wrap !important; gap: .25rem !important; }
+.v2-rules .rl-table-wrap td .tag-left { display: none !important; }
+.v2-rules .rl-table-wrap td .tag-split { border-radius: 999px; margin: 0 !important; }
+.v2-rules .rl-table-wrap td .tag-right { padding: .14rem .55rem; border-radius: 999px; white-space: nowrap; }
+.v2-rules .rl-table-wrap td .tag-right > span { font-size: .68rem; font-weight: 600 !important; }
+.v2-rules .rl-table-wrap td .tag-wrapper:has(.tag-left > .fa-user-tag) { display: none !important; }
+.v2-rules .rl-table-wrap td .tag-display-container .btn { height: 20px; padding: 0 .45rem !important; font-size: .64rem !important; box-shadow: none !important; }
+.v2-rules .rl-table-wrap td .adl-root { display: flex; flex-wrap: wrap; gap: .25rem; }
+.v2-rules .rl-table-wrap td .adl-sep, .v2-rules .rl-table-wrap td .adl-name { display: none !important; }
+.v2-rules .rl-table-wrap td .adl-chip, .v2-rules .rl-table-wrap td .adl-more, .v2-rules .rl-table-wrap td .vdl-chip {
+    height: 21px; min-height: 0 !important; padding: 0 .45rem !important; border-radius: 6px !important; font-size: .7rem !important; box-shadow: none !important;
+}
+.v2-rules .rl-table-wrap td .adl-tid, .v2-rules .rl-table-wrap td .vdl-chip-label { font-family: 'Space Mono', ui-monospace, monospace !important; font-weight: 700; }
+.v2-rules .rl-table-wrap td .rl-platform { font-size: .72rem; }
+.v2-rules .rl-table-wrap td:has(.tag-display-container) { min-width: 180px; }
+
+/* votes: the cards' small segmented block */
+.v2-rules .rl-table-wrap .rl-vote-row { display: inline-flex; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; gap: 0; }
+.v2-rules .rl-table-wrap .rl-vote-btn { border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: .2rem .5rem !important; font-size: .74rem; color: var(--text-color) !important; }
+.v2-rules .rl-table-wrap .rl-vote-btn + .rl-vote-btn { border-left: 1px solid var(--border-color) !important; }
+.v2-rules .rl-table-wrap .rl-vote-btn i { color: var(--subtle-text-color); font-size: .68rem; }
+.v2-rules .rl-table-wrap .rl-vote-btn--active-up i { color: #1d4ed8; }
+.v2-rules .rl-table-wrap .rl-vote-btn--active-down i { color: #dc3545; }
+
+/* actions: small bordered squares, like the cards' ★ and ⋮ */
+.v2-rules .rl-table-wrap .dt-action-btn {
+    width: 26px; height: 26px; border-radius: 7px !important; border: 1px solid var(--border-color) !important;
+    background: var(--card-bg-color) !important; color: var(--text-color); box-shadow: none !important;
+}
+.v2-rules .rl-table-wrap .dt-action-btn:hover { background: var(--light-bg-color) !important; }
 
 /* ── round 4: the actions (votes, score, ⋮) move into the left rail, under the format ── */
 @media (min-width: 641px) {
@@ -705,3 +731,103 @@
     .v2-rules .rlsk-band { flex-direction: column; }
     .v2-rules .rlsk-group { width: 100% !important; }
 }
+
+/* ── round 32: table — the full title (several lines), tlp / pap clear left out of the cells (room for the real tags) ── */
+.v2-rules .rl-table-wrap td:has(> .dt-rule-title) { min-width: 260px !important; max-width: 380px !important; white-space: normal !important; }
+.v2-rules .rl-table-wrap .dt-rule-title { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; overflow-wrap: anywhere; }
+.v2-rules .rl-table-wrap td .tag-wrapper:has(.tag-right[title="tlp:clear" i]),
+.v2-rules .rl-table-wrap td .tag-wrapper:has(.tag-right[title="pap:clear" i]) { display: none !important; }
+.v2-rules .rl-table-wrap td:has(.tag-display-container) { min-width: 200px; max-width: 280px; }
+.v2-rules .rl-table-wrap td .rl-platforms { display: flex; flex-wrap: wrap; gap: .25rem; }
+.v2-rules .rlsk-row { padding: .8rem 1.1rem; }
+
+/* ── round 33: table — a line between the columns; an empty tags cell shows "—" like the others ── */
+.v2-rules .rl-table-wrap thead th + th,
+.v2-rules .rl-table-wrap tbody td + td { border-left: 1px solid var(--border-color) !important; }
+.v2-rules .rl-table-wrap td.v2-tags-empty .tag-display-container { display: none !important; }
+.v2-rules .rl-table-wrap td.v2-tags-empty::after { content: "—"; color: var(--subtle-text-color); font-size: .875em; }
+
+/* ── round 34: markdown descriptions on the cards (bold, code, lists, links), clamped to the same 3-line box ── */
+.v2-rules .rl-card-desc--md { position: relative; max-height: calc(1.55em * 3); min-height: calc(1.55em * 3); overflow: hidden; line-height: 1.55; }
+.v2-rules .rl-card-desc--md > :first-child { margin-top: 0; }
+.v2-rules .rl-card-desc--md p, .v2-rules .rl-card-desc--md ul, .v2-rules .rl-card-desc--md ol { margin: 0 0 .25em; }
+.v2-rules .rl-card-desc--md ul, .v2-rules .rl-card-desc--md ol { padding-left: 1.2em; }
+.v2-rules .rl-card-desc--md h1, .v2-rules .rl-card-desc--md h2, .v2-rules .rl-card-desc--md h3,
+.v2-rules .rl-card-desc--md h4, .v2-rules .rl-card-desc--md h5, .v2-rules .rl-card-desc--md h6 { font-size: 1em; font-weight: 700; margin: 0 0 .15em; }
+.v2-rules .rl-card-desc--md strong { color: var(--text-color); font-weight: 650; }
+.v2-rules .rl-card-desc--md code { font: .86em 'Space Mono', ui-monospace, monospace; background: var(--light-bg-color); border: 1px solid var(--border-color); border-radius: 4px; padding: 0 .3em; color: var(--text-color); }
+.v2-rules .rl-card-desc--md pre { display: none; }
+.v2-rules .rl-card-desc--md a { color: #1d4ed8; }
+.v2-rules .rl-card-desc--md::after { content: ""; position: absolute; right: 0; bottom: 0; width: 30%; height: 1.55em; background: linear-gradient(90deg, transparent, var(--card-bg-color)); }
+@media (max-width: 640px) { .v2-rules .rl-card-desc--md { min-height: 0; } }
+
+/* ── round 35: Export / Bundle + "Alert me" (ruleList prop actionsBar, shown once a filter is set):
+   one quiet bar — a line saying what it does, then the two actions as compact outlined buttons ── */
+.v2-rules .rl-actions-bar {
+    display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: 0 0 1rem !important;
+    padding: .5rem .55rem .5rem 1rem !important; border: 1px dashed rgba(29, 78, 216, .35) !important; border-radius: 10px !important;
+    background: rgba(29, 78, 216, .035) !important;
+}
+.v2-rules .rl-actions-bar__text { flex: 1; min-width: 200px; font-size: .8rem; color: var(--subtle-text-color); }
+.v2-rules .rl-actions-bar__text i { color: #1d4ed8; margin-right: .3rem; font-size: .72rem; }
+.v2-rules .rl-actions-bar .export-action-container { padding: 0 !important; border: 0 !important; background: none !important; }
+.v2-rules .rl-actions-bar__alert,
+.v2-rules .rl-actions-bar .export-action-container > .btn {
+    display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .85rem !important; font-size: .8rem !important; font-weight: 600 !important;
+    border-radius: 8px !important; background: var(--card-bg-color) !important; color: #1d4ed8 !important;
+    border: 1px solid #1d4ed8 !important; box-shadow: none !important; text-decoration: none; white-space: nowrap;
+}
+.v2-rules .rl-actions-bar .export-action-container > .btn i { margin: 0 !important; }
+.v2-rules .rl-actions-bar__alert:hover,
+.v2-rules .rl-actions-bar .export-action-container > .btn:hover { background: #1d4ed8 !important; color: #fff !important; }
+@media (max-width: 640px) {
+    .v2-rules .rl-actions-bar__text { flex-basis: 100%; }
+    .v2-rules .rl-actions-bar__alert, .v2-rules .rl-actions-bar .export-action-container, .v2-rules .rl-actions-bar .export-action-container > .btn { flex: 1; justify-content: center; }
+}
+
+/* ── round 36: the Export / Bundle modal (#rl-export-modal, teleported to <body>, this file is only on the v2 page)
+   in the page's language: flat sheet, Space Mono title, options as bordered rows with a square icon tile ── */
+#rl-export-modal .modal-content { border-radius: 14px !important; border: 1px solid var(--border-color) !important; box-shadow: 0 24px 60px rgba(15, 23, 42, .18) !important; background: var(--card-bg-color); }
+#rl-export-modal .modal-header { padding: 1.1rem 1.25rem .9rem !important; border-bottom: 1px solid var(--border-color) !important; }
+#rl-export-modal .modal-title { font: 700 1.05rem 'Space Mono', ui-monospace, monospace !important; color: var(--text-color); letter-spacing: -.01em; }
+#rl-export-modal .modal-header .btn-light.rounded-circle {
+    width: 30px; height: 30px; padding: 0; border-radius: 8px !important; border: 1px solid var(--border-color);
+    background: var(--card-bg-color); display: grid; place-items: center; font-size: .8rem;
+}
+#rl-export-modal .modal-body { padding: 1.1rem 1.25rem 1.25rem !important; }
+#rl-export-modal .modal-body > .row > p { text-align: left !important; font-size: .82rem; margin-bottom: .2rem !important; }
+#rl-export-modal .modal-body > .row > p strong { color: #1d4ed8; }
+#rl-export-modal .modal-body > .row { --bs-gutter-y: .55rem; }
+
+/* option rows */
+#rl-export-modal .modal-body .row .border.rounded-4 {
+    border-radius: 10px !important; border-color: var(--border-color) !important; box-shadow: none !important;
+    padding: .8rem .95rem !important; cursor: pointer; transition: border-color .15s, background .15s;
+    position: relative;
+}
+#rl-export-modal .modal-body .row .border.rounded-4:hover { border-color: #1d4ed8 !important; background: rgba(29, 78, 216, .035); }
+#rl-export-modal .modal-body .row .border.rounded-4::after {
+    content: "\f054"; font: 900 .7rem "Font Awesome 7 Free"; color: var(--subtle-text-color);
+    position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); transition: transform .15s, color .15s;
+}
+#rl-export-modal .modal-body .row .border.rounded-4:hover::after { color: #1d4ed8; transform: translate(3px, -50%); }
+#rl-export-modal .modal-body .row .border.rounded-4 h6 { font-size: .9rem !important; font-weight: 700; color: var(--text-color); }
+#rl-export-modal .modal-body .row .border.rounded-4 small { font-size: .76rem; font-style: normal; }
+/* the round icon bubbles become square tiles, like the page header's */
+#rl-export-modal .rounded-circle.p-3 {
+    width: 40px; height: 40px; padding: 0 !important; border-radius: 9px !important; display: grid; place-items: center;
+    background: rgba(29, 78, 216, .08) !important; color: #1d4ed8 !important; border: 1px solid rgba(29, 78, 216, .2);
+}
+#rl-export-modal .rounded-circle.p-3 .fa-lg { font-size: 1rem; }
+#rl-export-modal .bg-success-subtle.rounded-circle.p-3 { background: rgba(22, 163, 74, .08) !important; color: #15803d !important; border-color: rgba(22, 163, 74, .25); }
+/* download formats: the icon in the same square tile */
+#rl-export-modal .modal-body .row .border.rounded-4 > .d-flex > i.fa-lg {
+    width: 40px; height: 40px; flex: none; display: grid; place-items: center; font-size: 1rem;
+    border-radius: 9px; background: var(--light-bg-color); border: 1px solid var(--border-color);
+}
+/* buttons inside (bundle manager) in the v2 blue */
+#rl-export-modal .btn-primary { background: #1d4ed8 !important; border-color: #1d4ed8 !important; border-radius: 8px !important; box-shadow: none !important; }
+#rl-export-modal .btn-primary:hover { background: #1e40af !important; border-color: #1e40af !important; }
+#rl-export-modal .form-control, #rl-export-modal .form-select { border-radius: 8px; }
+#rl-export-modal .modal-body .row .rl-export-option--disabled:hover { border-color: var(--border-color) !important; background: var(--light-bg-color); }
+#rl-export-modal .modal-body .row .rl-export-option--disabled::after { content: "\f023"; }

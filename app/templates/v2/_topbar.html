@@ -19,7 +19,7 @@
             <a href="/notifications/" class="v2-icon-btn" title="Notifications"><i class="fa-regular fa-bell"></i></a>
             <a href="/messages/" class="v2-icon-btn" title="Messages"><i class="fa-regular fa-envelope"></i></a>
             <details class="v2-user">
-                <summary class="v2-avatar" title="{{ current_user.first_name }}">{{ (current_user.first_name or '?')[:1] | upper }}</summary>
+                <summary class="v2-avatar" title="{{ current_user.first_name }}">{% if current_user.profile_picture %}<img src="{{ current_user.get_avatar_url() }}" alt="">{% else %}{{ (current_user.first_name or '?')[:1] | upper }}{% endif %}</summary>
                 <div class="v2-user-menu">
                     <div class="v2-user-name">{{ current_user.first_name }} {{ current_user.last_name }}</div>
                     <a href="/account/"><i class="fa-regular fa-user fa-fw"></i> Profile</a>

@@ -1436,3 +1436,49 @@ body.dark-mode .rfb-logo { color: color-mix(in srgb, var(--brand) 60%, #fff); }
 @media (max-width: 720px) { .rfb-col--kinds { flex-basis: 150px; } .rfb-col--groups { flex-basis: 170px; } .rfb-keys { display: none; } }
 .rfb-img { width: 18px; height: 18px; flex: none; object-fit: contain; }
 .rfb-img--sm { width: 16px; height: 16px; }
+
+/* vote / favorite: waiting for the server, then a short "done" animation
+   - data-pending: clicks ignored until the server answers
+   - data-fx="like": the thumb jumps up, a green ring and sparks burst out
+   - data-fx="dislike": the thumb drops and shakes, a red ring
+   - data-fx="fav": the star spins, grows and turns gold with a burst; "unfav": it shrinks back */
+button[data-pending], button[data-fx] { position: relative; overflow: visible !important; }
+button[data-pending] { cursor: progress; pointer-events: none; }
+
+button[data-fx] > i { display: inline-block; }
+button[data-fx]::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+    border-radius: 50%; pointer-events: none; opacity: 0;
+}
+/* like / dislike: only a "+1" floats up (like) or a "−1" sinks (dislike), in the vote's colour */
+button[data-fx="like"]::after, button[data-fx="dislike"]::after {
+    width: auto; height: auto; margin: 0; left: 50%; border-radius: 0; background: none; border: 0;
+    font: 700 .72rem/1 'Space Mono', ui-monospace, monospace; white-space: nowrap; transform: translateX(-50%);
+}
+button[data-fx="like"]::after    { content: "+1"; top: -2px;  color: #16a34a; animation: rl-float-up .75s ease-out; }
+button[data-fx="dislike"]::after { content: "−1"; top: 70%;   color: #dc3545; animation: rl-float-down .75s ease-out; }
+button[data-fx="fav"] > i     { animation: rl-fav .7s cubic-bezier(.3,1.5,.5,1); color: #f59e0b !important; }
+button[data-fx="fav"]::after  { border: 2px solid #f59e0b; box-shadow: 0 -15px 0 -3px #f59e0b, 14px -5px 0 -3px #fbbf24, 9px 12px 0 -3px #f59e0b, -9px 12px 0 -3px #fbbf24, -14px -5px 0 -3px #f59e0b; animation: rl-burst .7s ease-out; }
+button[data-fx="unfav"] > i   { animation: rl-unfav .45s ease-in-out; }
+
+@keyframes rl-spin    { to { transform: rotate(360deg); } }
+@keyframes rl-breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .5; } }
+@keyframes rl-nod-up   { 0% { transform: none; } 30% { transform: translateY(-4px) rotate(-14deg) scale(1.25); } 60% { transform: translateY(1px) rotate(4deg); } 100% { transform: none; } }
+@keyframes rl-nod-down { 0% { transform: none; } 30% { transform: translateY(4px) rotate(14deg) scale(1.25); } 60% { transform: translateY(-1px) rotate(-4deg); } 100% { transform: none; } }
+@keyframes rl-float-up   { 0% { opacity: 0; transform: translate(-50%, 4px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -18px); } }
+@keyframes rl-float-down { 0% { opacity: 0; transform: translate(-50%, -4px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 16px); } }
+@keyframes rl-like    { 0% { transform: scale(1) rotate(0); } 35% { transform: scale(1.55) rotate(-18deg) translateY(-3px); } 70% { transform: scale(.92) rotate(6deg); } 100% { transform: none; } }
+@keyframes rl-dislike { 0% { transform: none; } 30% { transform: scale(1.4) translateY(3px); } 45% { transform: scale(1.3) translateX(-3px) rotate(-10deg); } 60% { transform: scale(1.2) translateX(3px) rotate(10deg); } 80% { transform: translateX(-1px); } 100% { transform: none; } }
+@keyframes rl-fav     { 0% { transform: scale(1) rotate(0); } 45% { transform: scale(1.7) rotate(144deg); } 75% { transform: scale(.9) rotate(200deg); } 100% { transform: scale(1) rotate(216deg); } }
+@keyframes rl-unfav   { 0% { transform: none; } 50% { transform: scale(.6); opacity: .4; } 100% { transform: none; } }
+@keyframes rl-burst   { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(3.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    button[data-pending]::before, button[data-pending] > i, button[data-fx] > i, button[data-fx]::after { animation: none !important; }
+    button[data-pending] { opacity: .6; }
+}
+/* the floating number / burst must leave its button: the vote groups stop clipping while a button animates */
+[data-tour="rl-card-votes"]:has(button[data-fx], button[data-pending]),
+.rl-vote-row:has(button[data-fx], button[data-pending]) { overflow: visible !important; }
+
+/* Export / Bundle modal: "Add to Bundle" over the limit (setting bundle.export_limit) */
+.rl-export-option--disabled { opacity: .55; cursor: not-allowed !important; background: var(--light-bg-color); }

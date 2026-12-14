@@ -64,6 +64,7 @@ import UserChip                 from '/static/js/components/UserChip.js'
 import CodeViewer               from '/static/js/components/code-viewer.js'
 import RuleExportAction         from '/static/js/rule/ruleExportAction.js'
 import { create_message }       from '/static/js/toaster.js'
+import { renderMarkdown, hardenUserHtml } from '/static/js/sanitize.js'
 import ReportModal              from '/static/js/components/ReportModal.js'
 import IssueReport, { openIssueReport } from '/static/js/components/issue-report.js'
 import MultiAttackFilter        from '/static/js/attack/multiAttackFilter.js'
@@ -169,6 +170,14 @@ export default {
         syncUrl:            { type: Boolean,          default: true },
         confirmDisabled:    { type: Boolean,          default: false },
         hiddenColumns:      { type: Array,            default: () => [] },
+        // table columns off by default but still offered in the Columns picker (the v2 page passes some)
+        defaultHiddenColumns: { type: Array,          default: () => [] },
+        // how many tag / CVE / ATT&CK chips a table cell shows before "+N"
+        tableChipsMax:      { type: Number,           default: 2 },
+        // card descriptions rendered as markdown (marked + DOMPurify, sanitize.js) — the v2 page turns it on
+        markdownDescriptions: { type: Boolean,        default: false },
+        // Export / Bundle and "Alert me" in one bar (the v2 page); off = the classic two rows
+        actionsBar:         { type: Boolean,          default: false },
         draggable:          { type: Boolean,          default: false },
         showStatus:         { type: Boolean,          default: false },
         // Opt-in, page-local extension: when true, each `rule` item is expected to
@@ -489,7 +498,15 @@ export default {
 
 
             <!-- ── Export / Bundle — visible only when at least one filter is active ── -->
-            <div data-tour="rl-fp-export" v-if="showExport && hasActiveFilters" class="rl-fp-export-row">
+            <div data-tour="rl-fp-export" v-if="showExport && hasActiveFilters" class="rl-fp-export-row"
+                 :class="{ 'rl-actions-bar': actionsBar }">
+                <span v-if="actionsBar" class="rl-actions-bar__text">
+                    <i class="fa-solid fa-filter"></i> These results can be downloaded, turned into a bundle or followed
+                </span>
+                <a v-if="actionsBar && showAlertButton && currentUserIsAuthenticated && mode === 'read' && alertUrl"
+                   :href="alertUrl" class="rl-actions-bar__alert">
+                    <i class="fa-solid fa-bell"></i> Alert me for this search
+                </a>
                 <rule-export-action
                     :search-query="search"
                     :sort-by="sortKey"
@@ -510,7 +527,8 @@ export default {
         </template>
 
         <!-- ── "Alert me" — turn the current filters into a saved alert ── -->
-        <div v-if="showAlertButton && currentUserIsAuthenticated && mode === 'read' && alertUrl"
+        <div v-if="showAlertButton && currentUserIsAuthenticated && mode === 'read' && alertUrl
+                    && !(actionsBar && showFilters && showExport && hasActiveFilters)"
              class="rl-alert-row">
             <span class="rl-alert-hint">
                 <i class="fa-solid fa-satellite-dish me-1"></i>Want to hear about new rules like these?
@@ -569,7 +587,7 @@ export default {
                 <span class="visually-hidden">Loading…</span>
             </div>
             <!-- v2 interface only (hidden in the classic one, shown by css/v2/rule/rule_list.css instead of the spinner):
-                 10 placeholder cards / rows shaped like the real ones -->
+                 10 placeholder cards / 30 rows shaped like the real ones -->
             <div class="rlsk d-none" aria-hidden="true">
                 <template v-if="viewMode === 'card'">
                     <div v-for="n in 10" :key="n" class="rlsk-card">
@@ -591,7 +609,7 @@ export default {
                     </div>
                 </template>
                 <div v-else class="rlsk-table">
-                    <div v-for="n in 10" :key="n" class="rlsk-row">
+                    <div v-for="n in 30" :key="n" class="rlsk-row">
                         <span class="rlsk-b" style="width:18px"></span>
                         <span class="rlsk-b" :style="{ width: (25 + (n * 11) % 25) + '%' }"></span>
                         <span class="rlsk-b" style="width:70px"></span>
@@ -744,7 +762,7 @@ export default {
                             </a>
                         </h5>
                         <div class="d-flex align-items-center gap-2 mt-2">
-                            <template v-if="colVisible.editor">
+                            <template v-if="cardShows('editor')">
                                 <user-chip
                                     :user-id="rule.user_id"
                                     :username="rule.editor"
@@ -851,7 +869,10 @@ export default {
                     </div>
 
                     <!-- Description -->
-                    <p data-tour="rl-card-desc" class="rl-card-desc mb-2"
+                    <div v-if="markdownDescriptions && rule.description && descHtml[rule.id] !== undefined"
+                         data-tour="rl-card-desc" class="rl-card-desc rl-card-desc--md mb-2"
+                         v-html="highlightHtml(descHtml[rule.id])"></div>
+                    <p v-else data-tour="rl-card-desc" class="rl-card-desc mb-2"
                        style="-webkit-line-clamp:3;-webkit-box-orient:vertical;display:-webkit-box;overflow:hidden;">
                         <span v-html="highlight(rule.description || 'No description.')"></span>
                     </p>
@@ -988,13 +1009,13 @@ export default {
                     <!-- Metadata strip -->
                     <div data-tour="rl-card-meta" class="rl-card-meta">
                         <span class="rl-meta-item rl-meta-item--source" :title="chipsAddToFilter && rule.source ? 'Add to filter: ' + rule.source : rule.source"
-                              :class="{ 'rl-meta-item--filter': chipsAddToFilter && rule.source }" @click.stop="chipsAddToFilter && addToFilter('sources', rule.source)">
+                              :class="{ 'rl-meta-item--filter': chipsAddToFilter && rule.source }" @click="chipsAddToFilter && ($event.stopPropagation(), addToFilter('sources', rule.source))">
                             <i class="fas fa-link"></i>
                             <span>{{ rule.source || '—' }}</span>
                         </span>
                         <span class="rl-meta-item" :class="{ 'rl-meta-item--filter': chipsAddToFilter && rule.license && rule.license !== 'Unknown' }"
                               :title="chipsAddToFilter && rule.license && rule.license !== 'Unknown' ? 'Add to filter: ' + rule.license : null"
-                              @click.stop="chipsAddToFilter && rule.license !== 'Unknown' && addToFilter('licenses', rule.license)">
+                              @click="chipsAddToFilter && ($event.stopPropagation(), rule.license !== 'Unknown' && addToFilter('licenses', rule.license))">
                             <i class="fas fa-scale-balanced"></i>
                             <span>{{ rule.license && rule.license !== 'Unknown' ? rule.license : 'No license' }}</span>
                         </span>
@@ -1004,7 +1025,7 @@ export default {
                         </span>
                         <span v-if="rule.author && rule.author !== 'Unknown'" class="rl-meta-item rl-meta-item--author"
                               :class="{ 'rl-meta-item--filter': chipsAddToFilter }" :title="chipsAddToFilter ? 'Add to filter: ' + rule.author : null"
-                              @click.stop="chipsAddToFilter && addToFilter('authors', rule.author)">
+                              @click="chipsAddToFilter && ($event.stopPropagation(), addToFilter('authors', rule.author))">
                             <i class="fas fa-user"></i>
                             <span>{{ rule.author }}</span>
                         </span>
@@ -1028,13 +1049,13 @@ export default {
 
                         <!-- Votes -->
                         <div data-tour="rl-card-votes" v-if="colVisible.votes" class="btn-group shadow-sm border rounded-pill overflow-hidden">
-                            <button @click="handleVote('up', rule)"
+                            <button @click="handleVote('up', rule)" :data-pending="rule._votePending === 'up' ? 'vote' : null" :data-fx="rule._voteFx === 'up' ? 'like' : null" :aria-busy="rule._votePending === 'up' || null\"
                                     class="btn btn-sm px-3 border-0 border-end border-light shadow-none btn-animate home-btn"
                                     :class="{ 'rl-vote-disabled': !canVote, 'rl-vote-btn--active-up': rule.user_vote === 'up' }"
                                     :title="canVote ? 'Upvote' : 'Login to vote'">
                                 <i class="fas fa-thumbs-up me-1"></i>{{ rule.vote_up }}
                             </button>
-                            <button @click="handleVote('down', rule)"
+                            <button @click="handleVote('down', rule)" :data-pending="rule._votePending === 'down' ? 'vote' : null" :data-fx="rule._voteFx === 'down' ? 'dislike' : null" :aria-busy="rule._votePending === 'down' || null\"
                                     class="btn btn-sm px-3 border-0 shadow-none btn-animate home-btn"
                                     :class="{ 'rl-vote-disabled': !canVote, 'rl-vote-btn--active-down': rule.user_vote === 'down' }"
                                     :title="canVote ? 'Downvote' : 'Login to vote'">
@@ -1062,7 +1083,7 @@ export default {
 
                             <!-- Favorite -->
                             <button data-tour="rl-card-favorite" v-if="canFavorite"
-                                    @click="handleFavorite(rule)"
+                                    @click="handleFavorite(rule)" :data-pending="rule._favPending ? 'fav' : null" :data-fx="rule._favFx || null" :aria-busy="rule._favPending || null"
                                     class="btn btn-sm rounded-circle shadow-sm p-0 d-flex align-items-center justify-content-center home-btn"
                                     style="width:32px;height:32px;border:1px solid #eee;"
                                     title="Add to favorites">
@@ -1090,7 +1111,7 @@ export default {
                                         </a>
                                     </li>
                                     <li v-if="canFavorite" class="rl-menu-v2 d-none">
-                                        <button class="dropdown-item rounded-2" @click="handleFavorite(rule)">
+                                        <button class="dropdown-item rounded-2" @click="handleFavorite(rule)" :data-pending="rule._favPending ? 'fav' : null" :data-fx="rule._favFx || null" :aria-busy="rule._favPending || null">
                                             <i class="fa-star me-2" :class="rule.is_favorited ? 'fas text-warning' : 'far text-muted'"></i>{{ rule.is_favorited ? 'Remove from favorites' : 'Add to favorites' }}
                                         </button>
                                     </li>
@@ -1376,7 +1397,7 @@ export default {
 
                             <td v-show="colVisible.tags" class="dt-td">
                                 <tags-displays-list data-no-row-toggle v-if="rule.tags && rule.tags.length"
-                                    object-type="rule" :object-id="rule.id" :max-visible="2"
+                                    object-type="rule" :object-id="rule.id" :max-visible="tableChipsMax"
                                     :initial-tags="rule.tags">
                                 </tags-displays-list>
                                 <span v-else class="text-muted small">—</span>
@@ -1384,7 +1405,7 @@ export default {
 
                             <td v-show="colVisible.cves" class="dt-td">
                                 <vulnerability-displays-list data-no-row-toggle v-if="rule.cves && rule.cves.length"
-                                    object-type="rule" :object-id="rule.id" :max-visible="2"
+                                    object-type="rule" :object-id="rule.id" :max-visible="tableChipsMax"
                                     :initial-vulnerabilities="rule.cves">
                                 </vulnerability-displays-list>
                                 <span v-else class="text-muted small">—</span>
@@ -1393,7 +1414,7 @@ export default {
                             <td v-show="colVisible.attacks" class="dt-td">
                                 <attack-display-list data-no-row-toggle
                                     :initial-attacks="rule.attacks || []"
-                                    :max-visible="2">
+                                    :max-visible="tableChipsMax">
                                 </attack-display-list>
                             </td>
 
@@ -1478,14 +1499,14 @@ export default {
                                     <button class="rl-vote-btn rl-vote-btn--up"
                                             :class="{ 'rl-vote-disabled': !canVote, 'rl-vote-btn--active-up': rule.user_vote === 'up' }"
                                             :title="canVote ? 'Upvote' : 'Login to vote'"
-                                            @click.stop="handleVote('up', rule)">
+                                            @click.stop="handleVote('up', rule)" :data-pending="rule._votePending === 'up' ? 'vote' : null" :data-fx="rule._voteFx === 'up' ? 'like' : null" :aria-busy="rule._votePending === 'up' || null\">
                                         <i class="fas fa-thumbs-up"></i>
                                         <span>{{ rule.vote_up }}</span>
                                     </button>
                                     <button class="rl-vote-btn rl-vote-btn--down"
                                             :class="{ 'rl-vote-disabled': !canVote, 'rl-vote-btn--active-down': rule.user_vote === 'down' }"
                                             :title="canVote ? 'Downvote' : 'Login to vote'"
-                                            @click.stop="handleVote('down', rule)">
+                                            @click.stop="handleVote('down', rule)" :data-pending="rule._votePending === 'down' ? 'vote' : null" :data-fx="rule._voteFx === 'down' ? 'dislike' : null" :aria-busy="rule._votePending === 'down' || null\">
                                         <i class="fas fa-thumbs-down"></i>
                                         <span>{{ rule.vote_down }}</span>
                                     </button>
@@ -1515,7 +1536,7 @@ export default {
                                             class="dt-action-btn"
                                             :class="{ 'rl-fav-active': rule.is_favorited }"
                                             :title="rule.is_favorited ? 'Remove from favorites' : 'Add to favorites'"
-                                            @click.stop="handleFavorite(rule)">
+                                            @click.stop="handleFavorite(rule)" :data-pending="rule._favPending ? 'fav' : null" :data-fx="rule._favFx || null" :aria-busy="rule._favPending || null">
                                         <i class="fa-star" :class="rule.is_favorited ? 'fas' : 'far'"></i>
                                     </button>
 
@@ -2017,7 +2038,11 @@ export default {
         // sorted by creation date, searched by UUID / ID or restricted to given ids
         const HIDDEN_BY_DEFAULT = ['id', 'created']
         const colVisible = Vue.reactive(Object.fromEntries(TOGGLEABLE_COLS.map(c =>
-            [c.key, !props.hiddenColumns.includes(c.key) && !HIDDEN_BY_DEFAULT.includes(c.key)])))
+            [c.key, !props.hiddenColumns.includes(c.key) && !HIDDEN_BY_DEFAULT.includes(c.key) && !props.defaultHiddenColumns.includes(c.key)])))
+        // the cards follow the column choice, except the columns only the table hides by default (defaultHiddenColumns)
+        function cardShows(key) {
+            return colVisible[key] || (props.defaultHiddenColumns.includes(key) && !props.hiddenColumns.includes(key))
+        }
         function toggleColumn(key) { colVisible[key] = !colVisible[key] }
         // What the search box holds looks like a rule id (a number) or a UUID (hex groups, even partial):
         // the ID column shows, with the matching UUID under the id.
@@ -2613,10 +2638,19 @@ export default {
             chipMenu.value = { title, items, style: { position: 'fixed', left: left + 'px', top: (r.bottom + 6) + 'px', zIndex: 2000, minWidth: '240px' } }
         }
         function runChipMenuItem(it) { chipMenu.value = null; if (!it.disabled && it.run) it.run() }
+        // the menu's listeners only where it can open (prop chipsAddToFilter), removed with the list
         const _closeChipMenu = () => { chipMenu.value = null }
-        document.addEventListener('click', _closeChipMenu)
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') _closeChipMenu() })
-        window.addEventListener('scroll', _closeChipMenu, { passive: true })
+        const _escChipMenu = e => { if (e.key === 'Escape') _closeChipMenu() }
+        if (props.chipsAddToFilter) {
+            document.addEventListener('click', _closeChipMenu)
+            document.addEventListener('keydown', _escChipMenu)
+            window.addEventListener('scroll', _closeChipMenu, { passive: true })
+            onUnmounted(() => {
+                document.removeEventListener('click', _closeChipMenu)
+                document.removeEventListener('keydown', _escChipMenu)
+                window.removeEventListener('scroll', _closeChipMenu)
+            })
+        }
 
         function filterByFormat(fmt) {
             if (!fmt || ruleType.value === fmt) return
@@ -2839,35 +2873,61 @@ export default {
         // ── Vote / favorite ───────────────────────────────────────────────
         function _csrf() { return document.getElementById('csrf_token')?.value ?? '' }
 
+        // Votes and favorites: the button pulses while the server answers (data-pending), a second click
+        // meanwhile is ignored, and a toast says what happened (or that it failed).
+        // the "done" animation (data-fx) plays once, then the attribute goes away
+        function _fx(rule, key, value) {
+            rule[key] = null
+            if (!value) return
+            requestAnimationFrame(() => { rule[key] = value; setTimeout(() => { if (rule[key] === value) rule[key] = null }, 750) })
+        }
         async function handleVote(type, rule) {
-            if (!props.canVote) return
+            if (!props.canVote || rule._votePending) return
+            rule._votePending = type
+            const before = rule.user_vote
             try {
                 const res = await fetch('/rule/vote_rule', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': _csrf() },
                     body: JSON.stringify({ id: rule.id, vote_type: type }),
                 })
+                if (!res.ok) throw new Error(res.status)
                 const data = await res.json()
                 rule.vote_up   = data.vote_up
                 rule.vote_down = data.vote_down
                 rule.user_vote = data.user_vote ?? null
                 emit('vote', { ruleId: rule.id, type })
-            } catch { /* ignore */ }
+                _fx(rule, '_voteFx', rule.user_vote ? type : null)
+                const msg = !rule.user_vote ? 'Vote removed'
+                          : rule.user_vote === 'up' ? (before === 'down' ? 'Vote changed to a like' : 'Liked')
+                          : (before === 'up' ? 'Vote changed to a dislike' : 'Disliked')
+                create_message(msg, 'success-subtle')
+            } catch {
+                create_message('The vote could not be saved, try again.', 'danger-subtle')
+            } finally {
+                rule._votePending = null
+            }
         }
 
         async function handleFavorite(rule) {
-            if (!props.canFavorite) return
+            if (!props.canFavorite || rule._favPending) return
+            rule._favPending = true
             try {
                 const res = await fetch(`/rule/favorite/${rule.id}`, {
                     method: 'POST',
                     headers: { 'X-CSRFToken': _csrf() },
                 })
                 const data = await res.json()
-                if (res.ok) {
-                    rule.is_favorited = data.is_favorited
-                    emit('favorite', { ruleId: rule.id, isFavorited: data.is_favorited })
-                }
-            } catch { /* ignore */ }
+                if (!res.ok) throw new Error(res.status)
+                rule.is_favorited = data.is_favorited
+                emit('favorite', { ruleId: rule.id, isFavorited: data.is_favorited })
+                _fx(rule, '_favFx', data.is_favorited ? 'fav' : 'unfav')
+                create_message(data.is_favorited ? 'Added to your favorites' : 'Removed from your favorites', 'success-subtle')
+            } catch {
+                create_message('The favorite could not be saved, try again.', 'danger-subtle')
+            } finally {
+                rule._favPending = false
+            }
         }
 
         // ── Bulk ──────────────────────────────────────────────────────────
@@ -3004,6 +3064,25 @@ export default {
         })
 
         // ── Search highlight ──────────────────────────────────────────────
+        // ── Markdown descriptions (prop markdownDescriptions): rendered once per description, sanitized ──
+        const descHtml = reactive({})
+        const _descSrc = {}
+        async function _renderDescs(list) {
+            for (const r of list || []) {
+                if (!r.description || _descSrc[r.id] === r.description) continue
+                _descSrc[r.id] = r.description
+                try { descHtml[r.id] = hardenUserHtml(await renderMarkdown(r.description)) }
+                catch { delete descHtml[r.id] }
+            }
+        }
+        if (props.markdownDescriptions) watch(items, l => _renderDescs(l), { immediate: true })
+        // the search term marked in rendered HTML: only in the text between tags
+        function highlightHtml(html) {
+            const q = search.value.trim()
+            if (!html || !q || q.length < 2) return html
+            const re = new RegExp(_esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+            return html.replace(/>([^<]+)</g, (all, txt) => '>' + txt.replace(re, m => `<mark class="rl-highlight">${m}</mark>`) + '<')
+        }
         function highlight(text) {
             if (!text) return ''
             const q = search.value.trim()
@@ -3213,6 +3292,8 @@ export default {
         const createIssue = (rule) => openIssueReport('/rule/' + rule.id + '/issue_report')
 
         return {
+            cardShows,
+            descHtml, highlightHtml,
             createIssue, previewOf,
             searchIdKind,
             orgOwners, hasOrgBadge, filterByOrgBadge,

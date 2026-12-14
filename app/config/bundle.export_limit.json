@@ -1,0 +1,7 @@
+{
+    "label": "Bundle from a rule list — max rules",
+    "category": "Bundles",
+    "description": "The most rules the Export / Bundle action of a rule list (ruleExportAction.js) can put in a bundle at once. Above it, \"Add to Bundle\" is disabled and says why; downloading stays possible.",
+    "public": true,
+    "value": 200
+}

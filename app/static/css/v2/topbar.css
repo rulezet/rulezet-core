@@ -162,3 +162,6 @@ body:has(> .v2-top) { padding-top: 72px; }
 /* the classic theme paints .btn-primary directly: same deeper blue, forced */
 .btn-primary:not(:hover):not(:active) { background-color: #1d4ed8 !important; border-color: #1d4ed8 !important; }
 .btn-primary:hover { background-color: #1e40af !important; border-color: #1e40af !important; }
+.v2-avatar { overflow: hidden; cursor: pointer; list-style: none; }
+.v2-avatar::-webkit-details-marker { display: none; }
+.v2-avatar > img { width: 100%; height: 100%; object-fit: cover; display: block; }

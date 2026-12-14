@@ -89,7 +89,9 @@ const RuleExportAction = {
     },
     delimiters: ['[[', ']]'],
     setup(props) {
-        const MAX_LIMIT = 200;
+        // the limit is the setting bundle.export_limit (app/config/bundle.export_limit.json), 200 until it is read
+        const MAX_LIMIT = Vue.ref(200);
+        loadExportLimit().then(n => { MAX_LIMIT.value = n });
         const isProcessing = Vue.ref(false);
         const currentView = Vue.ref('main');
 
@@ -98,7 +100,7 @@ const RuleExportAction = {
         const hasIdSelection = Vue.computed(() => !!(props.ruleIds && props.ruleIds.length));
         // For the limit check: when specific IDs are selected use that count, else totalRules
         const effectiveCount = Vue.computed(() => hasIdSelection.value ? props.ruleIds.length : props.totalRules);
-        const isOverLimit = Vue.computed(() => effectiveCount.value > MAX_LIMIT);
+        const isOverLimit = Vue.computed(() => effectiveCount.value > MAX_LIMIT.value);
         
         const current_user_is_authenticated = Vue.ref(props.currentUserIsAuthenticated);
        
@@ -419,14 +421,21 @@ const RuleExportAction = {
                                 </div>
                                 <template v-if="current_user_is_authenticated === 'True' && !hasIdSelection">
                                     <div class="col-12">
-                                        <div class="p-3 border rounded-4 cursor-pointer transition-all shadow-sm-hover" @click="currentView = 'bundle'">
+                                        <div class="p-3 border rounded-4 transition-all"
+                                             :class="isOverLimit ? 'rl-export-option--disabled' : 'cursor-pointer shadow-sm-hover'"
+                                             :aria-disabled="isOverLimit ? 'true' : null"
+                                             :title="isOverLimit ? 'At most ' + MAX_LIMIT + ' rules can go into a bundle at once — narrow the filters' : null"
+                                             @click="!isOverLimit && (currentView = 'bundle')">
                                             <div class="d-flex align-items-center text-start">
                                                 <div class="bg-success-subtle text-success rounded-circle p-3 me-3">
                                                     <i class="fa-solid fa-box-archive fa-lg"></i>
                                                 </div>
                                                 <div class="flex-grow-1">
                                                     <h6 class="mb-0 fw-bold">Add to Bundle</h6>
-                                                    <small class="text-muted">Save to a new or existing collection</small>
+                                                    <small v-if="isOverLimit" class="text-danger">
+                                                        [[ effectiveCount ]] rules — at most [[ MAX_LIMIT ]] at once, narrow the filters
+                                                    </small>
+                                                    <small v-else class="text-muted">Save to a new or existing collection</small>
                                                 </div>
                                             </div>
                                         </div>
@@ -529,5 +538,17 @@ const RuleExportAction = {
     </div>
     `
 };
+
+// one fetch for the whole page (the component can be on many lists)
+let _limitPromise = null
+function loadExportLimit() {
+    if (!_limitPromise) {
+        _limitPromise = fetch('/api/config/settings/bundle.export_limit')
+            .then(r => (r.ok ? r.json() : null))
+            .then(d => (d && Number(d.value)) || 200)
+            .catch(() => 200)
+    }
+    return _limitPromise
+}
 
 export default RuleExportAction;
