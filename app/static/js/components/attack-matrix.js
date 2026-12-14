@@ -17,12 +17,17 @@ export default defineComponent({
         // gets extra buttons that emit rule-action({ action, rule }) with
         // action = 'list' | 'structure' — the host decides what they do.
         ruleActions:    { type: Boolean, default: false },
+        // Opt-in (v2 ATT&CK page): a click on a technique / a tactic header emits
+        // tech-click({ event, tactic, technique }) / tactic-click({ event, tactic })
+        // instead of navigating — the host opens its own menu.
+        techMenu:       { type: Boolean, default: false },
     },
-    emits: ['rule-action'],
-    setup(props) {
+    emits: ['rule-action', 'tech-click', 'tactic-click'],
+    setup(props, { emit }) {
         const selected = ref(null); // { tactic, technique }
 
-        function selectTechnique(tactic, technique) {
+        function selectTechnique(tactic, technique, event) {
+            if (props.techMenu) { emit('tech-click', { event, tactic, technique }); return; }
             if (props.navigateOnClick) {
                 if (technique.count > 0) {
                     window.location.href = props.techniquePages
@@ -56,6 +61,10 @@ export default defineComponent({
             ];
             const idx = count === 1 ? 0 : count <= 3 ? 1 : count <= 7 ? 2 : count <= 15 ? 3 : 4;
             return stops[idx];
+        }
+        // density level 0 (none) … 5 (16+), as data-level on each chip / legend entry, for themes (css/v2)
+        function techLevel(count) {
+            return !count ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 7 ? 3 : count <= 15 ? 4 : 5;
         }
 
         function techColor(count) {
@@ -125,7 +134,7 @@ export default defineComponent({
 
         return {
             selected, selectTechnique, closePicker,
-            techBg, techColor, tacticHeaderStyle, techUrl,
+            techBg, techColor, techLevel, tacticHeaderStyle, techUrl,
             stats, tactics, visibleTactics, hiddenCount,
             showAllTactics, coveragePct, overallRulePct,
             searchQuery, searchMatchCount,
@@ -185,12 +194,12 @@ export default defineComponent({
         <!-- Legend -->
         <div class="am-legend">
             <span class="am-legend-label">Coverage density:</span>
-            <span class="am-legend-chip" style="background:var(--light-bg-color);color:var(--subtle-text-color);border:1px solid var(--border-color);">Not covered</span>
-            <span class="am-legend-chip" style="background:rgba(13,110,253,.15);color:var(--text-color);">1 rule</span>
-            <span class="am-legend-chip" style="background:rgba(13,110,253,.35);color:var(--text-color);">2–3 rules</span>
-            <span class="am-legend-chip" style="background:rgba(13,110,253,.55);color:var(--text-color);">4–7 rules</span>
-            <span class="am-legend-chip" style="background:rgba(13,110,253,.75);color:#fff;">8–15 rules</span>
-            <span class="am-legend-chip" style="background:#0d6efd;color:#fff;">16+ rules</span>
+            <span class="am-legend-chip" style="background:var(--light-bg-color);color:var(--subtle-text-color);border:1px solid var(--border-color);" data-level="0">Not covered</span>
+            <span class="am-legend-chip" style="background:rgba(13,110,253,.15);color:var(--text-color);" data-level="1">1 rule</span>
+            <span class="am-legend-chip" style="background:rgba(13,110,253,.35);color:var(--text-color);" data-level="2">2–3 rules</span>
+            <span class="am-legend-chip" style="background:rgba(13,110,253,.55);color:var(--text-color);" data-level="3">4–7 rules</span>
+            <span class="am-legend-chip" style="background:rgba(13,110,253,.75);color:#fff;" data-level="4">8–15 rules</span>
+            <span class="am-legend-chip" style="background:#0d6efd;color:#fff;" data-level="5">16+ rules</span>
         </div>
 
         <!-- Search result count -->
@@ -230,7 +239,7 @@ export default defineComponent({
                     :class="{ 'am-col--empty': !tactic.covered, 'am-col--active': selected && selected.tactic.key === tactic.key }">
 
                     <!-- Tactic header -->
-                    <div class="am-col-head" :style="tacticHeaderStyle(tactic)">
+                    <div class="am-col-head" :class="{ 'am-col-head--click': techMenu && tactic.covered }" :style="tacticHeaderStyle(tactic)" @click="techMenu && tactic.covered && $emit('tactic-click', { event: $event, tactic })">
                         <div class="am-col-head-name" :title="tactic.label">{{ tactic.label }}</div>
                         <div class="am-col-head-meta">
                             <span v-if="tactic.covered" class="am-col-badge">
@@ -248,8 +257,9 @@ export default defineComponent({
                             class="am-tech"
                             :class="{ 'am-tech--selected': selected && selected.technique.id === tech.id && selected.tactic.key === tactic.key, 'am-tech--nav': navigateOnClick && tech.count > 0 }"
                             :style="{ background: techBg(tech.count), color: techColor(tech.count) }"
+                            :data-level="techLevel(tech.count)"
                             :title="navigateOnClick && tech.count > 0 ? 'View ' + tech.count + ' rule' + (tech.count === 1 ? '' : 's') + ' for ' + tech.id : tech.id + ' — ' + tech.count + ' rule' + (tech.count === 1 ? '' : 's')"
-                            @click="selectTechnique(tactic, tech)">
+                            @click="selectTechnique(tactic, tech, $event)">
                             {{ tech.id }}
                             <span class="am-tech-badge">{{ tech.count }}</span>
                         </button>

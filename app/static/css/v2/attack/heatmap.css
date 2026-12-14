@@ -1,0 +1,158 @@
+/* Rulezet v2 — ATT&CK coverage page (templates/v2/attack/heatmap.html). Restyles the shared AttackMatrix
+   (css/components/attack-matrix.css) inside .v2-attack only: neutral chips, density shown by a tinted
+   background + a bar on the left (data-level 1…5 set by attack-matrix.js), quiet tactic headers. */
+.v2-attack { padding-top: 1.75rem; padding-bottom: 4rem; }
+.v2-attack {
+    --va-1: rgba(37, 99, 235, .06); --va-2: rgba(37, 99, 235, .11); --va-3: rgba(37, 99, 235, .17);
+    --va-4: rgba(37, 99, 235, .24); --va-5: rgba(37, 99, 235, .32);
+    --va-bar-1: #bfd3fb; --va-bar-2: #93b4f6; --va-bar-3: #6b96ef; --va-bar-4: #4677e6; --va-bar-5: #1f56d4;
+}
+html[data-bs-theme="dark"] .v2-attack {
+    --va-1: rgba(121, 184, 255, .07); --va-2: rgba(121, 184, 255, .12); --va-3: rgba(121, 184, 255, .18);
+    --va-4: rgba(121, 184, 255, .25); --va-5: rgba(121, 184, 255, .33);
+    --va-bar-1: #2c4a73; --va-bar-2: #3b6299; --va-bar-3: #4f7fc0; --va-bar-4: #659be0; --va-bar-5: #8fbcff;
+}
+
+/* toolbar */
+.v2-attack .va-toolbar { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.v2-attack .va-search { position: relative; flex: 1 1 380px; max-width: 560px; }
+.v2-attack .va-search i { position: absolute; left: .95rem; top: 50%; transform: translateY(-50%); color: var(--subtle-text-color); font-size: .85rem; }
+.v2-attack .va-search input { width: 100%; height: 44px; padding: 0 1rem 0 2.5rem; font-size: .95rem; color: var(--text-color);
+    background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 10px; outline: none; }
+.v2-attack .va-search input:focus { border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29,78,216,.12); }
+.v2-attack .va-views { margin-left: auto; }
+.v2-attack .rl-seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--card-bg-color); }
+.v2-attack .rl-seg button { border: 0; background: none; padding: .35rem .75rem; border-radius: 6px; font-size: .8rem; font-weight: 600; color: var(--subtle-text-color); }
+.v2-attack .rl-seg button.on { background: var(--light-bg-color); color: var(--text-color); }
+
+.v2-attack .va-panel { background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem; }
+
+/* stats: flat tiles, numbers in Space Mono */
+.v2-attack .am-stats-bar { gap: .75rem; margin-bottom: 1.1rem; }
+.v2-attack .am-stat { border: 1px solid var(--border-color) !important; border-left-width: 1px !important; border-radius: 10px; background: var(--light-bg-color); box-shadow: none; }
+.v2-attack .am-stat-value { font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+.v2-attack .am-stat-label { text-transform: uppercase; letter-spacing: .06em; font-size: .66rem; }
+.v2-attack .am-progress { background: var(--border-color); height: 5px; }
+.v2-attack .am-progress-fill, .v2-attack .am-progress-fill--teal { background: var(--va-bar-4) !important; }
+
+/* legend uses the same levels */
+.v2-attack .am-legend-chip { background: var(--light-bg-color) !important; color: var(--text-color) !important; border: 1px solid var(--border-color) !important;
+    border-left: 4px solid var(--border-color) !important; border-radius: 6px; font-weight: 500; }
+.v2-attack .am-legend-chip[data-level="1"] { background: var(--va-1) !important; border-left-color: var(--va-bar-1) !important; }
+.v2-attack .am-legend-chip[data-level="2"] { background: var(--va-2) !important; border-left-color: var(--va-bar-2) !important; }
+.v2-attack .am-legend-chip[data-level="3"] { background: var(--va-3) !important; border-left-color: var(--va-bar-3) !important; }
+.v2-attack .am-legend-chip[data-level="4"] { background: var(--va-4) !important; border-left-color: var(--va-bar-4) !important; }
+.v2-attack .am-legend-chip[data-level="5"] { background: var(--va-5) !important; border-left-color: var(--va-bar-5) !important; }
+
+/* columns */
+.v2-attack .am-matrix { gap: .5rem; }
+.v2-attack .am-col { width: 140px; border-radius: 10px; background: var(--card-bg-color); }
+.v2-attack .am-col--active, .v2-attack .am-col:not(.am-col--empty):hover { border-color: var(--va-bar-3); box-shadow: none; }
+.v2-attack .am-col-head { background: var(--light-bg-color) !important; color: var(--text-color) !important; padding: .6rem .6rem .55rem; }
+.v2-attack .am-col-head-name { font-family: 'Space Mono', ui-monospace, monospace; font-size: .66rem; letter-spacing: .02em; }
+.v2-attack .am-col-badge { color: var(--subtle-text-color); opacity: 1; }
+
+/* technique chips: neutral, tinted by density, a bar on the left */
+.v2-attack .am-tech {
+    background: transparent !important; color: var(--text-color) !important;
+    border-left: 3px solid transparent !important; border-radius: 5px; padding: .25rem .45rem;
+    font: 600 .68rem 'Space Mono', ui-monospace, monospace;
+}
+.v2-attack .am-tech[data-level="0"] { color: var(--subtle-text-color) !important; opacity: .7; }
+.v2-attack .am-tech[data-level="1"] { background: var(--va-1) !important; border-left-color: var(--va-bar-1) !important; }
+.v2-attack .am-tech[data-level="2"] { background: var(--va-2) !important; border-left-color: var(--va-bar-2) !important; }
+.v2-attack .am-tech[data-level="3"] { background: var(--va-3) !important; border-left-color: var(--va-bar-3) !important; }
+.v2-attack .am-tech[data-level="4"] { background: var(--va-4) !important; border-left-color: var(--va-bar-4) !important; }
+.v2-attack .am-tech[data-level="5"] { background: var(--va-5) !important; border-left-color: var(--va-bar-5) !important; }
+.v2-attack .am-tech-badge { background: var(--card-bg-color) !important; color: var(--subtle-text-color); font-weight: 600; }
+.v2-attack .am-tech[data-level="5"] .am-tech-badge { color: var(--text-color); }
+.v2-attack .am-tech--nav:hover { outline: 1px solid var(--va-bar-4); filter: none; transform: none; }
+
+/* graph */
+.v2-attack .va-graph-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; font-size: .85rem; color: var(--subtle-text-color); }
+.v2-attack .va-graph { width: 100%; height: calc(100vh - 300px); min-height: 560px; background: var(--light-bg-color); border-radius: 10px; overflow: hidden; }
+.v2-attack .va-btn { display: inline-flex; align-items: center; gap: .4rem; height: 34px; padding: 0 .8rem; font-size: .8rem; font-weight: 600;
+    border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg-color); color: var(--text-color); }
+.v2-attack .va-btn:disabled { color: var(--subtle-text-color); cursor: not-allowed; }
+.v2-attack .va-btn--primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+
+/* loading skeleton */
+.v2-attack .va-skel span, .v2-attack .va-skel-head { display: block; border-radius: 6px;
+    background: linear-gradient(90deg, var(--light-bg-color) 25%, color-mix(in srgb, var(--border-color) 70%, var(--light-bg-color)) 37%, var(--light-bg-color) 63%);
+    background-size: 400% 100%; animation: va-sh 1.4s ease infinite; }
+@keyframes va-sh { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+.v2-attack .va-skel { background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem; }
+.v2-attack .va-skel-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin-bottom: 1.2rem; }
+.v2-attack .va-skel-stats span { height: 74px; border-radius: 10px; }
+.v2-attack .va-skel-cols { display: flex; gap: .5rem; overflow: hidden; }
+.v2-attack .va-skel-col { flex: none; width: 140px; display: flex; flex-direction: column; gap: .3rem; }
+.v2-attack .va-skel-col .va-skel-head { height: 46px; margin-bottom: .2rem; }
+.v2-attack .va-skel-col span:not(.va-skel-head) { height: 22px; }
+
+@media (max-width: 640px) {
+    .v2-attack .va-panel { padding: .75rem; }
+    .v2-attack .va-views { margin-left: 0; }
+    .v2-attack .va-skel-stats { grid-template-columns: 1fr 1fr; }
+}
+.v2-attack .am-legend { display: none !important; }
+
+/* stats: one plain line of figures (no tiles) — "13/14 tactics covered · 487 unique techniques · 54151 rules with ATT&CK" */
+.v2-attack .am-stats-bar { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: .35rem 1.6rem !important; margin: 0 0 1rem !important; padding: 0 0 .9rem; border-bottom: 1px solid var(--border-color); }
+.v2-attack .am-stat { display: flex !important; align-items: baseline; gap: .4rem; padding: 0 !important; border: 0 !important; background: none !important; min-width: 0 !important; flex: none !important; }
+.v2-attack .am-stat-value { font-size: 1.05rem !important; font-weight: 700; }
+.v2-attack .am-stat-total { font-size: .8rem; }
+.v2-attack .am-stat-label { font-size: .8rem !important; text-transform: none !important; letter-spacing: 0 !important; margin: 0 !important; }
+.v2-attack .am-stat--wide { display: none !important; }
+.v2-attack .va-panel { border: 0; background: none; padding: 0; }
+
+/* search on the figures' line, at its right end */
+.v2-attack .va-toolbar { position: relative; z-index: 2; height: 0; margin: 0; justify-content: flex-end; flex-wrap: nowrap; }
+.v2-attack .va-search { flex: 0 1 380px; margin-top: -.45rem; }
+.v2-attack .va-search input { height: 38px; font-size: .88rem; }
+.v2-attack .am-stats-bar { padding-right: 400px; min-height: 2.6rem; }
+
+/* every tactic fits in the width: columns share it, smaller chips */
+.v2-attack .am-matrix-scroll { overflow-x: auto; }
+.v2-attack .am-matrix { min-width: 0 !important; gap: .3rem; }
+.v2-attack .am-col { flex: 1 1 0 !important; width: auto !important; min-width: 84px; }
+.v2-attack .am-col-head { padding: .45rem .4rem .4rem; }
+.v2-attack .am-col-head-name { font-size: .58rem; }
+.v2-attack .am-col-badge { font-size: .56rem; white-space: normal; }
+.v2-attack .am-tech-list { padding: .3rem; gap: 2px; }
+.v2-attack .am-tech { font-size: .6rem; padding: .18rem .3rem; border-left-width: 2px !important; }
+.v2-attack .am-tech-badge { font-size: .54rem; padding: 0 .28rem; }
+
+@media (max-width: 900px) {
+    .v2-attack .va-toolbar { height: auto; margin-bottom: .8rem; justify-content: stretch; }
+    .v2-attack .va-search { flex: 1 1 auto; max-width: none; margin-top: 0; }
+    .v2-attack .am-stats-bar { padding-right: 0; }
+}
+.v2-attack .am-col-head { min-height: 4.4rem; }
+.v2-attack .am-col-head-name { font-size: .55rem; letter-spacing: 0; word-break: normal; overflow-wrap: normal; }
+.v2-attack .am-tech { gap: .2rem; }
+.v2-attack .am-matrix .am-col .am-col-head { height: 5.2rem !important; min-height: 0 !important; overflow: hidden; box-sizing: border-box; }
+
+/* search: centred on the figures' line, room above and below */
+.v2-attack .am-stats-bar { align-items: center !important; min-height: 0; padding: .9rem 400px .9rem 0 !important; margin: 0 0 1rem !important; border-top: 0; }
+.v2-attack .va-toolbar { margin-top: 1.5rem; }
+.v2-attack .va-search { margin-top: calc(.9rem + 1.3rem - 19px); }  /* line centre (padding + half the 2.6rem line) − half the 38px input */
+.v2-attack .am-stats-bar .am-stat { min-height: 2.6rem; align-items: center; }
+@media (max-width: 900px) { .v2-attack .va-search { margin-top: 0; } .v2-attack .am-stats-bar { padding: .6rem 0 !important; } }
+
+/* clickable techniques / tactics */
+.v2-attack .am-col-head--click { cursor: pointer; }
+.v2-attack .am-col-head--click:hover .am-col-head-name { color: var(--v2-title, #1f6feb); text-decoration: underline; }
+
+/* the technique / tactic menu (teleported to body) */
+.va-menu { position: fixed; z-index: 2000; width: 290px; padding: .35rem; background: var(--card-bg-color); border: 1px solid var(--border-color);
+    border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 23, 42, .16); font-size: .84rem; }
+.va-menu__head { display: flex; flex-direction: column; padding: .45rem .6rem .5rem; margin-bottom: .25rem; border-bottom: 1px solid var(--border-color); }
+.va-menu__head b { font: 700 .9rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+.va-menu__head span { font-size: .74rem; color: var(--subtle-text-color); }
+.va-menu__item { display: flex; align-items: center; gap: .55rem; padding: .45rem .6rem; border-radius: 7px; color: var(--text-color); text-decoration: none; }
+.va-menu__item:hover { background: var(--light-bg-color); color: var(--text-color); }
+.va-menu__item i { color: var(--subtle-text-color); font-size: .78rem; }
+.va-menu__item:hover i { color: #1d4ed8; }
+.va-menu__item small { margin-left: auto; font-size: .7rem; color: var(--subtle-text-color); }
+@media (min-width: 901px) { .v2-attack .va-search { margin-top: calc(.9rem + 1.3rem - 19px + 27px); } }
+@media (min-width: 901px) { .v2-attack .va-search { margin-top: calc(.9rem + 1.3rem - 19px + 40px); } }

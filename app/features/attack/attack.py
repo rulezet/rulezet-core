@@ -173,7 +173,8 @@ def heatmap():
     # Never cache this page itself: it renders the logged-in user (navbar,
     # menus) — a cached copy served one user's page to the next visitor.
     # The heavy part, /heatmap_data, stays cached (same for everyone).
-    return render_template('attack/heatmap.html')
+    from app.features.ui.ui_core import render_ui
+    return render_ui('attack/heatmap.html')
 
 
 @attack_blueprint.route('/heatmap_data')
