@@ -88,7 +88,7 @@ colorama==0.4.6
     #   nova-hunting
     #   pytest
     #   tqdm
-cryptography==50.0.1
+cryptography==51.0.1
     # via
     #   authlib
     #   joserfc
