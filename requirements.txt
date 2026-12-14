@@ -353,7 +353,7 @@ pydantic-core==2.46.4
     # via pydantic
 pydyf==0.12.1
     # via weasyprint
-pygls==2.1.1
+pygls==3.0.0
     # via suricata-language-server
 pygments==2.20.0
     # via
