@@ -14,6 +14,7 @@
  *   this.$refs.browser.open(anchorEl, 'tags')
  *
  * Props:
+ *   (a kind may carry `endpoint`: its list from another URL than the rules' — the bundle list)
  *   kinds        [{ key, group, label, icon, type }] the filters offered, in order.
  *                type: 'list' (multi), 'single' (one value), 'range' (quality), 'person'
  *                (author / editor + names). Static values: kind.values [{ value, label, icon, color }].
@@ -90,8 +91,8 @@ const LOADERS = {
         const data = await getJson(withCtx('/rule/get_rules_branches_usage', ctx))
         return { values: (Array.isArray(data) ? data : data.branches || []).map(b => ({ value: b.name, label: b.name, count: b.count, icon: 'fa-solid fa-code-branch', color: '#6c757d' })) }
     },
-    async vulnerabilities(ctx) {
-        const data = await getJson(withCtx('/rule/get_all_rules_vulnerabilities_usage', ctx))
+    async vulnerabilities(ctx, kind) {
+        const data = await getJson(withCtx((kind && kind.endpoint) || '/rule/get_all_rules_vulnerabilities_usage', ctx))
         const values = (data.vulnerabilities || []).map(v => /^GHSA/i.test(v.name)
             ? { value: v.name, label: v.name, count: v.usage_count ?? v.count, icon: 'fa-brands fa-github', color: '#24292f' }
             : { value: v.name, label: v.name, count: v.usage_count ?? v.count, icon: 'fa-solid fa-shield-virus', color: '#dc3545' })
@@ -103,8 +104,8 @@ const LOADERS = {
         groups.sort((x, y) => (x.label === 'Other') - (y.label === 'Other') || y.count - x.count)
         return { groups, values }
     },
-    async attacks(ctx) {
-        const data = await getJson(withCtx('/attack/techniques/usage', ctx))
+    async attacks(ctx, kind) {
+        const data = await getJson(withCtx((kind && kind.endpoint) || '/attack/techniques/usage', ctx))
         const values = (data.techniques || []).map(t => ({ value: t.id, label: t.id + ' · ' + t.name, count: t.count, icon: 'fa-solid fa-crosshairs',
             color: TACTIC_COLORS[(t.tactic_keys || [])[0]] || '#374151', tactics: t.tactic_keys || [] }))
         const groups = []
@@ -122,12 +123,17 @@ const LOADERS = {
     platforms: (ctx) => detailed('/rule/get_rules_platforms_usage', ctx, 'fa-solid fa-desktop', '#0d6efd'),
     malware: (ctx) => detailed('/rule/get_rules_malware_usage', ctx, 'fa-solid fa-virus', '#C62828'),
     async person(ctx, kind, mode) {
-        const data = await getJson(withCtx(mode === 'editor' ? '/rule/get_rules_editors_usage' : '/rule/get_rules_authors_usage', ctx))
+        const data = await getJson(withCtx((kind && kind.endpoint) || (mode === 'editor' ? '/rule/get_rules_editors_usage' : '/rule/get_rules_authors_usage'), ctx))
         return { values: (Array.isArray(data) ? data : []).map(p => ({ value: p.name, label: p.name, count: p.count, icon: mode === 'editor' ? 'fa-solid fa-user-pen' : 'fa-solid fa-pen-nib', color: '#fd7e14' })) }
+    },
+    // the bundle list's creators: [{ name, count }] from kind.endpoint
+    async creators(ctx, kind) {
+        const data = await getJson(withCtx(kind.endpoint, ctx))
+        return { values: (Array.isArray(data) ? data : []).map(p => ({ value: p.name, label: p.name, count: p.count, icon: 'fa-solid fa-user', color: '#fd7e14' })) }
     },
     // tags: the namespaces only; a namespace's tags and the search come page by page (tagPage / tagSearch)
     async tags(ctx, kind, mode) {
-        const data = await getJson(withCtx('/rule/get_all_tags_usage', ctx) + (ctx ? '&' : '?') + new URLSearchParams({ view: 'namespaces', tag_source: mode || 'all' }))
+        const data = await getJson(withCtx((kind && kind.endpoint) || '/rule/get_all_tags_usage', ctx) + (ctx ? '&' : '?') + new URLSearchParams({ view: 'namespaces', tag_source: mode || 'all' }))
         return { groups: (data.namespaces || []).map(n => ({ id: n.namespace, label: n.label || n.namespace, ...familyLook(n), count: n.usage, size: n.tag_count, values: null, page: 0, more: true })) }
     },
 }
@@ -154,15 +160,15 @@ export function tagShort(name, withFamily = true) {
 // a tag row is drawn as the tag itself (its colour and icon, as everywhere in Rulezet)
 const tagValue = (t, inFamily = false) => ({ value: t.name, label: tagShort(t.name, !inFamily), title: t.name, count: t.usage_count,
     tag: { color: t.color || '#6c757d', icon: t.icon || '' } })
-async function tagPage(ctx, mode, group) {
-    const data = await getJson(withCtx('/rule/get_all_tags_usage', ctx) + (ctx ? '&' : '?') + new URLSearchParams({
+async function tagPage(ctx, mode, group, url = '/rule/get_all_tags_usage') {
+    const data = await getJson(withCtx(url, ctx) + (ctx ? '&' : '?') + new URLSearchParams({
         view: 'tags', tag_source: mode || 'all', tag_ns: group.id, tag_page: String(group.page + 1), tag_per_page: String(TAG_PAGE) }))
     group.values = [...(group.values || []), ...(data.tags || []).map(t => tagValue(t, true))]
     group.page = data.page || group.page + 1
     group.more = !!data.has_more
 }
-async function tagSearch(ctx, mode, q, signal) {
-    const res = await fetch(withCtx('/rule/get_all_tags_usage', ctx) + (ctx ? '&' : '?') + new URLSearchParams({
+async function tagSearch(ctx, mode, q, signal, url = '/rule/get_all_tags_usage') {
+    const res = await fetch(withCtx(url, ctx) + (ctx ? '&' : '?') + new URLSearchParams({
         view: 'tags', tag_source: mode || 'all', tag_q: q, tag_per_page: String(TAG_PAGE) }), { signal })
     if (!res.ok) throw new Error('HTTP ' + res.status)
     const data = await res.json()
@@ -213,6 +219,8 @@ export default {
         }
     },
     computed: {
+        // a list other than the rules (bundles…) gives a kind its own endpoint: kind.endpoint
+        tagsUrl() { const k = this.kinds.find(x => x.key === 'tags'); return (k && k.endpoint) || '/rule/get_all_tags_usage' },
         ctx() {
             const p = new URLSearchParams(this.filterContext)
             if (this.userId !== null && !isNaN(this.userId) && !p.has('user_id')) p.append('user_id', String(this.userId))
@@ -351,7 +359,7 @@ export default {
         async primeLooks(value) {
             const jobs = []
             const tags = (value.tags || []).filter(n => !this._looks['tags:' + n])
-            if (tags.length) jobs.push(getJson('/rule/get_all_tags_usage?' + new URLSearchParams({ view: 'selected', names: tags.join(',') }))
+            if (tags.length) jobs.push(getJson(this.tagsUrl + '?' + new URLSearchParams({ view: 'selected', names: tags.join(',') }))
                 .then(d => (d.tags || []).forEach(t => { this._looks['tags:' + t.name] = { tag: tagValue(t).tag } })))
             for (const key of ['platforms', 'malware']) {
                 if (!(value[key] || []).some(v => !this._looks[key + ':' + v])) continue
@@ -433,7 +441,7 @@ export default {
             if (focusNext) this.active = { col: 2, i: 0 }
             if (this.kind.key === 'tags' && g.values === null) {
                 g.values = null
-                try { await tagPage(this.ctx, this.tagSource, g) } catch (e) { g.values = []; console.error(e) }
+                try { await tagPage(this.ctx, this.tagSource, g, this.tagsUrl) } catch (e) { g.values = []; console.error(e) }
                 this.tick++
             }
         },
@@ -444,7 +452,7 @@ export default {
         async loadMore() {
             const g = this.group
             if (!g) return
-            try { await tagPage(this.ctx, this.tagSource, g) } catch (e) { console.error(e) }
+            try { await tagPage(this.ctx, this.tagSource, g, this.tagsUrl) } catch (e) { console.error(e) }
             this.tick++
         },
         // the server is asked once typing stops (400 ms), from 2 letters on; a newer search
@@ -457,7 +465,7 @@ export default {
             this._tagTimer = setTimeout(async () => {
                 const ctrl = (this._tagAbort = new AbortController())
                 try {
-                    this.results = await tagSearch(this.ctx, this.tagSource, q, ctrl.signal)
+                    this.results = await tagSearch(this.ctx, this.tagSource, q, ctrl.signal, this.tagsUrl)
                 } catch (e) {
                     if (e.name === 'AbortError') return
                     this.results = []

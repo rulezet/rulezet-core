@@ -34,7 +34,7 @@
         :can-favorite="{{ current_user.is_authenticated | tojson }}"
         :current-user-id="{{ current_user.id if current_user.is_authenticated else 'null' }}"
         :current-user-is-admin="{{ current_user.is_admin() | tojson }}"
-        :show-create="false"
+        :show-create="{{ current_user.is_authenticated | tojson }}"
         :show-rulezy-filter="false"
         :card-chips-max="999"
         :chips-add-to-filter="true"

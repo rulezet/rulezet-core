@@ -378,3 +378,12 @@
 .bl-fork__branch { position: absolute; left: calc(-.9rem - 2px); top: 50%; width: .75rem; height: 2px; background: rgba(111, 66, 193, .35); }
 .bl-fork__name { font-weight: 600; font-size: .85rem; overflow-wrap: anywhere; }
 .bl-fork__sub { font-size: .74rem; color: var(--subtle-text-color); }
+
+/* a fork's card: "Fork of <original>" under the title */
+.bl-forkof { display: flex; align-items: center; gap: .35rem; margin-top: .35rem; font-size: .78rem; color: #6f42c1; }
+.bl-forkof a { color: inherit; font-weight: 600; text-decoration: none; }
+.bl-forkof a:hover { text-decoration: underline; }
+/* the forks list: the owner as a user chip */
+.bl-fork__sub { display: inline-flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.bl-fork__name { color: var(--text-color); text-decoration: none; }
+.bl-fork__name:hover { text-decoration: underline; }

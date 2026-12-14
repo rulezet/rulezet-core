@@ -18,6 +18,7 @@ import zipfile
 import json
 from flask import send_file
 from app.core.utils.app_settings import setting
+from app.features.ui.ui_core import render_ui
 
 #############
 #   Bundle  #
@@ -66,7 +67,7 @@ def create():
 @bundle_blueprint.route("/list", methods=['GET' , 'POST'])
 def list() :     
     """list all bundles"""     
-    return render_template("bundle/list_bundle.html" )
+    return render_ui("bundle/list_bundle.html")
 
 @bundle_blueprint.route("/get_all_bundles", methods=['GET'])
 def get_all_bundles():     

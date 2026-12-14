@@ -586,18 +586,6 @@
 .v2-rules:has(.rl-rule-card) .dt-toolbar-btn:has(> .fa-expand-alt),
 .v2-rules:has(.rl-rule-card) .dt-toolbar-btn:has(> .fa-compress-alt) { display: none !important; }
 .v2-rules:not(:has(.rl-rule-card)) .v2-fields { display: none; }
-.v2-fields { position: relative; }
-.v2-fields > summary { list-style: none; cursor: pointer; }
-.v2-fields > summary::-webkit-details-marker { display: none; }
-.v2-fields__menu {
-    position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 270px; padding: .4rem;
-    background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .12);
-}
-.v2-fields__item { display: flex; align-items: center; gap: .55rem; padding: .38rem .55rem; border-radius: 7px; cursor: pointer; font-size: .83rem; color: var(--text-color); margin: 0; }
-.v2-fields__item:hover { background: var(--light-bg-color); }
-.v2-fields__item input { accent-color: #1d4ed8; margin: 0; }
-.v2-fields__item i { width: 1rem; text-align: center; color: var(--subtle-text-color); font-size: .78rem; }
-.v2-fields__reset { display: block; width: 100%; margin-top: .3rem; padding: .35rem; border: 0; border-top: 1px solid var(--border-color); background: none; font-size: .76rem; color: #1d4ed8; }
 
 /* what the cards show */
 .v2-rules.v2-off-code .rl-card-preview,
@@ -831,3 +819,13 @@
 #rl-export-modal .form-control, #rl-export-modal .form-select { border-radius: 8px; }
 #rl-export-modal .modal-body .row .rl-export-option--disabled:hover { border-color: var(--border-color) !important; background: var(--light-bg-color); }
 #rl-export-modal .modal-body .row .rl-export-option--disabled::after { content: "\f023"; }
+
+/* ── round 37: "New Rule" at the right end of the display controls (as "New Bundle" on the bundle index) ── */
+.v2-rules .rl-create-classic { display: none !important; }
+.v2-rules .rl-toolbar-right .rl-create-v2 {
+    display: inline-flex !important; align-items: center; gap: .4rem; margin-left: .4rem;
+    height: 36px; padding: 0 .9rem !important; border: 0 !important; border-radius: 8px !important; font-weight: 600 !important;
+    background: #1d4ed8 !important; color: #fff !important; box-shadow: none !important;
+}
+.v2-rules .rl-toolbar-right .rl-create-v2:hover { background: #1e40af !important; color: #fff !important; }
+.v2-rules .rl-toolbar-right .rl-create-v2 i { color: #fff !important; }

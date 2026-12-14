@@ -33,5 +33,10 @@ exists, otherwise the classic page. Pages move to v2 one at a time.
 - [x] Switch, `base_v2.html`, `css/v2/base.css`
 - [x] Top menu on every page in v2 mode (base.html includes `v2/_topbar.html` instead of `sidebar.html`), same GlobalSearch, phone menu
 - [x] Rule index: the classic RuleList component as it is, simpler page header, cards and chips restyled by `css/v2/rule/rule_list.css` (scoped to `.v2-rules`)
+- [x] Rule index polish: chip menus (add to filter), "Show on cards", skeleton, markdown descriptions, table in the v2 style, Export / Bundle + Alert me bar, export modal
+- [x] Bundle index (`v2/bundle/list_bundle.html`, `css/v2/bundle/bundle_list.css`): BundleList restyled (rail, blocks, everything shown), Favorites as a filter instead of a tab
 - [ ] Create rule
-- [ ] Rule detail, bundles, …
+- [ ] Rule detail, bundle detail, …
+
+How to port a page (rules, visual language, what the owner turned down): the project skill
+`.claude/skills/rulezet-v2/SKILL.md`.

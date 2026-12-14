@@ -56,8 +56,11 @@ import { renderSafeMarkdown }   from '/static/js/bundle/bundleFileTypes.js'
 import { create_message }       from '/static/js/toaster.js'
 import ReportModal              from '/static/js/components/ReportModal.js'
 import VoterPopover             from '/static/js/components/VoterPopover.js'
+import FormatChip               from '/static/js/rule/formatChip.js'
+import RuleFilterBrowser, { tagShort } from '/static/js/rule/ruleFilterBrowser.js'
+import { getTextColor, mapIcon } from '/static/js/tags/utils/galaxie.js'
 
-const { ref, reactive, computed, watch, onMounted, onUnmounted } = Vue
+const { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } = Vue
 
 export default {
     name: 'BundleList',
@@ -74,6 +77,8 @@ export default {
         CodeViewer,
         ReportModal,
         VoterPopover,
+        FormatChip,
+        RuleFilterBrowser,
     },
 
     props: {
@@ -93,6 +98,17 @@ export default {
         initialFilters:     { type: Object,           default: () => ({}) },
         csrfToken:          { type: String,           default: '' },
         currentUserIsAuthenticated: { type: Boolean,  default: false },
+        // "Favorites" next to All / Mine in the filters (the v2 page, instead of a My favorites tab)
+        favoritesFilter: { type: Boolean, default: false },
+        // how many formats / CVE / tags / ATT&CK a card shows before "+N" (the v2 page shows them all)
+        cardChipsMax:   { type: Number,  default: 3 },
+        // the card's ⋮ menu opens downwards (the v2 page puts the actions at the top of the card)
+        cardMenuDown:   { type: Boolean, default: false },
+        // the card's formats as their logos (format-chip, name on hover) instead of plain names
+        formatLogos:    { type: Boolean, default: false },
+        // the rule list's filters (the v2 page): one floating panel (ruleFilterBrowser.js) opened by
+        // "Filters", the filters in use as chips under the bar, a click on a card's chip adds it
+        browserFilters: { type: Boolean, default: false },
         syncUrl:            { type: Boolean,          default: true },
     },
 
@@ -114,7 +130,8 @@ export default {
                         <i class="fas fa-xmark"></i>
                     </button>
                 </div>
-                <span v-if="!loading" class="text-muted small ms-2 text-nowrap">
+                <!-- always there (hidden while loading): it holds its place, so the controls never jump -->
+                <span class="text-muted small ms-2 text-nowrap" :style="{ visibility: loading ? 'hidden' : null }">
                     <strong>{{ total }}</strong> bundle<span v-if="total !== 1">s</span>
                 </span>
             </div>
@@ -172,7 +189,26 @@ export default {
                 </button>
 
                 <!-- Filters toggle -->
-                <button v-if="showFilters" class="dt-toolbar-btn"
+                <!-- the rule list's Filters button and All / Mine / Favorites switch (prop browserFilters) -->
+                <template v-if="showFilters && browserFilters">
+                    <button type="button" class="rl-qbtn bl-filters-btn" :class="{ 'is-set': browserCount > 0 }"
+                            @click="openFilterBrowser($event.currentTarget)" aria-haspopup="dialog">
+                        <i class="fa-solid fa-sliders"></i><span>Filters</span>
+                        <span v-if="browserCount" class="rl-qbtn__badge">{{ browserCount }}</span>
+                    </button>
+                    <div v-if="currentUserIsAuthenticated && !numericUserId" class="rl-seg bl-seg" role="group" aria-label="Whose bundles">
+                        <button type="button" :class="{ on: !scopeMine && !scopeFav }" @click="(scopeMine || scopeFav) && (scopeMine = false, scopeFav = false, onFilterChange())">
+                            <i class="fa-solid fa-globe"></i> All
+                        </button>
+                        <button type="button" :class="{ on: scopeMine }" @click="!scopeMine && (scopeMine = true, scopeFav = false, onFilterChange())">
+                            <i class="fa-solid fa-user"></i> Mine
+                        </button>
+                        <button v-if="favoritesFilter" type="button" :class="{ on: scopeFav }" @click="!scopeFav && (scopeFav = true, scopeMine = false, onFilterChange())">
+                            <i class="fa-solid fa-star"></i> Favorites
+                        </button>
+                    </div>
+                </template>
+                <button v-if="showFilters && !browserFilters" class="dt-toolbar-btn"
                         :class="{ 'dt-toolbar-btn--active': filtersOpen }"
                         @click="filtersOpen = !filtersOpen">
                     <i class="fas fa-sliders"></i>
@@ -206,7 +242,52 @@ export default {
 
         <!-- ── Filter panel ── -->
         <template v-if="showFilters">
-            <div v-show="filtersOpen" class="rl-filter-panel">
+            <teleport to="body">
+                <ul v-if="chipMenu" class="dropdown-menu show shadow vdl-menu rl-chip-menu" :style="chipMenu.style" @click.stop>
+                    <li class="rl-chip-menu__head">{{ chipMenu.title }}</li>
+                    <li v-for="it in chipMenu.items" :key="it.label">
+                        <a v-if="it.href" class="vdl-menu-item" :href="it.href"
+                           :target="it.external ? '_blank' : null" :rel="it.external ? 'noreferrer' : null" @click="chipMenu = null">
+                            <i :class="it.icon"></i> {{ it.label }}
+                        </a>
+                        <button v-else type="button" class="vdl-menu-item w-100 border-0 bg-transparent text-start"
+                                :disabled="it.disabled" @click="runChipMenuItem(it)">
+                            <i :class="it.icon"></i> {{ it.label }}
+                        </button>
+                    </li>
+                </ul>
+            </teleport>
+            <!-- the rule list's filter panel (prop browserFilters) and the filters in use -->
+            <template v-if="browserFilters && showFilters">
+                <rule-filter-browser ref="filterBrowser" :kinds="browserKinds" :model-value="browserValue"
+                    @apply="onBrowserApply"></rule-filter-browser>
+                <div v-if="filterSummary.length" class="rl-fchips">
+                    <span class="rl-fchips__label">Filtered by</span>
+                    <span v-for="c in filterSummary" :key="c.key" class="rl-fgroup">
+                        <button type="button" class="rl-fgroup__head" :title="'Change ' + c.label"
+                                @click="openFilterBrowser($event.currentTarget, c.key)">
+                            <i :class="c.icon"></i>{{ c.label }}
+                        </button>
+                        <span v-for="v in c.values" :key="v.value" class="rl-fval" :title="v.title">
+                            <span v-if="v.look.tag" class="tag-split rl-fval__tag">
+                                <span v-if="v.look.tag.icon" class="tag-left" v-html="mapIcon(v.look.tag.icon)"></span>
+                                <span class="tag-right" :style="{ backgroundColor: v.look.tag.color, color: getTextColor(v.look.tag.color) }">{{ v.label }}</span>
+                            </span>
+                            <template v-else>
+                                <span v-if="v.look.icon" class="rfb-logo rfb-logo--sm" :style="{ '--brand': v.look.color || '#0d6efd' }"><i :class="v.look.icon"></i></span>
+                                <span class="rl-fval__text">{{ v.label }}</span>
+                            </template>
+                            <button type="button" class="rl-fval__x" @click="removeFilterValue(c.key, v.value)" :aria-label="'Remove ' + v.label">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </span>
+                    </span>
+                    <button type="button" class="rl-fchips__clear" @click="resetFilters">
+                        <i class="fa-solid fa-rotate-left"></i> Clear all
+                    </button>
+                </div>
+            </template>
+            <div v-show="filtersOpen && !browserFilters" class="rl-filter-panel">
 
                 <div class="rl-fp-row">
                     <!-- Access toggle -->
@@ -229,13 +310,18 @@ export default {
                     <!-- Mine only toggle -->
                     <div v-if="currentUserIsAuthenticated && !numericUserId"
                          class="rl-scope-toggle">
-                        <button :class="['rl-scope-btn', !scopeMine ? 'rl-scope-btn--active' : '']"
-                                @click="scopeMine = false; onFilterChange()">
+                        <button :class="['rl-scope-btn', !scopeMine && !scopeFav ? 'rl-scope-btn--active' : '']"
+                                @click="scopeMine = false; scopeFav = false; onFilterChange()">
                             <i class="fa-solid fa-globe"></i> All
                         </button>
                         <button :class="['rl-scope-btn', scopeMine ? 'rl-scope-btn--active' : '']"
-                                @click="scopeMine = true; onFilterChange()">
+                                @click="scopeMine = true; scopeFav = false; onFilterChange()">
                             <i class="fa-solid fa-user"></i> Mine
+                        </button>
+                        <!-- favorites as a filter (prop favoritesFilter) instead of a separate tab -->
+                        <button v-if="favoritesFilter" :class="['rl-scope-btn', scopeFav ? 'rl-scope-btn--active' : '']"
+                                @click="scopeFav = true; scopeMine = false; onFilterChange()">
+                            <i class="fa-solid fa-star"></i> Favorites
                         </button>
                     </div>
 
@@ -339,6 +425,36 @@ export default {
         <!-- ── Loading ── -->
         <div v-if="loading" class="rl-loading">
             <div class="spinner-border text-primary" role="status"></div>
+            <!-- v2 interface only (hidden in the classic one, shown by css/v2/bundle/bundle_list.css instead of the spinner):
+                 10 placeholder cards / 30 rows shaped like the real ones -->
+            <div class="rlsk d-none" aria-hidden="true">
+                <template v-if="viewMode === 'card'">
+                    <div v-for="n in 10" :key="n" class="rlsk-card">
+                        <div class="rlsk-rail"><span class="rlsk-b rlsk-num"></span><span class="rlsk-b rlsk-small"></span><span class="rlsk-b rlsk-pill"></span><span class="rlsk-b rlsk-votes"></span></div>
+                        <div class="rlsk-body">
+                            <span class="rlsk-b rlsk-title" :style="{ width: (34 + (n * 17) % 40) + '%' }"></span>
+                            <span class="rlsk-b rlsk-meta"></span>
+                            <span class="rlsk-b rlsk-text"></span>
+                            <span class="rlsk-b rlsk-text" :style="{ width: (55 + (n * 13) % 40) + '%' }"></span>
+                            <span class="rlsk-b rlsk-stats"></span>
+                            <div class="rlsk-band">
+                                <span class="rlsk-b rlsk-group"></span>
+                                <span class="rlsk-b rlsk-group"></span>
+                                <span v-if="n % 2" class="rlsk-b rlsk-group"></span>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <div v-else class="rlsk-table">
+                    <div v-for="n in 30" :key="n" class="rlsk-row">
+                        <span class="rlsk-b" :style="{ width: (25 + (n * 11) % 25) + '%' }"></span>
+                        <span class="rlsk-b" style="width:90px"></span>
+                        <span class="rlsk-b" style="width:14%"></span>
+                        <span class="rlsk-b" style="width:16%"></span>
+                        <span class="rlsk-b" style="width:60px"></span>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- ── Empty ── -->
@@ -368,7 +484,9 @@ export default {
                        :title="'Latest release (' + bundle.release_count + ' in total) — open it'">
                         <i class="fa-solid fa-tag"></i>{{ bundle.latest_release.version }}
                     </a>
-                    <span v-if="bundle.is_fork" class="bl-chip bl-chip--fork" :title="bundle.forked_from_name ? 'Fork of ' + bundle.forked_from_name : 'A fork of another bundle'"><i class="fa-solid fa-code-fork"></i>Fork</span>
+                    <span v-if="bundle.is_fork" class="bl-chip bl-chip--fork" :class="{ 'bl-chip--click': browserFilters }"
+                          :role="browserFilters ? 'button' : null" @click.stop="browserFilters && openForkOf($event, bundle)"
+                          :title="bundle.forked_from_name ? 'Fork of ' + bundle.forked_from_name : 'A fork of another bundle'"><i class="fa-solid fa-code-fork"></i>Fork</span>
                     <span v-if="bundle.is_verified" class="bl-chip bl-chip--blue" title="Verified bundle">
                         <i class="fa-solid fa-circle-check"></i>Verified
                     </span>
@@ -409,6 +527,18 @@ export default {
                             <small class="text-muted" :title="'Created ' + bundle.created_at + ' · updated ' + bundle.updated_at">
                                 <i class="fa-regular fa-clock me-1"></i>updated {{ fromNow(bundle.updated_at || bundle.created_at) }}
                             </small>
+                            <!-- v2 interface only (hidden in the classic one, shown by css/v2/bundle/bundle_list.css): verified as a small check -->
+                            <i v-if="bundle.is_verified" class="fa-solid fa-circle-check bl-verified-v2 d-none" title="Verified bundle: checked and marked as official on Rulezet"></i>
+                            <!-- v2 interface only: a crown when the bundle is yours (as on the rule cards) -->
+                            <i v-if="isOwner(bundle)" class="fa-solid fa-crown bl-mine-v2 d-none" title="Your bundle"></i>
+                        </div>
+                        <!-- a fork: which bundle it comes from -->
+                        <div v-if="bundle.is_fork && !browserFilters" class="bl-forkof">
+                            <i class="fa-solid fa-code-fork"></i>
+                            <template v-if="bundle.forked_from_id && bundle.forked_from_name">
+                                Fork of <a :href="'/bundle/detail/' + bundle.forked_from_id">{{ bundle.forked_from_name }}</a>
+                            </template>
+                            <template v-else>Fork of a bundle that is private or no longer exists</template>
                         </div>
                     </div>
 
@@ -431,31 +561,37 @@ export default {
                         <span class="bl-stat bl-stat--green" title="Downloads">
                             <i class="fa-solid fa-download"></i><b>{{ bundle.download_count || 0 }}</b>
                         </span>
+                        <!-- v2 interface only (hidden in the classic one, shown by css/v2/bundle/bundle_list.css with "Show on cards" → Id and UUID) -->
+                        <span class="bl-stat bl-stat-id-v2 d-none" title="Bundle id"><i class="fa-solid fa-hashtag"></i><b>{{ bundle.id }}</b></span>
+                        <span class="bl-stat bl-stat-id-v2 d-none" :title="'UUID ' + bundle.uuid"><i class="fa-solid fa-fingerprint"></i><span class="bl-uuid">{{ bundle.uuid }}</span></span>
                     </div>
-                    <div v-if="formatsOf(bundle)" class="bl-fmt-row mb-2" :title="'Rule formats: ' + formatsShort(bundle, 3).all">
-                        <span v-for="f in formatsShort(bundle, 3).shown" :key="f" class="bl-fmt">{{ f }}</span>
-                        <span v-if="formatsShort(bundle, 3).more" class="bl-fmt bl-fmt--more">+{{ formatsShort(bundle, 3).more }}</span>
+                    <div v-if="formatsOf(bundle)" class="bl-fmt-row mb-2" :title="'Rule formats: ' + formatsShort(bundle, cardChipsMax).all">
+                        <template v-if="formatLogos">
+                            <format-chip v-for="f in formatsShort(bundle, cardChipsMax).shown" :key="f" :format="f" plain class="bl-fmt-logo"></format-chip>
+                        </template>
+                        <span v-else v-for="f in formatsShort(bundle, cardChipsMax).shown" :key="f" class="bl-fmt">{{ f }}</span>
+                        <span v-if="formatsShort(bundle, cardChipsMax).more" class="bl-fmt bl-fmt--more">+{{ formatsShort(bundle, cardChipsMax).more }}</span>
                     </div>
 
                     <!-- CVEs -->
-                    <div class="mb-2" @click.stop>
+                    <div class="mb-2 bl-card-cves" @click.stop @click.capture="onCardChipClick($event, 'vulnerabilities')">
                         <vulnerability-displays-list object-type="bundle" :object-id="bundle.id"
-                            :max-visible="3"
+                            :max-visible="cardChipsMax"
                             :initial-vulnerabilities="bundle.vulnerability_identifiers || []">
                         </vulnerability-displays-list>
                     </div>
 
                     <!-- Tags -->
-                    <div class="mb-2" @click.stop>
+                    <div class="mb-2 bl-card-tags" @click.stop @click.capture="onCardChipClick($event, 'tags')">
                         <tags-displays-list object-type="bundle" :object-id="bundle.id"
-                            :max-visible="3"
+                            :max-visible="cardChipsMax"
                             :initial-tags="bundle.tags || []">
                         </tags-displays-list>
                     </div>
 
                     <!-- ATT&CK -->
-                    <div v-if="bundle.attacks && bundle.attacks.length" class="mb-3" @click.stop>
-                        <attack-display-list :initial-attacks="bundle.attacks" :max-visible="3">
+                    <div v-if="bundle.attacks && bundle.attacks.length" class="mb-3 bl-card-attack" @click.stop @click.capture="onCardChipClick($event, 'attacks')">
+                        <attack-display-list :initial-attacks="bundle.attacks" :max-visible="cardChipsMax">
                         </attack-display-list>
                     </div>
 
@@ -472,12 +608,12 @@ export default {
                     </div>
 
                     <!-- Footer: votes + actions -->
-                    <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-auto">
+                    <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-auto bl-card-footer">
 
                         <!-- Votes -->
-                        <div class="btn-group shadow-sm border rounded-pill overflow-hidden">
+                        <div class="btn-group shadow-sm border rounded-pill overflow-hidden bl-card-votes">
                             <voter-popover :fetch-url="'/bundle/voters?bundleId=' + bundle.id + '&voteType=up'" label="Liked by">
-                                <button @click="handleVote('up', bundle)"
+                                <button @click="handleVote('up', bundle)" :data-pending="bundle._votePending === 'up' ? 'vote' : null" :data-fx="bundle._voteFx === 'up' ? 'like' : null\"
                                         class="btn btn-sm px-3 border-0 border-end border-light shadow-none btn-animate home-btn"
                                         :class="{ 'rl-vote-disabled': !canVote, 'rl-vote-btn--active-up': bundle.user_vote === 'up' }"
                                         :title="canVote ? 'Upvote' : 'Login to vote'">
@@ -485,7 +621,7 @@ export default {
                                 </button>
                             </voter-popover>
                             <voter-popover :fetch-url="'/bundle/voters?bundleId=' + bundle.id + '&voteType=down'" label="Disliked by">
-                                <button @click="handleVote('down', bundle)"
+                                <button @click="handleVote('down', bundle)" :data-pending="bundle._votePending === 'down' ? 'vote' : null" :data-fx="bundle._voteFx === 'down' ? 'dislike' : null\"
                                         class="btn btn-sm px-3 border-0 shadow-none btn-animate home-btn"
                                         :class="{ 'rl-vote-disabled': !canVote, 'rl-vote-btn--active-down': bundle.user_vote === 'down' }"
                                         :title="canVote ? 'Downvote' : 'Login to vote'">
@@ -494,7 +630,7 @@ export default {
                             </voter-popover>
                         </div>
 
-                        <div class="d-flex gap-2 align-items-center">
+                        <div class="d-flex gap-2 align-items-center bl-card-actions">
 
                             <!-- Expand rules -->
                             <button class="btn btn-sm rounded-circle shadow-sm p-0 d-flex align-items-center justify-content-center home-btn"
@@ -507,15 +643,15 @@ export default {
 
                             <!-- Favorite -->
                             <button v-if="canFavorite"
-                                    @click="handleFavorite(bundle)"
+                                    :data-pending="bundle._favPending ? 'fav' : null" :data-fx="bundle._favFx || null" @click="handleFavorite(bundle)"
                                     class="btn btn-sm rounded-circle shadow-sm p-0 d-flex align-items-center justify-content-center home-btn"
                                     style="width:32px;height:32px;border:1px solid #eee;"
                                     :title="bundle.is_favorited ? 'Remove from favorites' : 'Add to favorites'">
                                 <i class="fa-star" :class="bundle.is_favorited ? 'fas text-warning' : 'far'"></i>
                             </button>
 
-                            <!-- More dropdown -->
-                            <div class="dropup">
+                            <!-- More dropdown (opens upwards from the footer; downwards when the actions sit at the top — prop cardMenuDown) -->
+                            <div :class="cardMenuDown ? 'dropdown' : 'dropup'">
                                 <button class="btn btn-sm rounded-circle shadow-sm p-0 d-flex align-items-center justify-content-center home-btn"
                                         style="width:32px;height:32px;border:1px solid #eee;"
                                         data-bs-toggle="dropdown">
@@ -526,6 +662,18 @@ export default {
                                     <li>
                                         <a class="dropdown-item rounded-2" :href="'/bundle/detail/' + bundle.id">
                                             <i class="fas fa-eye me-2 text-muted"></i>View Detail
+                                        </a>
+                                    </li>
+                                    <!-- v2 interface only (hidden in the classic one, shown by css/v2/bundle/bundle_list.css): download -->
+                                    <li class="bl-menu-v2 d-none">
+                                        <a class="dropdown-item rounded-2" :href="'/bundle/download_full?bundle_id=' + bundle.id" download
+                                           title="README, description, metadata, the folders with rules and files, ATT&CK coverage, MISP event">
+                                            <i class="fas fa-file-zipper me-2 text-muted"></i>Download everything (ZIP)
+                                        </a>
+                                    </li>
+                                    <li class="bl-menu-v2 d-none">
+                                        <a class="dropdown-item rounded-2" :href="'/bundle/download?bundle_id=' + bundle.id" download>
+                                            <i class="fas fa-download me-2 text-muted"></i>Download the rules
                                         </a>
                                     </li>
                                     <li v-if="canFork(bundle)">
@@ -665,12 +813,16 @@ export default {
                     </button>
                     <div v-if="forkOpen.has(bundle.id)" class="bl-forks__list">
                         <div v-if="!forksOf[bundle.id]" class="small text-muted px-2 py-1">Loading…</div>
-                        <a v-for="f in (forksOf[bundle.id] || [])" :key="f.id" :href="'/bundle/detail/' + f.id" class="bl-fork">
+                        <div v-for="f in (forksOf[bundle.id] || [])" :key="f.id" class="bl-fork">
                             <span class="bl-fork__branch"></span>
-                            <span class="bl-fork__name">{{ f.name }}</span>
-                            <span class="bl-fork__sub">by {{ f.owner || '?' }} · {{ f.updated_at }}<template v-if="!f.access"> · private</template></span>
+                            <a :href="'/bundle/detail/' + f.id" class="bl-fork__name">{{ f.name }}</a>
+                            <span class="bl-fork__sub">
+                                <user-chip v-if="f.user_id" :user-id="f.user_id" :username="f.owner || ''" :avatar="f.owner_avatar" size="xs"></user-chip>
+                                <template v-else>by ?</template>
+                                · {{ f.updated_at }}<template v-if="!f.access"> · private</template>
+                            </span>
                             <span v-if="f.open_merge_request" class="bl-chip bl-chip--fork"><i class="fa-solid fa-code-pull-request"></i>proposes changes</span>
-                        </a>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -848,7 +1000,7 @@ export default {
                                     <voter-popover :fetch-url="'/bundle/voters?bundleId=' + bundle.id + '&voteType=up'" label="Liked by">
                                         <button class="rl-vote-btn rl-vote-btn--up"
                                                 :class="{ 'rl-vote-disabled': !canVote, 'rl-vote-btn--active-up': bundle.user_vote === 'up' }"
-                                                @click.stop="handleVote('up', bundle)">
+                                                @click.stop="handleVote('up', bundle)" :data-pending="bundle._votePending === 'up' ? 'vote' : null" :data-fx="bundle._voteFx === 'up' ? 'like' : null\">
                                             <i class="fas fa-thumbs-up"></i>
                                             <span>{{ bundle.vote_up }}</span>
                                         </button>
@@ -856,7 +1008,7 @@ export default {
                                     <voter-popover :fetch-url="'/bundle/voters?bundleId=' + bundle.id + '&voteType=down'" label="Disliked by">
                                         <button class="rl-vote-btn rl-vote-btn--down"
                                                 :class="{ 'rl-vote-disabled': !canVote, 'rl-vote-btn--active-down': bundle.user_vote === 'down' }"
-                                                @click.stop="handleVote('down', bundle)">
+                                                @click.stop="handleVote('down', bundle)" :data-pending="bundle._votePending === 'down' ? 'vote' : null" :data-fx="bundle._voteFx === 'down' ? 'dislike' : null\">
                                             <i class="fas fa-thumbs-down"></i>
                                             <span>{{ bundle.vote_down }}</span>
                                         </button>
@@ -870,7 +1022,7 @@ export default {
                                             class="dt-action-btn"
                                             :class="{ 'rl-fav-active': bundle.is_favorited }"
                                             :title="bundle.is_favorited ? 'Remove from favorites' : 'Add to favorites'"
-                                            @click.stop="handleFavorite(bundle)">
+                                            :data-pending="bundle._favPending ? 'fav' : null" :data-fx="bundle._favFx || null" @click.stop="handleFavorite(bundle)">
                                         <i class="fa-star" :class="bundle.is_favorited ? 'fas' : 'far'"></i>
                                     </button>
                                     <div class="rl-action-dropdown" @click.stop>
@@ -1180,6 +1332,7 @@ export default {
         const selectedAttacks = ref(_arr('attacks',         init.attacks || ''))
         const accessFilter    = ref(_p('access', init.access || ''))
         const scopeMine       = ref(_p('scope') === 'mine')
+        const scopeFav        = ref(props.favoritesFilter && _p('scope') === 'favorites')
         const personFilter    = ref({
             mode:   _p('person_mode', 'author'),
             values: _arr('creators'),
@@ -1266,6 +1419,7 @@ export default {
         const activeFilterCount = computed(() =>
             (accessFilter.value ? 1 : 0) +
             (scopeMine.value ? 1 : 0) +
+            (scopeFav.value ? 1 : 0) +
             selectedTags.value.length +
             selectedVulns.value.length +
             selectedAttacks.value.length +
@@ -1292,6 +1446,7 @@ export default {
             if (selectedAttacks.value.length)  p.set('attacks',         selectedAttacks.value.join(','))
             if (accessFilter.value)            p.set('access', accessFilter.value)
             if (scopeMine.value)               p.set('scope', 'mine')
+            if (scopeFav.value)                p.set('scope', 'favorites')
             if (personFilter.value.values.length) {
                 p.set('creators', personFilter.value.values.join(','))
                 if (personFilter.value.mode && personFilter.value.mode !== 'author')
@@ -1311,6 +1466,7 @@ export default {
                 if (search.value)             params.set('search', search.value)
                 if (sortKey.value)          { params.set('sort', sortKey.value); params.set('dir', sortDir.value) }
                 if (accessFilter.value)       params.set('access', accessFilter.value)
+                if (scopeFav.value)           params.set('favorites', 'true')
                 if (numericUserId.value)      params.set('user_id', numericUserId.value)
                 else if (scopeMine.value && numericCurrentUserId.value)
                     params.set('user_id', numericCurrentUserId.value)
@@ -1391,6 +1547,133 @@ export default {
         }
 
         // ── Filter change handlers ────────────────────────────────────────
+        // ── Filter browser (prop browserFilters): the rule list's panel on the bundle endpoints ──
+        const filterBrowser = ref(null)
+        const creatorsValue = computed({
+            get: () => personFilter.value.values,
+            set: v => { personFilter.value = { mode: personFilter.value.mode || 'author', values: v } },
+        })
+        // [key, group, label, icon, type, ref, extra]
+        const browserDefs = computed(() => {
+            const d = []
+            if (!isFilterHidden('access')) d.push(['access', 'Bundles', 'Access', 'fa-solid fa-lock-open text-success', 'single', accessFilter,
+                { values: [{ value: 'public', label: 'Public', icon: 'fa-solid fa-lock-open', color: '#198754' },
+                           ...(props.currentUserIsAuthenticated ? [{ value: 'private', label: 'Private (mine)', icon: 'fa-solid fa-lock', color: '#dc3545' }] : [])] }])
+            if (!isFilterHidden('creators')) d.push(['creators', 'Bundles', 'Creator', 'fa-solid fa-user-pen text-warning', 'list', creatorsValue, { endpoint: '/bundle/get_bundle_creators_usage' }])
+            if (!isFilterHidden('tags')) d.push(['tags', 'Content', 'Tags', 'fa-solid fa-tags text-primary', 'list', selectedTags, { endpoint: '/bundle/get_all_tags_usage' }])
+            if (!isFilterHidden('vulnerabilities')) d.push(['vulnerabilities', 'Content', 'Vulnerabilities', 'fa-solid fa-shield-virus text-danger', 'list', selectedVulns, { endpoint: '/bundle/get_all_vulnerabilities_usage' }])
+            if (!isFilterHidden('attacks')) d.push(['attacks', 'Content', 'ATT&CK', 'fa-solid fa-crosshairs text-warning', 'list', selectedAttacks, { endpoint: '/bundle/attacks_usage' }])
+            return d
+        })
+        const browserKinds = computed(() => browserDefs.value.map(([key, group, label, icon, type, , extra]) => ({ key, group, label, icon, type, ...(extra || {}) })))
+        const browserValue = computed(() => {
+            const v = {}
+            for (const [key, , , , type, r] of browserDefs.value) v[key] = type === 'single' ? (r.value || '') : [...r.value]
+            return v
+        })
+        function onBrowserApply(v) {
+            for (const [key, , , , type, r] of browserDefs.value) {
+                if (!(key in v)) continue
+                r.value = type === 'single' ? (v[key] || '') : [...v[key]]
+            }
+            onFilterChange()
+        }
+        function openFilterBrowser(anchor, key = null) {
+            filterBrowser.value && filterBrowser.value.open(anchor, key)
+        }
+        const browserCount = computed(() => Object.values(browserValue.value).reduce((n, v) => n + (Array.isArray(v) ? v.length : v ? 1 : 0), 0))
+        const looksReady = ref(0)
+        const filterSummary = computed(() => {
+            const out = []
+            looksReady.value
+            const val = browserValue.value
+            const lookOf = (key, value) => (filterBrowser.value && filterBrowser.value.lookFor(key, value)) || {}
+            for (const [key, , label, icon, type, , extra] of browserDefs.value) {
+                const v = val[key]
+                if (type === 'single') {
+                    if (!v) continue
+                    const f = ((extra && extra.values) || []).find(x => x.value === v)
+                    out.push({ key, label, icon, values: [{ value: v, label: f ? f.label : v, title: v, look: f ? { icon: f.icon, color: f.color } : {} }] })
+                } else if (v.length) {
+                    out.push({ key, label, icon, values: v.map(x => ({ value: x, label: key === 'tags' ? tagShort(x) : x, title: x, look: lookOf(key, x) })) })
+                }
+            }
+            return out
+        })
+        function removeFilterValue(key, value) {
+            const def = browserDefs.value.find(d => d[0] === key)
+            if (!def) return
+            const [, , , , type, r] = def
+            r.value = type === 'single' ? '' : r.value.filter(x => x !== value)
+            onFilterChange()
+        }
+        // a click on a card's tag / ATT&CK / CVE chip or on its creator: add it to the filters
+        function addToFilter(kind, value) {
+            value = (value || '').trim()
+            if (!value || isFilterHidden(kind)) return
+            const r = { tags: selectedTags, attacks: selectedAttacks, vulnerabilities: selectedVulns, creators: creatorsValue }[kind]
+            if (!r || r.value.some(x => x.toLowerCase() === value.toLowerCase())) return
+            r.value = [...r.value, value]
+            onFilterChange()
+        }
+        const chipMenu = ref(null)
+        function onCardChipClick(ev, kind) {
+            if (!props.browserFilters) return
+            const t = ev.target
+            let value = '', chip = null
+            if (kind === 'tags') { chip = t.closest('.tag-split'); value = chip && chip.querySelector('.tag-right')?.getAttribute('title') }
+            else if (kind === 'attacks') { chip = t.closest('.adl-chip'); value = chip && chip.querySelector('.adl-tid')?.textContent }
+            else if (kind === 'vulnerabilities') { chip = t.closest('.vdl-chip'); value = chip && (chip.querySelector('.vdl-chip-label')?.textContent || '').replace(/\s+/g, '') }
+            if (!chip || !value) return
+            ev.preventDefault(); ev.stopPropagation()
+            const has = (k, x) => ({ tags: selectedTags, attacks: selectedAttacks, vulnerabilities: selectedVulns }[k].value.some(y => y.toLowerCase() === x.toLowerCase()))
+            const add = (k, x, label) => has(k, x) ? { icon: 'fas fa-check', label: 'Already filtering on ' + label, disabled: true }
+                                                   : { icon: 'fas fa-filter', label: 'Add ' + label + ' to filter', run: () => addToFilter(k, x) }
+            const items = []
+            let title = value
+            if (kind === 'tags') {
+                title = 'Tag · ' + value
+                items.push(add('tags', value, value))
+                items.push({ icon: 'fas fa-arrow-right', label: 'View every rule with this tag', href: '/rule/rules_list?tags=' + encodeURIComponent(value) })
+            } else if (kind === 'attacks') {
+                const id = value.trim().toUpperCase()
+                title = 'ATT&CK · ' + id
+                items.push(add('attacks', id, id))
+                if (id.includes('.')) items.push(add('attacks', id.split('.')[0], id.split('.')[0] + ' (parent technique)'))
+                items.push({ icon: 'fas fa-arrow-right', label: 'View technique ' + id, href: '/attack/technique/' + encodeURIComponent(id) })
+            } else {
+                const id = value.toUpperCase()
+                title = 'Vulnerability · ' + id
+                items.push(add('vulnerabilities', id, id))
+                items.push({ icon: 'fas fa-arrow-right', label: 'View the ' + id + ' kit', href: '/vulnerability/' + encodeURIComponent(id) })
+                if (id.startsWith('CVE')) items.push({ icon: 'fas fa-arrow-up-right-from-square', label: 'View on vulnerability lookup', href: 'https://vulnerability.circl.lu/vuln/' + id.toLowerCase(), external: true })
+            }
+            const r = chip.getBoundingClientRect()
+            chipMenu.value = { title, items, style: { position: 'fixed', left: Math.min(r.left, window.innerWidth - 300) + 'px', top: (r.bottom + 6) + 'px', zIndex: 2000, minWidth: '240px' } }
+        }
+        // the rail's "Fork" chip (v2): which bundle it comes from, in the chip menu
+        function openForkOf(ev, bundle) {
+            const items = bundle.forked_from_id && bundle.forked_from_name
+                ? [{ icon: 'fa-solid fa-arrow-right', label: bundle.forked_from_name, href: '/bundle/detail/' + bundle.forked_from_id }]
+                : [{ icon: 'fa-solid fa-lock', label: 'The original is private or no longer exists', disabled: true }]
+            const r = ev.currentTarget.getBoundingClientRect()
+            chipMenu.value = { title: 'Fork of', items, style: { position: 'fixed', left: Math.min(r.left, window.innerWidth - 300) + 'px', top: (r.bottom + 6) + 'px', zIndex: 2000, minWidth: '240px' } }
+        }
+        function runChipMenuItem(it) { chipMenu.value = null; if (!it.disabled && it.run) it.run() }
+        const _closeChipMenu = () => { chipMenu.value = null }
+        const _escChipMenu = e => { if (e.key === 'Escape') _closeChipMenu() }
+        if (props.browserFilters) {
+            document.addEventListener('click', _closeChipMenu)
+            document.addEventListener('keydown', _escChipMenu)
+            window.addEventListener('scroll', _closeChipMenu, { passive: true })
+            onUnmounted(() => {
+                document.removeEventListener('click', _closeChipMenu)
+                document.removeEventListener('keydown', _escChipMenu)
+                window.removeEventListener('scroll', _closeChipMenu)
+            })
+            onMounted(() => nextTick(() => filterBrowser.value && filterBrowser.value.primeLooks(browserValue.value).then(() => { looksReady.value++ })))
+        }
+
         function onFilterChange() {
             page.value = 1
             allPagesSelected.value = false
@@ -1408,6 +1691,7 @@ export default {
             selectedAttacks.value = []
             accessFilter.value    = ''
             scopeMine.value       = false
+            scopeFav.value        = false
             personFilter.value    = { mode: 'author', values: [] }
             onFilterChange()
         }
@@ -1518,31 +1802,55 @@ export default {
         // ── Vote ──────────────────────────────────────────────────────────
         function _csrf() { return document.getElementById('csrf_token')?.value ?? '' }
 
+        // Votes and favorites, as on the rule list (ruleList.js, animations in css/rule/ruleList.css):
+        // clicks ignored while the server answers (data-pending), a "+1" / "−1" or the star animation
+        // when done (data-fx), and a toast for each result or failure.
+        function _fx(bundle, key, value) {
+            bundle[key] = null
+            if (!value) return
+            requestAnimationFrame(() => { bundle[key] = value; setTimeout(() => { if (bundle[key] === value) bundle[key] = null }, 750) })
+        }
         async function handleVote(type, bundle) {
-            if (!props.canVote) return
+            if (!props.canVote || bundle._votePending) return
+            bundle._votePending = type
+            const before = bundle.user_vote
             try {
                 const res  = await fetch(`/bundle/evaluate?bundleId=${bundle.id}&voteType=${type}`, { method: 'POST', headers: { 'X-CSRFToken': props.csrfToken } })
+                if (!res.ok) throw new Error(res.status)
                 const data = await res.json()
-                if (res.ok) {
-                    bundle.vote_up   = data.vote_up
-                    bundle.vote_down = data.vote_down
-                    bundle.user_vote = data.user_vote ?? null
-                    emit('vote', { bundleId: bundle.id, type })
-                }
-            } catch {}
+                bundle.vote_up   = data.vote_up
+                bundle.vote_down = data.vote_down
+                bundle.user_vote = data.user_vote ?? null
+                emit('vote', { bundleId: bundle.id, type })
+                _fx(bundle, '_voteFx', bundle.user_vote ? type : null)
+                const msg = !bundle.user_vote ? 'Vote removed'
+                          : bundle.user_vote === 'up' ? (before === 'down' ? 'Vote changed to a like' : 'Liked')
+                          : (before === 'up' ? 'Vote changed to a dislike' : 'Disliked')
+                create_message(msg, 'success-subtle')
+            } catch {
+                create_message('The vote could not be saved, try again.', 'danger-subtle')
+            } finally {
+                bundle._votePending = null
+            }
         }
 
         // ── Favorite ──────────────────────────────────────────────────────
         async function handleFavorite(bundle) {
-            if (!props.canFavorite) return
+            if (!props.canFavorite || bundle._favPending) return
+            bundle._favPending = true
             try {
                 const res  = await fetch(`/bundle/favorite/${bundle.id}`, { method: 'POST', headers: { 'X-CSRFToken': props.csrfToken || _csrf() } })
                 const data = await res.json()
-                if (res.ok && data.success) {
-                    bundle.is_favorited = data.is_favorited
-                    emit('favorite', { bundleId: bundle.id, isFavorited: data.is_favorited })
-                }
-            } catch {}
+                if (!res.ok || !data.success) throw new Error(res.status)
+                bundle.is_favorited = data.is_favorited
+                emit('favorite', { bundleId: bundle.id, isFavorited: data.is_favorited })
+                _fx(bundle, '_favFx', data.is_favorited ? 'fav' : 'unfav')
+                create_message(data.is_favorited ? 'Added to your favorites' : 'Removed from your favorites', 'success-subtle')
+            } catch {
+                create_message('The favorite could not be saved, try again.', 'danger-subtle')
+            } finally {
+                bundle._favPending = false
+            }
         }
 
         // ── Bulk ──────────────────────────────────────────────────────────
@@ -1687,10 +1995,12 @@ export default {
         watch(viewMode, () => { page.value = 1; fetchData() })
 
         return {
+            filterBrowser, browserKinds, browserValue, browserCount, onBrowserApply, openFilterBrowser, filterSummary, removeFilterValue,
+            addToFilter, chipMenu, onCardChipClick, runChipMenuItem, openForkOf, mapIcon, getTextColor,
             canFork, forkBundle, forkOpen, forksOf, toggleForks,
             items, total, totalPages, loading, page, perPage, perPageModel,
             sortKey, sortDir, search,
-            filtersOpen, selectedTags, selectedVulns, selectedAttacks, accessFilter, scopeMine,
+            filtersOpen, selectedTags, selectedVulns, selectedAttacks, accessFilter, scopeMine, scopeFav,
             personFilter, onPersonFilterChange,
             activeFilterCount,
             viewMode, expandedIds, allExpanded,

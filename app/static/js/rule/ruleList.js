@@ -317,7 +317,7 @@ export default {
                 </template>
             </div>
             <!-- New Rule -->
-            <button v-if="showCreate" class="dt-toolbar-btn dt-toolbar-btn--primary"
+            <button v-if="showCreate" class="dt-toolbar-btn dt-toolbar-btn--primary rl-create-classic"
                     @click="$emit('create')">
                 <i class="fas fa-file-circle-plus"></i>
                 <span>New Rule</span>
@@ -361,7 +361,7 @@ export default {
                     </div>
                 </template>
 
-                <span v-if="!loading" class="rl-qcount">
+                <span class="rl-qcount" :style="{ visibility: loading ? 'hidden' : null }"><!-- always there, hidden while loading: the controls never jump -->
                     <strong>{{ Number(total || 0).toLocaleString("en-US") }}</strong> rule<span v-if="total !== 1">s</span>
                 </span>
             </div>
@@ -456,6 +456,13 @@ export default {
                         <option v-for="n in [10, 25, 50, 100]" :key="n" :value="n">{{ n }}</option>
                     </select>
                 </div>
+
+                <!-- v2 interface only (hidden in the classic one, shown by css/v2/rule/rule_list.css):
+                     "New Rule" at the end of the display controls, where the bundle index has "New Bundle" -->
+                <button v-if="showCreate" class="dt-toolbar-btn dt-toolbar-btn--primary rl-create-v2 d-none" @click="$emit('create')">
+                    <i class="fas fa-file-circle-plus"></i>
+                    <span>New Rule</span>
+                </button>
             </div>
         </div>
 

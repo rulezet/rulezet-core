@@ -1,0 +1,347 @@
+/* Rulezet v2 — bundle index (templates/v2/bundle/list_bundle.html), the classic BundleList restyled.
+   Same language as the v2 rule index (css/v2/rule/rule_list.css): flat card, left rail, blue Space Mono
+   title, grey labelled blocks, small bordered squares for actions. Everything scoped to .v2-bundles. */
+
+.v2-bundles { --v2-blue: #1d4ed8; --v2-blue-dark: #1e40af; --v2-rail: 150px; }
+
+/* ── tabs (All bundles / My favorites): underline tabs ── */
+.v2-bundles .dr-nav { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--border-color); padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.v2-bundles .dr-nav__item {
+    display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .1rem; margin-bottom: -1px;
+    border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none !important;
+    color: var(--subtle-text-color); font-size: .88rem; font-weight: 600; text-decoration: none;
+}
+.v2-bundles .dr-nav__item:hover { color: var(--text-color); }
+.v2-bundles .dr-nav__item.active { color: var(--v2-blue) !important; border-bottom-color: var(--v2-blue); box-shadow: none; }
+
+/* ── toolbar: the search as the main field, quiet text-like controls ── */
+.v2-bundles .bl-toolbar { gap: .75rem; padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; }
+.v2-bundles .bl-toolbar-left { flex: 1; min-width: 260px; }
+.v2-bundles .bl-toolbar-left .dt-search { flex: 1; max-width: 560px; }
+.v2-bundles .bl-toolbar-left .dt-search-input {
+    height: 42px; border-radius: 10px !important; border: 1px solid var(--border-color) !important;
+    background: var(--card-bg-color) !important; box-shadow: none !important; font-size: .92rem;
+}
+.v2-bundles .bl-toolbar-left .dt-search-input:focus { border-color: var(--v2-blue) !important; box-shadow: 0 0 0 3px rgba(29, 78, 216, .12) !important; }
+.v2-bundles .bl-toolbar-right { gap: .15rem !important; }
+.v2-bundles .bl-toolbar-right .rl-sort-select,
+.v2-bundles .bl-toolbar-right .dt-toolbar-btn,
+.v2-bundles .rl-per-page select {
+    border: 0 !important; background-color: transparent !important; box-shadow: none !important;
+    color: var(--subtle-text-color) !important; font-size: .82rem; font-weight: 500; border-radius: 8px !important;
+}
+.v2-bundles .bl-toolbar-right .dt-toolbar-btn:hover,
+.v2-bundles .bl-toolbar-right .rl-sort-select:hover { color: var(--text-color) !important; background-color: var(--light-bg-color) !important; }
+.v2-bundles .bl-toolbar-right .dt-toolbar-btn--active { color: var(--v2-blue) !important; }
+.v2-bundles .bl-toolbar-right .dt-toolbar-btn--primary { color: #fff !important; background: var(--v2-blue) !important; }
+.v2-bundles .bl-toolbar-right .dt-toolbar-btn--primary:hover { background: var(--v2-blue-dark) !important; }
+.v2-bundles .dt-view-toggle { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.v2-bundles .dt-view-toggle .dt-view-btn { border: 0 !important; background: transparent !important; color: var(--subtle-text-color) !important; border-radius: 8px !important; }
+.v2-bundles .dt-view-toggle .dt-view-btn--active { color: var(--v2-blue) !important; background: rgba(29, 78, 216, .08) !important; }
+/* the cards have no "expand all" (each card opens its rules on its own) */
+.v2-bundles .bl-toolbar-right .dt-toolbar-btn:has(> .fa-expand-alt),
+.v2-bundles .bl-toolbar-right .dt-toolbar-btn:has(> .fa-compress-alt) { display: none !important; }
+.v2-bundles .rl-filter-panel { border: 1px solid var(--border-color) !important; border-radius: 12px !important; box-shadow: none !important; background: var(--card-bg-color) !important; }
+
+/* ── card: flat sheet with a left rail (access / release / fork chips at the top, rule count + votes at the bottom) ── */
+.v2-bundles .bl-bundle-card {
+    border: 1px solid var(--border-color) !important; border-radius: 12px !important; box-shadow: none !important;
+    background: var(--card-bg-color) !important; overflow: visible; margin-bottom: 1.1rem !important; transition: border-color .15s;
+}
+.v2-bundles .bl-bundle-card:hover { border-color: rgba(29, 78, 216, .4) !important; transform: none !important; }
+.v2-bundles .bl-bundle-card .premium-accent-line,
+.v2-bundles .bl-bundle-card .card-watermark-list { display: none !important; }
+
+.v2-bundles .bl-bundle-card > .card-body {
+    position: relative; min-height: 300px; padding: 1.2rem 1.3rem 1rem calc(var(--v2-rail) + 1.3rem) !important;
+    display: flex; flex-direction: row !important; flex-wrap: wrap !important; align-content: flex-start; gap: .45rem; z-index: auto !important;
+}
+.v2-bundles .bl-bundle-card > .card-body > * { flex: 1 1 100%; min-width: 0; margin-bottom: 0 !important; }
+.v2-bundles .bl-bundle-card > .card-body::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v2-rail);
+    background: var(--light-bg-color); border-right: 1px solid var(--border-color); border-radius: 12px 0 0 12px;
+}
+.v2-bundles .bl-bundle-card:has(.bl-rules-expand, .bl-forks) > .card-body::before { border-bottom-left-radius: 0; }
+
+/* rail top: the chips (release, fork, verified, access), one under the other */
+.v2-bundles .bl-bundle-card > .bl-chips {
+    left: 0 !important; right: auto !important; top: 0 !important; margin: 0 !important; width: var(--v2-rail);
+    padding: 1.1rem .75rem; display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; z-index: 3 !important;
+}
+.v2-bundles .bl-chips .bl-chip { font-size: .68rem; padding: .2rem .55rem; border-radius: 999px; box-shadow: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* rail bottom: the rule count (the first stat), big, then the votes */
+.v2-bundles .bl-bundle-card .bl-stats { display: flex; flex-wrap: wrap; gap: .9rem; align-items: center; }
+.v2-bundles .bl-bundle-card .bl-stat {
+    border: 0 !important; background: none !important; padding: 0 !important; box-shadow: none !important;
+    font-size: .8rem; color: var(--subtle-text-color); display: inline-flex; align-items: center; gap: .3rem;
+}
+.v2-bundles .bl-bundle-card .bl-stat b { color: var(--text-color); font-weight: 700; }
+.v2-bundles .bl-bundle-card .bl-stat i { font-size: .72rem; color: var(--subtle-text-color) !important; }
+.v2-bundles .bl-bundle-card .bl-stat--blue {
+    position: absolute; left: .75rem; bottom: 3.4rem; width: calc(var(--v2-rail) - 1.5rem);
+    flex-direction: column; align-items: flex-start !important; gap: 0 !important; line-height: 1.1;
+    font-size: .72rem !important; text-transform: uppercase; letter-spacing: .05em;
+}
+.v2-bundles .bl-bundle-card .bl-stat--blue b { font: 700 1.7rem 'Space Mono', ui-monospace, monospace; color: var(--v2-blue); letter-spacing: -.02em; text-transform: none; }
+.v2-bundles .bl-bundle-card .bl-stat--blue i { display: none; }
+
+.v2-bundles .bl-bundle-card .bl-card-footer { border: 0 !important; padding: 0 !important; margin: 0 !important; flex: 0 0 0 !important; }
+.v2-bundles .bl-bundle-card .bl-card-votes {
+    position: absolute; left: .75rem; bottom: 1rem; box-shadow: none !important; border: 1px solid var(--border-color) !important;
+    border-radius: 8px !important; background: var(--card-bg-color); z-index: 2;
+}
+.v2-bundles .bl-bundle-card .bl-card-votes .btn { padding: .15rem .6rem !important; font-size: .78rem; border-radius: 0 !important; }
+
+/* actions (rules, favorite, ⋮): small bordered squares, top right */
+.v2-bundles .bl-bundle-card .bl-card-actions { position: absolute; top: .9rem; right: .9rem; gap: .35rem !important; z-index: 3; }
+.v2-bundles .bl-bundle-card .bl-card-actions > .btn,
+.v2-bundles .bl-bundle-card .bl-card-actions > .dropup > .btn,
+.v2-bundles .bl-bundle-card .bl-card-actions > .dropdown > .btn {
+    width: 28px !important; height: 28px !important; border-radius: 7px !important; border: 1px solid var(--border-color) !important;
+    background: var(--card-bg-color) !important; box-shadow: none !important;
+}
+.v2-bundles .bl-bundle-card .bl-card-actions > .btn:hover,
+.v2-bundles .bl-bundle-card .bl-card-actions > .dropup > .btn:hover,
+.v2-bundles .bl-bundle-card .bl-card-actions > .dropdown > .btn:hover { background: var(--light-bg-color) !important; border-color: rgba(29, 78, 216, .4) !important; }
+.v2-bundles .bl-bundle-card .bl-card-actions .dropdown-menu { border: 1px solid var(--border-color) !important; font-size: .85rem; }
+
+/* ── content: title, author · updated, description, stats, then the blocks ── */
+.v2-bundles .bl-bundle-card .card-body > .mb-3.pe-5 { padding-right: 7rem !important; }
+.v2-bundles .bl-bundle-card h5 { margin: 0 !important; }
+.v2-bundles .bl-bundle-card h5 a {
+    border: 0 !important; padding: 0 !important; font: 700 1.18rem/1.35 'Space Mono', ui-monospace, monospace !important;
+    color: var(--v2-blue) !important; letter-spacing: -.01em;
+}
+.v2-bundles .bl-bundle-card h5 a:hover { color: #1e3a8a !important; text-decoration: underline; text-underline-offset: 3px; }
+.v2-bundles .bl-bundle-card h5 + .d-flex { margin-top: .35rem !important; font-size: .8rem; }
+.v2-bundles .bl-bundle-card h5 + .d-flex small { font-size: .78rem; }
+
+.v2-bundles .bl-bundle-card .rl-card-desc { display: block !important; font-size: .9rem; line-height: 1.55; color: var(--subtle-text-color); min-height: calc(1.55em * 3); max-height: calc(1.55em * 3); overflow: hidden; position: relative; }
+.v2-bundles .bl-bundle-card .rl-card-desc p, .v2-bundles .bl-bundle-card .rl-card-desc ul { margin: 0 0 .2em; }
+.v2-bundles .bl-bundle-card .rl-card-desc pre { display: none; }
+.v2-bundles .bl-bundle-card .rl-card-desc code { font: .86em 'Space Mono', ui-monospace, monospace; background: var(--light-bg-color); border: 1px solid var(--border-color); border-radius: 4px; padding: 0 .3em; color: var(--text-color); }
+
+/* the labelled grey blocks: formats, CVE, ATT&CK, tags — side by side, wrapping */
+.v2-bundles .bl-bundle-card .bl-fmt-row,
+.v2-bundles .bl-bundle-card .bl-card-cves,
+.v2-bundles .bl-bundle-card .bl-card-attack,
+.v2-bundles .bl-bundle-card .bl-card-tags {
+    flex: 0 1 auto !important; display: flex; align-items: center; flex-wrap: wrap; gap: .3rem;
+    padding: .4rem .6rem; border-radius: 8px; background: var(--light-bg-color); margin-top: .2rem;
+}
+.v2-bundles .bl-bundle-card .bl-card-tags { flex: 1 1 auto !important; }
+.v2-bundles .bl-bundle-card .bl-fmt-row::before,
+.v2-bundles .bl-bundle-card .bl-card-cves::before,
+.v2-bundles .bl-bundle-card .bl-card-attack::before,
+.v2-bundles .bl-bundle-card .bl-card-tags::before {
+    font: 900 .62rem "Font Awesome 7 Free", var(--bs-body-font-family); color: var(--subtle-text-color); margin-right: .2rem; letter-spacing: .04em; white-space: pre;
+}
+.v2-bundles .bl-bundle-card .bl-fmt-row::before    { content: "\f121  FORMATS"; }
+.v2-bundles .bl-bundle-card .bl-card-cves::before   { content: "\f188  CVE"; }
+.v2-bundles .bl-bundle-card .bl-card-attack::before { content: "\f05b  ATT&CK"; }
+.v2-bundles .bl-bundle-card .bl-card-tags::before   { content: "\f02b  TAGS"; }
+/* order: formats, CVE, ATT&CK side by side, the tags fill the rest */
+.v2-bundles .bl-bundle-card .card-body > * { order: 0; }
+.v2-bundles .bl-bundle-card .bl-fmt-row    { order: 1 !important; }
+.v2-bundles .bl-bundle-card .bl-card-cves  { order: 2 !important; }
+.v2-bundles .bl-bundle-card .bl-card-attack { order: 3 !important; }
+.v2-bundles .bl-bundle-card .bl-card-tags  { order: 4 !important; }
+.v2-bundles .bl-bundle-card .bl-card-footer { order: 5 !important; }
+.v2-bundles .bl-bundle-card .bl-fmt-row::after,
+.v2-bundles .bl-bundle-card .bl-card-cves > *::before { content: none; }
+/* the block names, next to their icon */
+.v2-bundles .bl-bundle-card .bl-fmt-row > .bl-fmt:first-child::before,
+.v2-bundles .bl-bundle-card .bl-card-attack > :first-child::before,
+.v2-bundles .bl-bundle-card .bl-card-cves > :first-child::before,
+.v2-bundles .bl-bundle-card .bl-card-tags > :first-child::before { content: none; }
+/* empty blocks are not drawn */
+.v2-bundles .bl-bundle-card .bl-card-cves:not(:has(.vdl-chip)),
+.v2-bundles .bl-bundle-card .bl-card-tags:not(:has(.tag-split)) { display: none !important; }
+.v2-bundles .bl-bundle-card .bl-fmt { font: 600 .7rem 'Space Mono', ui-monospace, monospace; padding: .1rem .45rem; border-radius: 6px; background: var(--card-bg-color); border: 1px solid var(--border-color); color: var(--text-color); }
+.v2-bundles .bl-bundle-card .bl-fmt--more { color: var(--v2-blue); }
+
+/* chips inside the blocks: ATT&CK ids only, compact tags in their own colours */
+.v2-bundles .bl-bundle-card .adl-root { display: flex; flex-wrap: wrap; gap: .25rem; }
+.v2-bundles .bl-bundle-card .adl-sep, .v2-bundles .bl-bundle-card .adl-name { display: none !important; }
+.v2-bundles .bl-bundle-card .adl-chip, .v2-bundles .bl-bundle-card .adl-more, .v2-bundles .bl-bundle-card .vdl-chip {
+    height: 21px; min-height: 0 !important; padding: 0 .45rem !important; border-radius: 6px !important; font-size: .7rem !important; box-shadow: none !important;
+}
+.v2-bundles .bl-bundle-card .adl-tid, .v2-bundles .bl-bundle-card .vdl-chip-label { font-family: 'Space Mono', ui-monospace, monospace !important; font-weight: 700; }
+.v2-bundles .bl-bundle-card .bl-card-tags .tag-display-container > .d-flex { flex-wrap: wrap !important; gap: .25rem !important; }
+.v2-bundles .bl-bundle-card .bl-card-tags .tag-split { margin: 0 !important; }
+
+/* uuid / releases strip: off by default (the release is a chip in the rail) */
+.v2-bundles .bl-bundle-card .rl-card-meta { display: none !important; }
+
+/* ── under the card: its rules and its forks, in a quiet band ── */
+.v2-bundles .bl-bundle-card .bl-rules-expand,
+.v2-bundles .bl-bundle-card .bl-forks { background: var(--light-bg-color); border-top: 1px solid var(--border-color) !important; }
+.v2-bundles .bl-bundle-card .bl-forks { border-radius: 0 0 12px 12px; padding: .5rem 1rem; }
+.v2-bundles .bl-bundle-card .bl-forks__toggle { color: var(--v2-blue); font-size: .8rem; font-weight: 600; }
+.v2-bundles .bl-bundle-card .bl-rule-fmt { background: var(--card-bg-color) !important; color: var(--text-color) !important; border: 1px solid var(--border-color); font: 600 .66rem 'Space Mono', ui-monospace, monospace; }
+
+/* ── table view: same sheet as the rule table ── */
+.v2-bundles .bl-table-wrap { border: 1px solid var(--border-color) !important; border-radius: 12px !important; overflow-x: auto !important; background: var(--card-bg-color) !important; box-shadow: none !important; }
+.v2-bundles .bl-table-wrap thead th {
+    background: var(--light-bg-color) !important; color: var(--subtle-text-color) !important; white-space: nowrap;
+    font: 600 .66rem var(--bs-body-font-family) !important; text-transform: uppercase; letter-spacing: .06em;
+    padding: .65rem .8rem !important; border-bottom: 1px solid var(--border-color) !important;
+}
+.v2-bundles .bl-table-wrap tbody td { padding: .7rem .8rem !important; vertical-align: middle !important; border-bottom: 1px solid var(--border-color) !important; }
+.v2-bundles .bl-table-wrap thead th + th, .v2-bundles .bl-table-wrap tbody td + td { border-left: 1px solid var(--border-color) !important; }
+.v2-bundles .bl-table-wrap tbody tr:hover td { background: var(--light-bg-color) !important; }
+.v2-bundles .bl-table-wrap a.dt-rule-title, .v2-bundles .bl-table-wrap td:first-child a { font: 700 .86rem/1.4 'Space Mono', ui-monospace, monospace !important; color: var(--v2-blue) !important; }
+
+/* ── phone: the rail becomes a top row, the votes go to the bottom ── */
+@media (max-width: 640px) {
+    .v2-bundles .bl-bundle-card > .card-body { padding: 3.2rem .95rem 3.4rem !important; min-height: 0; }
+    .v2-bundles .bl-bundle-card > .card-body::before { width: auto; right: 0; bottom: auto; height: 2.7rem; border-right: 0; border-bottom: 1px solid var(--border-color); border-radius: 12px 12px 0 0; }
+    .v2-bundles .bl-bundle-card > .bl-chips { position: absolute !important; margin: 0 !important; width: auto; right: 5rem !important; flex-direction: row; justify-content: flex-start; flex-wrap: nowrap; overflow: hidden; padding: .6rem .95rem; }
+    .v2-bundles .bl-bundle-card .bl-card-actions { top: .45rem; right: .6rem; }
+    .v2-bundles .bl-bundle-card .card-body > .mb-3.pe-5 { padding-right: 0 !important; }
+    .v2-bundles .bl-bundle-card .bl-stat--blue { position: static; width: auto; flex-direction: row; align-items: center !important; gap: .3rem !important; font-size: .8rem !important; text-transform: none; letter-spacing: 0; }
+    .v2-bundles .bl-bundle-card .bl-stat--blue b { font-size: .8rem; color: var(--text-color); }
+    .v2-bundles .bl-bundle-card .bl-card-votes { left: .95rem; bottom: .8rem; }
+    .v2-bundles .bl-bundle-card .bl-fmt-row, .v2-bundles .bl-bundle-card .bl-card-cves,
+    .v2-bundles .bl-bundle-card .bl-card-attack, .v2-bundles .bl-bundle-card .bl-card-tags { flex: 1 1 100% !important; }
+    .v2-bundles .bl-toolbar-left .dt-search { max-width: none; }
+}
+
+/* verified: a small blue check next to "updated", not a chip in the rail */
+.v2-bundles .bl-chips .bl-chip--blue:has(.fa-circle-check) { display: none !important; }
+.v2-bundles .bl-verified-v2 { display: inline-block !important; color: var(--v2-blue); font-size: .85rem; }
+/* every format / ATT&CK / CVE / tag is shown (card-chips-max): the rows wrap */
+.v2-bundles .bl-bundle-card .bl-fmt-row { flex-wrap: wrap !important; overflow: visible !important; }
+
+/* rail: the rule count at the top, the chips under it, the votes at the bottom;
+   the card is as tall as its content (no empty space under the blocks) */
+@media (min-width: 641px) {
+    .v2-bundles .bl-bundle-card > .card-body { min-height: 230px; }
+    .v2-bundles .bl-bundle-card .bl-stat--blue { top: 1.1rem; bottom: auto; }
+    .v2-bundles .bl-bundle-card > .bl-chips { padding-top: 4.6rem; }
+}
+
+/* the grey blocks always fill their line (the space is shared between the blocks of a line) */
+.v2-bundles .bl-bundle-card .bl-fmt-row,
+.v2-bundles .bl-bundle-card .bl-card-cves,
+.v2-bundles .bl-bundle-card .bl-card-attack,
+.v2-bundles .bl-bundle-card .bl-card-tags { flex: 1 1 auto !important; }
+
+/* Download in the ⋮ menu (li.bl-menu-v2 in bundleList.js) */
+.v2-bundles .bl-menu-v2 { display: list-item !important; }
+
+/* phone: every block on its own full line, the search across the page */
+@media (max-width: 640px) {
+    .v2-bundles .bl-bundle-card .bl-fmt-row,
+    .v2-bundles .bl-bundle-card .bl-card-cves,
+    .v2-bundles .bl-bundle-card .bl-card-attack,
+    .v2-bundles .bl-bundle-card .bl-card-tags { flex: 1 1 100% !important; }
+    .v2-bundles .bl-toolbar-left { flex: 1 1 100%; flex-wrap: wrap; }
+    .v2-bundles .bl-toolbar-left .dt-search { flex: 1 1 100% !important; width: 100% !important; max-width: none !important; }
+    .v2-bundles .bl-bundle-card .dropdown-menu { max-width: calc(100vw - 2rem); }
+}
+
+/* formats as the rule cards' format badges (format-chip plain, prop formatLogos): logo, colour and name */
+.v2-bundles .bl-fmt-logo.fmt-chip--brand { box-shadow: none; cursor: default; }
+
+/* votes: the same small segmented block as on the rule cards (css/v2/rule/rule_list.css);
+   each button sits in a voter-popover wrapper, so the divider goes on the second wrapper */
+.v2-bundles .bl-bundle-card .bl-card-votes {
+    display: inline-flex !important; gap: 0; overflow: hidden;
+    background: var(--card-bg-color) !important; border: 1px solid var(--border-color) !important; border-radius: 8px !important; box-shadow: none !important;
+}
+.v2-bundles .bl-bundle-card .bl-card-votes > * { display: flex; }
+.v2-bundles .bl-bundle-card .bl-card-votes > * + * { border-left: 1px solid var(--border-color); }
+.v2-bundles .bl-bundle-card .bl-card-votes .btn {
+    border: 0 !important; border-radius: 0 !important; padding: .25rem .6rem !important; font-size: .78rem; color: var(--text-color);
+    background: transparent !important; box-shadow: none !important;
+}
+.v2-bundles .bl-bundle-card .bl-card-votes .btn i { color: var(--subtle-text-color); font-size: .72rem; }
+.v2-bundles .bl-bundle-card .bl-card-votes .btn:hover { background: var(--light-bg-color) !important; }
+.v2-bundles .bl-bundle-card .bl-card-votes .rl-vote-btn--active-up,
+.v2-bundles .bl-bundle-card .bl-card-votes .rl-vote-btn--active-up i { color: #1d4ed8 !important; }
+.v2-bundles .bl-bundle-card .bl-card-votes .rl-vote-btn--active-down,
+.v2-bundles .bl-bundle-card .bl-card-votes .rl-vote-btn--active-down i { color: #dc3545 !important; }
+.v2-bundles .bl-verified-v2 { cursor: help; }
+
+/* ── filters as on the rule list (prop browserFilters): search across the page, then Filters + count + display ── */
+.v2-bundles .bl-toolbar { display: flex; flex-wrap: wrap; align-items: center; }
+.v2-bundles .bl-toolbar-left, .v2-bundles .bl-toolbar-right { display: contents; }
+.v2-bundles .bl-toolbar-left .dt-search { order: 0; flex: 1 1 100% !important; max-width: none !important; }
+.v2-bundles .bl-filters-btn, .v2-bundles .bl-seg { order: 1; }
+.v2-bundles .bl-toolbar-left > span { order: 2; margin-right: auto; }
+.v2-bundles .bl-toolbar-right > * { order: 3; }
+.v2-bundles .rl-fchips { margin: -.25rem 0 1rem; }
+/* a fork's "Fork of …" line */
+.v2-bundles .bl-bundle-card .bl-forkof { flex: 1 1 100%; margin-top: -.1rem; }
+
+/* search: the input fills the row */
+.v2-bundles .bl-toolbar .dt-search .dt-search-input { width: 100% !important; }
+.v2-bundles .bl-toolbar .bl-toolbar-right > .bl-filters-btn,
+.v2-bundles .bl-toolbar .bl-toolbar-right > .bl-seg { order: 1; }
+.v2-bundles .bl-toolbar .bl-toolbar-right > .v2-fields { order: 3; }
+.v2-bundles:not(:has(.bl-bundle-card)) .v2-fields { display: none; }
+
+/* "Show on cards" choices (classes v2-off-<key> / v2-on-<key> on #main-container) */
+.v2-bundles.v2-off-desc    .bl-bundle-card .rl-card-desc,
+.v2-bundles.v2-off-formats .bl-bundle-card .bl-fmt-row,
+.v2-bundles.v2-off-cves    .bl-bundle-card .bl-card-cves,
+.v2-bundles.v2-off-attack  .bl-bundle-card .bl-card-attack,
+.v2-bundles.v2-off-tags    .bl-bundle-card .bl-card-tags,
+.v2-bundles.v2-off-votes   .bl-bundle-card .bl-card-votes { display: none !important; }
+.v2-bundles.v2-off-stats   .bl-bundle-card .bl-stat:not(.bl-stat--blue):not(.bl-stat-id-v2) { display: none !important; }
+.v2-bundles.v2-on-ids      .bl-bundle-card .bl-stat-id-v2 { display: inline-flex !important; }
+.v2-bundles .bl-bundle-card .bl-uuid { font: .72rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); }
+
+/* "New Bundle": stays blue with white text on hover (the quiet-control hover above made the text dark) */
+.v2-bundles .bl-toolbar .bl-toolbar-right .dt-toolbar-btn--primary,
+.v2-bundles .bl-toolbar .bl-toolbar-right .dt-toolbar-btn--primary:hover {
+    color: #fff !important; border: 0 !important; height: 36px; padding: 0 .9rem !important; font-weight: 600 !important;
+}
+.v2-bundles .bl-toolbar .bl-toolbar-right .dt-toolbar-btn--primary { background: #1d4ed8 !important; }
+.v2-bundles .bl-toolbar .bl-toolbar-right .dt-toolbar-btn--primary:hover { background: #1e40af !important; }
+.v2-bundles .bl-toolbar .bl-toolbar-right .dt-toolbar-btn--primary i { color: #fff !important; }
+
+/* ── loading skeleton (bundleList .rlsk, the rule index's shapes): 10 cards / 30 rows ── */
+.v2-bundles .rl-loading { display: block !important; padding: 0 !important; min-height: 0 !important; text-align: left; }
+.v2-bundles .rl-loading > .spinner-border { display: none !important; }
+.v2-bundles .rlsk { display: block !important; }
+.v2-bundles .rlsk-b {
+    display: block; height: 12px; border-radius: 6px;
+    background: linear-gradient(90deg, var(--light-bg-color) 25%, color-mix(in srgb, var(--border-color) 70%, var(--light-bg-color)) 37%, var(--light-bg-color) 63%);
+    background-size: 400% 100%; animation: blsk-shimmer 1.4s ease infinite;
+}
+@keyframes blsk-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+@media (prefers-reduced-motion: reduce) { .v2-bundles .rlsk-b { animation: none; } }
+.v2-bundles .rlsk-card { display: flex; min-height: 230px; margin-bottom: 1.1rem; overflow: hidden; background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 12px; }
+.v2-bundles .rlsk-rail { flex: none; width: var(--v2-rail, 150px); padding: 1.1rem .75rem; display: flex; flex-direction: column; gap: .5rem;
+    background: var(--light-bg-color); border-right: 1px solid var(--border-color); }
+.v2-bundles .rlsk-rail .rlsk-b { background-color: var(--card-bg-color); }
+.v2-bundles .rlsk-num { width: 46px; height: 28px; }
+.v2-bundles .rlsk-small { width: 40px; height: 9px; }
+.v2-bundles .rlsk-pill { width: 72px; height: 22px; border-radius: 999px; margin-top: .3rem; }
+.v2-bundles .rlsk-votes { width: 84px; height: 26px; border-radius: 8px; margin-top: auto; }
+.v2-bundles .rlsk-body { flex: 1; min-width: 0; padding: 1.25rem 1.3rem 1rem; display: flex; flex-direction: column; gap: .55rem; }
+.v2-bundles .rlsk-title { height: 20px; }
+.v2-bundles .rlsk-meta { width: 230px; height: 14px; margin-bottom: .3rem; }
+.v2-bundles .rlsk-text { width: 100%; }
+.v2-bundles .rlsk-stats { width: 320px; height: 12px; margin-top: .4rem; }
+.v2-bundles .rlsk-band { display: flex; gap: .4rem; margin-top: .3rem; }
+.v2-bundles .rlsk-group { height: 34px; border-radius: 8px; flex: 1; }
+.v2-bundles .rlsk-table { border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; background: var(--card-bg-color); }
+.v2-bundles .rlsk-row { display: flex; align-items: center; gap: 1.5rem; padding: .8rem 1.1rem; border-bottom: 1px solid var(--border-color); }
+.v2-bundles .rlsk-row:last-child { border-bottom: 0; }
+@media (max-width: 640px) {
+    .v2-bundles .rlsk-card { flex-direction: column; min-height: 0; }
+    .v2-bundles .rlsk-rail { width: auto; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--border-color); padding: .6rem .95rem; }
+    .v2-bundles .rlsk-votes { margin: 0 0 0 auto; }
+    .v2-bundles .rlsk-band { flex-direction: column; }
+    .v2-bundles .rlsk-stats { width: 70%; }
+}
+.v2-bundles .bl-toolbar .dt-search .dt-search-input { height: 44px; font-size: .95rem; padding-left: 2.4rem; }
+
+/* the rail's "Fork" chip opens "Fork of <original>"; "mine" = a crown on the author / date line */
+.v2-bundles .bl-chip--click { cursor: pointer; }
+.v2-bundles .bl-chip--click:hover { filter: brightness(.95); text-decoration: underline; }
+.v2-bundles .bl-mine-v2 { display: inline-block !important; color: #198754; font-size: .8rem; }

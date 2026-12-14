@@ -15,7 +15,16 @@
         </div>
         <div class="v2-top-actions">
             {% if current_user.is_authenticated %}
-            <a href="/rule/create_rule" class="v2-btn v2-btn--primary"><i class="fa-solid fa-plus"></i> <span>New rule</span></a>
+            {# "New": a rule, a bundle, a workspace (the workspace window is WorkspaceCreateModal, mounted on first use) #}
+            <details class="v2-new">
+                <summary class="v2-btn v2-btn--primary"><i class="fa-solid fa-plus"></i> <span>New</span> <i class="fa-solid fa-chevron-down v2-new__caret"></i></summary>
+                <div class="v2-new-menu">
+                    <a href="/rule/create_rule"><i class="fa-solid fa-shield-halved fa-fw"></i><span><b>Rule</b><small>Write or import a detection rule</small></span></a>
+                    <a href="/bundle/create"><i class="fa-solid fa-boxes-stacked fa-fw"></i><span><b>Bundle</b><small>A collection of rules, in folders</small></span></a>
+                    <button type="button" id="v2-new-workspace"><i class="fa-solid fa-briefcase fa-fw"></i><span><b>Workspace</b><small>Your private place to work on rules</small></span></button>
+                </div>
+            </details>
+            <div id="v2-ws-create-app"></div>
             <a href="/notifications/" class="v2-icon-btn" title="Notifications"><i class="fa-regular fa-bell"></i></a>
             <a href="/messages/" class="v2-icon-btn" title="Messages"><i class="fa-regular fa-envelope"></i></a>
             <details class="v2-user">
@@ -48,6 +57,24 @@
             }),
         }).mount('#v2-search-app')
     </script>
+    {% if current_user.is_authenticated %}
+    <script type="module">
+        // "New → Workspace": the Workspaces page's window, mounted the first time; once made, open the workspace
+        let wsModal = null
+        document.getElementById('v2-new-workspace')?.addEventListener('click', async () => {
+            document.querySelector('.v2-new')?.removeAttribute('open')
+            if (!wsModal) {
+                const { default: WorkspaceCreateModal } = await import('/static/js/components/WorkspaceCreateModal.js')
+                wsModal = Vue.createApp({
+                    components: { 'workspace-create-modal': WorkspaceCreateModal },
+                    template: `<workspace-create-modal ref="m" csrf-token="{{ csrf_token() }}" @created="ws => location.href = '/workspace/' + ws.uuid"></workspace-create-modal>`,
+                }).mount('#v2-ws-create-app')
+                await Vue.nextTick()
+            }
+            wsModal.$refs.m.open()
+        })
+    </script>
+    {% endif %}
     <script>
         // menu: open on click too (touch), close on outside click / Escape
         document.addEventListener('click', e => {
@@ -56,4 +83,5 @@
             if (m && e.target.closest('.v2m-top')) m.classList.toggle('is-open')
         })
         document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.v2m-menu.is-open').forEach(x => x.classList.remove('is-open')) })
+        document.addEventListener('click', e => { document.querySelectorAll('.v2-new[open], .v2-user[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open') }) })
     </script>

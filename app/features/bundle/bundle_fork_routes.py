@@ -57,6 +57,7 @@ def _bundle_json(b):
     owner = b.user
     return {'id': b.id, 'uuid': b.uuid, 'name': b.name, 'access': bool(b.access), 'user_id': b.user_id,
             'owner': f"{owner.first_name or ''} {owner.last_name or ''}".strip() if owner else None,
+            'owner_avatar': owner.get_avatar_url() if owner else None,
             'created_at': b.created_at.strftime('%Y-%m-%d') if b.created_at else None}
 
 

@@ -1478,7 +1478,8 @@ button[data-fx="unfav"] > i   { animation: rl-unfav .45s ease-in-out; }
 }
 /* the floating number / burst must leave its button: the vote groups stop clipping while a button animates */
 [data-tour="rl-card-votes"]:has(button[data-fx], button[data-pending]),
-.rl-vote-row:has(button[data-fx], button[data-pending]) { overflow: visible !important; }
+.rl-vote-row:has(button[data-fx], button[data-pending]),
+.bl-card-votes:has(button[data-fx], button[data-pending]) { overflow: visible !important; }
 
 /* Export / Bundle modal: "Add to Bundle" over the limit (setting bundle.export_limit) */
 .rl-export-option--disabled { opacity: .55; cursor: not-allowed !important; background: var(--light-bg-color); }

@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — bundle index. Shown instead of bundle/list_bundle.html in v2 mode (features/ui).
+   The classic BundleList component, restyled by css/v2/bundle/bundle_list.css (scoped to .v2-bundles). #}
+{% block title %}Detection rule bundles and rulesets | Rulezet{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/bundle/bundleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/report-modal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/voter-popover.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/bundle/bundle_list.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="v2-page v2-page--wide v2-bundles" id="main-container" v-cloak>
+{# page header (css/v2/page.css .v2-ph) #}
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-boxes-stacked"></i></span>
+        <div>
+            <h1 class="v2-ph-title">Bundles</h1>
+            <p class="v2-ph-desc">Collections of rules, organised in folders, shared and released.</p>
+        </div>
+    </div>
+</div>
+
+    <!-- BundleList component -->
+    <bundle-list data-tour="bundles-list"
+        ref="bundleListRef"
+        mode="read"
+        default-view="card"
+        :can-vote="isAuthenticated"
+        :can-favorite="isAuthenticated"
+        :current-user-id="currentUserId"
+        :current-user-is-admin="isAdmin"
+        :current-user-is-authenticated="isAuthenticated"
+        :csrf-token="csrfToken"
+        :show-create="isAuthenticated"
+        :show-filters="true"
+        :favorites-filter="isAuthenticated"
+        :card-chips-max="999"
+        :card-menu-down="true"
+        :format-logos="true"
+        :browser-filters="true"
+        @create="goToCreate"
+        @delete="onDeleteBundle"
+        @favorite="onFavoriteChanged">
+    </bundle-list>
+
+    <!-- Delete confirmation modal -->
+    <teleport to="body">
+        <div class="modal fade" id="deleteBundleModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg" style="border-radius:15px;">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title fw-bold">Confirm Deletion</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body py-4 text-center">
+                        <div class="text-danger mb-3"><i class="fas fa-trash-can fa-3x"></i></div>
+                        <p class="mb-0">
+                            Delete bundle <strong>[[ bundleToDelete?.name ]]</strong>?<br>
+                            <small class="text-muted">This will not delete the individual rules within it.</small>
+                        </p>
+                    </div>
+                    <div class="modal-footer border-0 pt-0 justify-content-center">
+                        <button type="button" class="btn btn-light rounded-pill px-4"
+                                data-bs-dismiss="modal">Cancel</button>
+                        <button class="btn btn-danger rounded-pill px-4"
+                                :disabled="isDeleting" @click="confirmDelete">
+                            <span v-if="isDeleting" class="spinner-border spinner-border-sm me-2"></span>
+                            Confirm Delete
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </teleport>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+    import { create_message }       from '/static/js/toaster.js'
+    const { createApp, ref } = Vue
+    import BundleList               from '/static/js/bundle/bundleList.js'
+    import TagsDisplaysList         from '/static/js/tags/tagsDisplaysList.js'
+    import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
+    import MultiTagFilter           from '/static/js/tags/multiTagFIlter.js'
+    import MultiVulnerabilityFilter from '/static/js/vulnerability/multiVulnerabilityFilter.js'
+    import MultiPersonFilter        from '/static/js/rule/multiPersonFilter.js'
+    import UserChip                 from '/static/js/components/UserChip.js'
+    import CodeViewer               from '/static/js/components/code-viewer.js'
+    import PaginationComponent      from '/static/js/rule/paginationComponent.js'
+
+    const isAuthenticated = {{ current_user.is_authenticated | tojson }}
+    const isAdmin         = {{ current_user.is_admin()        | tojson }}
+    const currentUserId   = {{ current_user.id if current_user.is_authenticated else 'null' }}
+    const csrfToken       = '{{ csrf_token() }}'
+
+    createApp({
+        delimiters: ['[[', ']]'],
+        components: {
+            'bundle-list':               BundleList,
+            'tags-displays-list':        TagsDisplaysList,
+            'vulnerability-displays-list': VulnerabilityDisplaysList,
+            'multi-tag-filter':          MultiTagFilter,
+            'multi-vulnerability-filter': MultiVulnerabilityFilter,
+            'multi-person-filter':       MultiPersonFilter,
+            'user-chip':                 UserChip,
+            'code-viewer':              CodeViewer,
+            'pagination-component':      PaginationComponent,
+        },
+        setup() {
+            const bundleToDelete  = ref(null)
+            const isDeleting      = ref(false)
+            const bundleListRef   = ref(null)
+
+            // with the Favorites filter on, an un-starred bundle leaves the list
+            function onFavoriteChanged() {
+                if (new URLSearchParams(location.search).get('scope') === 'favorites') bundleListRef.value?.fetchData()
+            }
+            let   _deleteModal    = null
+
+            function goToCreate() {
+                window.location.href = '/bundle/create'
+            }
+
+            function onDeleteBundle(bundle) {
+                bundleToDelete.value = bundle
+                if (!_deleteModal) {
+                    _deleteModal = new bootstrap.Modal(document.getElementById('deleteBundleModal'))
+                }
+                _deleteModal.show()
+            }
+
+            async function confirmDelete() {
+                if (!bundleToDelete.value) return
+                isDeleting.value = true
+                try {
+                    const res  = await fetch(`/bundle/delete?id=${bundleToDelete.value.id}`, { method: 'POST', headers: { 'X-CSRFToken': csrfToken } })
+                    const data = await res.json()
+                    if (res.ok) {
+                        create_message(data.message || 'Bundle deleted.', data.toast_class || 'success-subtle')
+                        _deleteModal?.hide()
+                        bundleListRef.value?.fetchData()
+                    } else {
+                        create_message(data.message || 'Failed to delete bundle.', data.toast_class || 'danger-subtle')
+                    }
+                } catch {
+                    create_message('Network error while deleting.', 'danger-subtle')
+                } finally {
+                    isDeleting.value = false
+                    bundleToDelete.value = null
+                }
+            }
+
+            return { isAuthenticated, isAdmin, currentUserId, csrfToken,
+                     bundleListRef, onFavoriteChanged,
+                     bundleToDelete, isDeleting,
+                     goToCreate, onDeleteBundle, confirmDelete }
+        }
+    }).mount('#main-container')
+
+// ── "Show on cards" menu (card view), as on the rule index: kept in localStorage, each choice is a
+// class on the page (v2-off-<key> / v2-on-<key>) that css/v2/bundle/bundle_list.css reads.
+const CARD_FIELDS = [
+    { key: 'desc',    label: 'Description',                         icon: 'fa-align-left',   on: true  },
+    { key: 'stats',   label: 'Files, folders, downloads',           icon: 'fa-folder',       on: true  },
+    { key: 'formats', label: 'Formats',                             icon: 'fa-code',         on: true  },
+    { key: 'cves',    label: 'CVE',                                 icon: 'fa-bug',          on: true  },
+    { key: 'attack',  label: 'ATT&CK',                              icon: 'fa-crosshairs',   on: true  },
+    { key: 'tags',    label: 'Tags',                                icon: 'fa-tag',          on: true  },
+    { key: 'votes',   label: 'Votes',                               icon: 'fa-thumbs-up',    on: true  },
+    { key: 'ids',     label: 'Id and UUID',                         icon: 'fa-fingerprint',  on: true  },
+];
+const FIELDS_KEY = 'rz_v2_bundle_card_fields';
+const pageEl = document.getElementById('main-container');
+let fieldState = {};
+try { fieldState = JSON.parse(localStorage.getItem(FIELDS_KEY) || '{}') || {}; } catch (e) { fieldState = {}; }
+const isOn = f => (f.key in fieldState ? fieldState[f.key] : f.on);
+function applyFields() {
+    CARD_FIELDS.forEach(f => {
+        pageEl.classList.toggle('v2-off-' + f.key, !isOn(f));
+        pageEl.classList.toggle('v2-on-' + f.key, isOn(f));
+    });
+}
+function buildFieldsMenu() {
+    const box = document.createElement('details');
+    box.className = 'v2-fields';
+    box.innerHTML = '<summary class="dt-toolbar-btn" title="Choose what the cards show"><i class="fa-solid fa-sliders"></i><span>Show on cards</span></summary>'
+        + '<div class="v2-fields__menu" role="menu">'
+        + CARD_FIELDS.map(f => `<label class="v2-fields__item"><input type="checkbox" data-key="${f.key}" ${isOn(f) ? 'checked' : ''}><i class="fa-solid ${f.icon}"></i><span>${f.label}</span></label>`).join('')
+        + '<button type="button" class="v2-fields__reset">Back to default</button></div>';
+    box.addEventListener('change', e => {
+        const k = e.target.dataset.key; if (!k) return;
+        fieldState[k] = e.target.checked;
+        localStorage.setItem(FIELDS_KEY, JSON.stringify(fieldState));
+        applyFields();
+    });
+    box.querySelector('.v2-fields__reset').addEventListener('click', () => {
+        fieldState = {}; localStorage.removeItem(FIELDS_KEY); applyFields();
+        box.querySelectorAll('input[data-key]').forEach(i => { i.checked = isOn(CARD_FIELDS.find(f => f.key === i.dataset.key)); });
+    });
+    document.addEventListener('click', e => { if (!box.contains(e.target)) box.open = false; });
+    return box;
+}
+const fieldsMenu = buildFieldsMenu();
+function placeFieldsMenu() {
+    if (fieldsMenu.isConnected) return;
+    const view = pageEl.querySelector('.bl-toolbar-right .dt-view-toggle');
+    if (view) view.after(fieldsMenu);
+}
+applyFields();
+new MutationObserver(placeFieldsMenu).observe(pageEl, { childList: true, subtree: true });
+placeFieldsMenu();
+</script>
+{% endblock %}

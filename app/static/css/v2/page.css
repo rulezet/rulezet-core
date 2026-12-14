@@ -42,3 +42,17 @@
 body:has(.v2-page) { overflow-x: clip; }
 body:has(.v2-page) #rz-page { max-width: none; padding: 0; }
 body:has(.v2-page) #rz-page > main { padding: 0 !important; }
+
+/* "Show on cards" menu (the rule and bundle indexes: a <details class="v2-fields"> built by the page script) */
+.v2-fields { position: relative; }
+.v2-fields > summary { list-style: none; cursor: pointer; }
+.v2-fields > summary::-webkit-details-marker { display: none; }
+.v2-fields__menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 270px; padding: .4rem;
+    background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .12);
+}
+.v2-fields__item { display: flex; align-items: center; gap: .55rem; padding: .38rem .55rem; border-radius: 7px; cursor: pointer; font-size: .83rem; color: var(--text-color); margin: 0; }
+.v2-fields__item:hover { background: var(--light-bg-color); }
+.v2-fields__item input { accent-color: #1d4ed8; margin: 0; }
+.v2-fields__item i { width: 1rem; text-align: center; color: var(--subtle-text-color); font-size: .78rem; }
+.v2-fields__reset { display: block; width: 100%; margin-top: .3rem; padding: .35rem; border: 0; border-top: 1px solid var(--border-color); background: none; font-size: .76rem; color: #1d4ed8; }
