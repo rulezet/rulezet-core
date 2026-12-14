@@ -147,6 +147,9 @@ export default {
         showRulezyFilter:   { type: Boolean,          default: false },
         // how many CVE / ATT&CK chips a card shows before "+N" (the v2 page shows them all)
         cardChipsMax:       { type: Number,           default: 3 },
+        // a click on a card's tag / ATT&CK / CVE chip or on its source / license / author adds it to the filters
+        // (instead of opening the tag / technique / CVE page) — the v2 page turns it on
+        chipsAddToFilter:   { type: Boolean,          default: false },
         canVote:            { type: Boolean,          default: false },
         canFavorite:        { type: Boolean,          default: false },
         canEdit:            { type: Boolean,          default: false },
@@ -387,6 +390,22 @@ export default {
                         <span>Columns</span>
                     </button>
                 </div>
+                <!-- a card chip's menu (prop chipsAddToFilter): add to filter, a broader / narrower filter, its page -->
+                <teleport to="body">
+                    <ul v-if="chipMenu" class="dropdown-menu show shadow vdl-menu rl-chip-menu" :style="chipMenu.style" @click.stop>
+                        <li class="rl-chip-menu__head">{{ chipMenu.title }}</li>
+                        <li v-for="it in chipMenu.items" :key="it.label">
+                            <a v-if="it.href" class="vdl-menu-item" :href="it.href"
+                               :target="it.external ? '_blank' : null" :rel="it.external ? 'noreferrer' : null" @click="chipMenu = null">
+                                <i :class="it.icon"></i> {{ it.label }}
+                            </a>
+                            <button v-else type="button" class="vdl-menu-item w-100 border-0 bg-transparent text-start"
+                                    :disabled="it.disabled" @click="runChipMenuItem(it)">
+                                <i :class="it.icon"></i> {{ it.label }}
+                            </button>
+                        </li>
+                    </ul>
+                </teleport>
                 <teleport to="body">
                     <ul v-if="showColPicker && viewMode === 'table'"
                         class="dropdown-menu show shadow border-0 py-2"
@@ -828,14 +847,14 @@ export default {
                     </div>
 
                     <!-- CVEs -->
-                    <div data-tour="rl-card-cves" v-if="colVisible.cves" class="mb-2" @click.stop>
+                    <div data-tour="rl-card-cves" v-if="colVisible.cves" class="mb-2" @click.stop @click.capture="onCardChipClick($event, 'vulnerabilities')">
                         <vulnerability-displays-list object-type="rule" :object-id="rule.id" :max-visible="cardChipsMax"
                             :initial-vulnerabilities="rule.cves || []">
                         </vulnerability-displays-list>
                     </div>
 
                     <!-- ATT&CK techniques -->
-                    <div data-tour="rl-card-attack" v-if="colVisible.attacks && rule.attacks && rule.attacks.length" class="mb-2" @click.stop>
+                    <div data-tour="rl-card-attack" v-if="colVisible.attacks && rule.attacks && rule.attacks.length" class="mb-2" @click.stop @click.capture="onCardChipClick($event, 'attacks')">
                         <attack-display-list :initial-attacks="rule.attacks" :max-visible="cardChipsMax"></attack-display-list>
                     </div>
 
@@ -865,6 +884,19 @@ export default {
                                         <span v-else>Add {{ p.label }} · {{ d }} to filter</span>
                                     </button>
                                 </li>
+                                <template v-if="chipsAddToFilter">
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <a class="vdl-menu-item" :href="'/coverage/platforms/' + encodeURIComponent(p.label)">
+                                            <i class="fas fa-arrow-right"></i> View {{ p.label }}
+                                        </a>
+                                    </li>
+                                    <li v-for="d in p.details" :key="'v' + d">
+                                        <a class="vdl-menu-item" :href="'/coverage/platforms/' + encodeURIComponent(p.label + ':' + d)">
+                                            <i class="fas fa-arrow-right"></i> View {{ p.label }} · {{ d }}
+                                        </a>
+                                    </li>
+                                </template>
                             </ul>
                         </div>
                     </div>
@@ -895,12 +927,25 @@ export default {
                                         <span v-else>Add {{ p.label }} · {{ d }} to filter</span>
                                     </button>
                                 </li>
+                                <template v-if="chipsAddToFilter">
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <a class="vdl-menu-item" :href="'/coverage/malware/' + encodeURIComponent(p.label)">
+                                            <i class="fas fa-arrow-right"></i> View {{ p.label }}
+                                        </a>
+                                    </li>
+                                    <li v-for="d in p.details" :key="'v' + d">
+                                        <a class="vdl-menu-item" :href="'/coverage/malware/' + encodeURIComponent(p.label + ':' + d)">
+                                            <i class="fas fa-arrow-right"></i> View {{ p.label }} · {{ d }}
+                                        </a>
+                                    </li>
+                                </template>
                             </ul>
                         </div>
                     </div>
 
                     <!-- Tags -->
-                    <div data-tour="rl-card-tags" class="mb-3" @click.stop>
+                    <div data-tour="rl-card-tags" class="mb-3" @click.stop @click.capture="onCardChipClick($event, 'tags')">
                         <!-- a card has the room: most tags show, the rest behind "+N" -->
                         <tags-displays-list object-type="rule" :object-id="rule.id" :max-visible="12"
                             :initial-tags="rule.tags || []">
@@ -909,11 +954,14 @@ export default {
 
                     <!-- Metadata strip -->
                     <div data-tour="rl-card-meta" class="rl-card-meta">
-                        <span class="rl-meta-item rl-meta-item--source" :title="rule.source">
+                        <span class="rl-meta-item rl-meta-item--source" :title="chipsAddToFilter && rule.source ? 'Add to filter: ' + rule.source : rule.source"
+                              :class="{ 'rl-meta-item--filter': chipsAddToFilter && rule.source }" @click.stop="chipsAddToFilter && addToFilter('sources', rule.source)">
                             <i class="fas fa-link"></i>
                             <span>{{ rule.source || '—' }}</span>
                         </span>
-                        <span class="rl-meta-item">
+                        <span class="rl-meta-item" :class="{ 'rl-meta-item--filter': chipsAddToFilter && rule.license && rule.license !== 'Unknown' }"
+                              :title="chipsAddToFilter && rule.license && rule.license !== 'Unknown' ? 'Add to filter: ' + rule.license : null"
+                              @click.stop="chipsAddToFilter && rule.license !== 'Unknown' && addToFilter('licenses', rule.license)">
                             <i class="fas fa-scale-balanced"></i>
                             <span>{{ rule.license && rule.license !== 'Unknown' ? rule.license : 'No license' }}</span>
                         </span>
@@ -921,7 +969,9 @@ export default {
                             <i class="fas fa-code-branch"></i>
                             <span>v{{ rule.version && rule.version !== 'Unknown' ? rule.version : '1.0' }}</span>
                         </span>
-                        <span v-if="rule.author && rule.author !== 'Unknown'" class="rl-meta-item rl-meta-item--author">
+                        <span v-if="rule.author && rule.author !== 'Unknown'" class="rl-meta-item rl-meta-item--author"
+                              :class="{ 'rl-meta-item--filter': chipsAddToFilter }" :title="chipsAddToFilter ? 'Add to filter: ' + rule.author : null"
+                              @click.stop="chipsAddToFilter && addToFilter('authors', rule.author)">
                             <i class="fas fa-user"></i>
                             <span>{{ rule.author }}</span>
                         </span>
@@ -1000,12 +1050,11 @@ export default {
                                             <i class="fas fa-eye me-2 text-muted"></i>View Detail
                                         </a>
                                     </li>
-                                    <!-- v2 interface only (hidden in the classic one, shown by css/v2/rule/rule_list.css):
-                                         the footer's show-content and favorite buttons, moved into this menu -->
+                                    <!-- v2 interface only (hidden in the classic one, shown by css/v2/rule/rule_list.css): download, favorite -->
                                     <li class="rl-menu-v2 d-none">
-                                        <button class="dropdown-item rounded-2" @click="toggleExpand(rule)">
-                                            <i class="me-2 text-muted" :class="expandedIds.has(rule.id) ? 'fas fa-eye-slash' : 'fas fa-code'"></i>{{ expandedIds.has(rule.id) ? 'Hide the rule' : 'Show the whole rule' }}
-                                        </button>
+                                        <a class="dropdown-item rounded-2" :href="'/rule/download_rule?rule_id=' + rule.id + '&format=txt'" download>
+                                            <i class="fas fa-download me-2 text-muted"></i>Download
+                                        </a>
                                     </li>
                                     <li v-if="canFavorite" class="rl-menu-v2 d-none">
                                         <button class="dropdown-item rounded-2" @click="handleFavorite(rule)">
@@ -2453,6 +2502,89 @@ export default {
             onFilterChange()
         }
 
+        // "Add to filter" from a card (prop chipsAddToFilter): kind = tags | attacks | vulnerabilities | sources | licenses | authors
+        function addToFilter(kind, value) {
+            value = (value || '').trim()
+            if (!value || isFilterHidden(kind === 'authors' ? 'person' : kind)) return
+            if (kind === 'authors') {
+                const cur = personFilter.value.mode === 'author' ? personFilter.value.values : []
+                if (cur.includes(value)) return
+                personFilter.value = { mode: 'author', values: [...cur, value] }
+            } else {
+                const r = { tags: selectedTags, attacks: selectedAttacks, vulnerabilities: selectedVulns,
+                            sources: selectedSources, licenses: selectedLicenses }[kind]
+                if (!r || r.value.some(v => v.toLowerCase() === value.toLowerCase())) return
+                r.value = [...r.value, value]
+            }
+            filtersOpen.value = true
+            onFilterChange()
+        }
+        // a click on a chip of the card (capture phase, before the chip's own link / tooltip / dropdown)
+        function onCardChipClick(ev, kind) {
+            if (!props.chipsAddToFilter) return
+            const t = ev.target
+            let value = ''
+            if (kind === 'tags') {
+                const chip = t.closest('.tag-split'); if (!chip) return
+                value = chip.querySelector('.tag-right')?.getAttribute('title') || ''
+            } else if (kind === 'attacks') {
+                const chip = t.closest('.adl-chip'); if (!chip) return
+                value = chip.querySelector('.adl-tid')?.textContent || ''
+            } else if (kind === 'vulnerabilities') {
+                const chip = t.closest('.vdl-chip'); if (!chip) return
+                value = (chip.querySelector('.vdl-chip-label')?.textContent || '').replace(/\s+/g, '')
+            }
+            if (!value) return
+            ev.preventDefault(); ev.stopPropagation()
+            openChipMenu(ev, kind, value)
+        }
+
+        const chipMenu = ref(null)
+        const _selectedOf = kind => ({ tags: selectedTags, attacks: selectedAttacks, vulnerabilities: selectedVulns }[kind]?.value || [])
+        const _has = (kind, v) => _selectedOf(kind).some(x => x.toLowerCase() === v.toLowerCase())
+        function _filterItem(kind, value, label) {
+            const on = _has(kind, value)
+            return { icon: 'fas fa-filter', label: on ? 'Already filtering on ' + label : 'Add ' + label + ' to filter',
+                     disabled: on, run: () => addToFilter(kind, value) }
+        }
+        function openChipMenu(ev, kind, value) {
+            const items = []
+            let title = value
+            if (kind === 'tags') {
+                title = 'Tag · ' + value
+                items.push(_filterItem('tags', value, value))
+                if (selectedTags.value.length && !(selectedTags.value.length === 1 && _has('tags', value)))
+                    items.push({ icon: 'fas fa-crosshairs', label: 'Only this tag', run: () => { selectedTags.value = [value]; filtersOpen.value = true; onFilterChange() } })
+                items.push({ icon: 'fas fa-arrow-right', label: 'View every rule with this tag', href: '/rule/rules_list?tags=' + encodeURIComponent(value) })
+            } else if (kind === 'attacks') {
+                const id = value.toUpperCase()
+                title = 'ATT&CK · ' + id
+                items.push(_filterItem('attacks', id, id))
+                // a sub-technique (T1053.005): its parent technique, broader
+                if (id.includes('.')) {
+                    const parent = id.split('.')[0]
+                    items.push(_filterItem('attacks', parent, parent + ' (parent technique)'))
+                }
+                items.push({ icon: 'fas fa-arrow-right', label: 'View technique ' + id, href: '/attack/technique/' + encodeURIComponent(id) })
+                if (id.includes('.')) items.push({ icon: 'fas fa-arrow-right', label: 'View technique ' + id.split('.')[0], href: '/attack/technique/' + encodeURIComponent(id.split('.')[0]) })
+            } else if (kind === 'vulnerabilities') {
+                const id = value.toUpperCase()
+                title = 'Vulnerability · ' + id
+                items.push(_filterItem('vulnerabilities', id, id))
+                items.push({ icon: 'fas fa-arrow-right', label: 'View the ' + id + ' kit', href: '/vulnerability/' + encodeURIComponent(id) })
+                if (id.startsWith('CVE')) items.push({ icon: 'fas fa-arrow-up-right-from-square', label: 'View on vulnerability lookup',
+                    href: 'https://vulnerability.circl.lu/vuln/' + id.toLowerCase(), external: true })
+            }
+            const r = ev.target.closest('.tag-split, .adl-chip, .vdl-chip').getBoundingClientRect()
+            const left = Math.min(r.left, window.innerWidth - 300)
+            chipMenu.value = { title, items, style: { position: 'fixed', left: left + 'px', top: (r.bottom + 6) + 'px', zIndex: 2000, minWidth: '240px' } }
+        }
+        function runChipMenuItem(it) { chipMenu.value = null; if (!it.disabled && it.run) it.run() }
+        const _closeChipMenu = () => { chipMenu.value = null }
+        document.addEventListener('click', _closeChipMenu)
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') _closeChipMenu() })
+        window.addEventListener('scroll', _closeChipMenu, { passive: true })
+
         function filterByFormat(fmt) {
             if (!fmt || ruleType.value === fmt) return
             ruleType.value = fmt
@@ -3077,7 +3209,7 @@ export default {
             // Methods
             isOwner, isFilterHidden, rlRiskTextColor, rlRiskTitle, binaryBadgeStyle, isResolved,
             riskFilter, selectedBinaries, toggleBinary, pendingOnly, resolvedOnly, setPendingOnly, setResolvedOnly,
-            fetchData, onFilterChange, filterByFormat, resetFilters,
+            fetchData, onFilterChange, filterByFormat, resetFilters, addToFilter, onCardChipClick, chipMenu, runChipMenuItem,
             filterBrowser, browserKinds, browserValue, browserCount, onBrowserApply, openFilterBrowser, filterSummary, removeFilter,
             removeFilterValue, stickyTop, mapIcon, getTextColor,
             onSearchInput, clearSearch,

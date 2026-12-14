@@ -596,3 +596,64 @@
 /* without the fixed-height blocks, the card may be shorter */
 .v2-rules.v2-off-code .rl-rule-card > .card-body,
 .v2-rules.v2-off-desc .rl-rule-card > .card-body { min-height: 0; }
+
+/* ── round 27: the source in full on the details line (no "…") ── */
+.v2-rules .rl-rule-card .rl-meta-item--source { max-width: none !important; min-width: 0; }
+.v2-rules .rl-rule-card .rl-meta-item--source span,
+.v2-rules .rl-rule-card .rl-meta-item--source a { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+
+/* ── round 28: chips and details add themselves to the filters on click (ruleList prop chipsAddToFilter) ── */
+.v2-rules .rl-rule-card .tag-split, .v2-rules .rl-rule-card .adl-chip, .v2-rules .rl-rule-card .vdl-chip,
+.v2-rules .rl-rule-card .rl-meta-item--filter { cursor: copy !important; }
+.v2-rules .rl-rule-card .rl-meta-item--filter:hover { color: #1d4ed8 !important; }
+.v2-rules .rl-rule-card .rl-meta-item--filter:hover i { color: #1d4ed8 !important; }
+
+/* ── round 29: a card chip's menu (ruleList .rl-chip-menu, teleported to body) ── */
+.rl-chip-menu { padding: .35rem; border: 1px solid var(--border-color) !important; border-radius: 10px; background: var(--card-bg-color); }
+.rl-chip-menu__head { padding: .3rem .6rem .4rem; font: 700 .7rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); border-bottom: 1px solid var(--border-color); margin-bottom: .25rem; }
+.rl-chip-menu .vdl-menu-item { display: flex; align-items: center; gap: .5rem; padding: .4rem .6rem; border-radius: 7px; font-size: .82rem; color: var(--text-color); text-decoration: none; }
+.rl-chip-menu .vdl-menu-item:hover:not(:disabled) { background: var(--light-bg-color); }
+.rl-chip-menu .vdl-menu-item:disabled { opacity: .55; }
+.rl-chip-menu .vdl-menu-item i { width: 1rem; text-align: center; color: var(--subtle-text-color); font-size: .75rem; }
+.v2-rules .rl-rule-card .tag-split, .v2-rules .rl-rule-card .adl-chip, .v2-rules .rl-rule-card .vdl-chip { cursor: pointer !important; }
+
+/* ── round 30: robust at every width — each group (CVE, ATT&CK, platforms, malware, tags) is its own grey
+   rounded block; blocks wrap cleanly, chips wrap inside their block; on a phone each block takes the full width ── */
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-cves"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-attack"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-platforms"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-malware"],
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-tags"] {
+    flex: 0 1 auto !important; min-width: 0 !important; max-width: 100%;
+    border-radius: 8px !important; margin: 0 .4rem .4rem 0 !important; padding: .4rem .65rem !important;
+    flex-wrap: wrap !important; row-gap: .3rem; align-items: center;
+}
+.v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-tags"] { flex: 1 1 auto !important; margin-right: 0 !important; }
+/* the dividers are not needed between separate blocks */
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-attack"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-platforms"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-malware"]::before,
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"]::before { border-left: 0 !important; padding-left: 0 !important; }
+.v2-rules .rl-rule-card [data-tour="rl-card-cves"] > *, .v2-rules .rl-rule-card [data-tour="rl-card-attack"] > *,
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] > * { flex: 1 1 auto; min-width: 0; }
+.v2-rules .rl-rule-card [data-tour="rl-card-tags"] .tag-display-container > .d-flex { flex-wrap: wrap !important; }
+.v2-rules .rl-rule-card .tag-right { white-space: nowrap; }
+
+@media (max-width: 640px) {
+    .v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-cves"],
+    .v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-attack"],
+    .v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-platforms"],
+    .v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-malware"],
+    .v2-rules .rl-rule-card > .card-body > [data-tour="rl-card-tags"] { flex: 0 0 100% !important; margin-right: 0 !important; }
+    .v2-rules .rl-rule-card > .card-body { min-height: 0 !important; overflow: hidden; }
+    .v2-rules .rl-card-desc { min-height: 0; }
+    .v2-rules .rl-rule-card .custom-rule-link { font-size: 1.02rem !important; }
+}
+/* the code block never wider than its card (long lines scroll inside it) */
+.v2-rules .rl-rule-card > .card-body > .rl-card-preview,
+.v2-rules .rl-rule-card > .card-body > .rl-card-content { min-width: 0 !important; width: 100%; }
+.v2-rules .rl-card-preview .cv-body, .v2-rules .rl-card-preview pre { max-width: 100%; }
+@media (max-width: 640px) {
+    .v2-rules .rl-rule-card .border-top.mt-auto { margin: .4rem 0 0 !important; padding: .5rem 0 0 !important; width: 100%; flex: 0 0 100% !important; }
+}
