@@ -657,3 +657,51 @@
 @media (max-width: 640px) {
     .v2-rules .rl-rule-card .border-top.mt-auto { margin: .4rem 0 0 !important; padding: .5rem 0 0 !important; width: 100%; flex: 0 0 100% !important; }
 }
+
+/* ── round 31: loading skeleton (ruleList .rlsk): 10 cards / rows shaped like the real ones, a soft shimmer ── */
+.v2-rules .rl-loading { display: block !important; padding: 0 !important; min-height: 0 !important; text-align: left; }
+.v2-rules .rl-loading > .spinner-border { display: none !important; }
+.v2-rules .rlsk { display: block !important; }
+.v2-rules .rlsk-b {
+    display: block; height: 12px; border-radius: 6px;
+    background: linear-gradient(90deg, var(--light-bg-color) 25%, color-mix(in srgb, var(--border-color) 70%, var(--light-bg-color)) 37%, var(--light-bg-color) 63%);
+    background-size: 400% 100%; animation: rlsk-shimmer 1.4s ease infinite;
+}
+@keyframes rlsk-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+@media (prefers-reduced-motion: reduce) { .v2-rules .rlsk-b { animation: none; } }
+
+.v2-rules .rlsk-card {
+    display: flex; min-height: 382px; margin-bottom: 1.1rem; overflow: hidden;
+    background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 12px;
+}
+.v2-rules .rlsk-rail {
+    flex: none; width: var(--v2-rail, 150px); padding: 1.1rem .75rem; display: flex; flex-direction: column; justify-content: space-between;
+    background: var(--light-bg-color); border-right: 1px solid var(--border-color);
+}
+.v2-rules .rlsk-rail .rlsk-b { background-color: var(--card-bg-color); }
+.v2-rules .rlsk-pill { width: 78px; height: 24px; border-radius: 999px; }
+.v2-rules .rlsk-votes { width: 84px; height: 26px; border-radius: 8px; }
+.v2-rules .rlsk-body { flex: 1; min-width: 0; padding: 1.25rem 1.3rem 1rem; display: flex; flex-direction: column; gap: .55rem; }
+.v2-rules .rlsk-title { height: 20px; }
+.v2-rules .rlsk-meta { width: 210px; height: 14px; margin-bottom: .3rem; }
+.v2-rules .rlsk-code {
+    height: 152px; padding: 1rem 1rem 1rem 3rem; display: flex; flex-direction: column; gap: 11px;
+    border: 1px solid var(--border-color); border-radius: 10px; margin-bottom: .45rem;
+}
+.v2-rules .rlsk-line { height: 10px; }
+.v2-rules .rlsk-text { width: 100%; }
+.v2-rules .rlsk-band { display: flex; gap: .4rem; margin-top: .4rem; }
+.v2-rules .rlsk-group { height: 34px; border-radius: 8px; flex: none; }
+.v2-rules .rlsk-group--grow { flex: 1; }
+
+.v2-rules .rlsk-table { border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; background: var(--card-bg-color); }
+.v2-rules .rlsk-row { display: flex; align-items: center; gap: 1.5rem; padding: 1rem 1.1rem; border-bottom: 1px solid var(--border-color); }
+.v2-rules .rlsk-row:last-child { border-bottom: 0; }
+
+@media (max-width: 640px) {
+    .v2-rules .rlsk-card { flex-direction: column; min-height: 0; }
+    .v2-rules .rlsk-rail { width: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border-color); padding: .6rem .95rem; }
+    .v2-rules .rlsk-body { padding: 1rem .95rem; }
+    .v2-rules .rlsk-band { flex-direction: column; }
+    .v2-rules .rlsk-group { width: 100% !important; }
+}

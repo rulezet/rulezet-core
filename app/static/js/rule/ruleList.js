@@ -568,6 +568,39 @@ export default {
             <div class="spinner-border text-primary" role="status">
                 <span class="visually-hidden">Loading…</span>
             </div>
+            <!-- v2 interface only (hidden in the classic one, shown by css/v2/rule/rule_list.css instead of the spinner):
+                 10 placeholder cards / rows shaped like the real ones -->
+            <div class="rlsk d-none" aria-hidden="true">
+                <template v-if="viewMode === 'card'">
+                    <div v-for="n in 10" :key="n" class="rlsk-card">
+                        <div class="rlsk-rail"><span class="rlsk-b rlsk-pill"></span><span class="rlsk-b rlsk-votes"></span></div>
+                        <div class="rlsk-body">
+                            <span class="rlsk-b rlsk-title" :style="{ width: (38 + (n * 17) % 40) + '%' }"></span>
+                            <span class="rlsk-b rlsk-meta"></span>
+                            <div class="rlsk-code">
+                                <span v-for="l in 6" :key="l" class="rlsk-b rlsk-line" :style="{ width: (22 + ((n + 3) * l * 13) % 60) + '%' }"></span>
+                            </div>
+                            <span class="rlsk-b rlsk-text"></span>
+                            <span class="rlsk-b rlsk-text"></span>
+                            <span class="rlsk-b rlsk-text" style="width:62%"></span>
+                            <div class="rlsk-band">
+                                <span class="rlsk-b rlsk-group" :style="{ width: (110 + (n * 23) % 90) + 'px' }"></span>
+                                <span class="rlsk-b rlsk-group rlsk-group--grow"></span>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <div v-else class="rlsk-table">
+                    <div v-for="n in 10" :key="n" class="rlsk-row">
+                        <span class="rlsk-b" style="width:18px"></span>
+                        <span class="rlsk-b" :style="{ width: (25 + (n * 11) % 25) + '%' }"></span>
+                        <span class="rlsk-b" style="width:70px"></span>
+                        <span class="rlsk-b" style="width:12%"></span>
+                        <span class="rlsk-b" style="width:18%"></span>
+                        <span class="rlsk-b" style="width:60px"></span>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- ── Empty ── -->
