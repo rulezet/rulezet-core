@@ -100,7 +100,7 @@ def _bundles(kind: str, item: str) -> list:
             .join(BundleRuleAssociation, BundleRuleAssociation.bundle_id == Bundle.id)
             .filter(BundleRuleAssociation.rule_id.in_(db.session.query(sub)), kit_core.visible_bundles_filter())
             .group_by(Bundle.id).order_by(func.count(BundleRuleAssociation.id).desc()).limit(10).all())
-    return [{'id': b.id, 'uuid': b.uuid, 'name': b.name, 'rule_count': n, 'private': not b.access} for b, n in rows]
+    return kit_core.bundle_cards(rows)
 
 
 def _public_kit(kind: str, item: str) -> dict:

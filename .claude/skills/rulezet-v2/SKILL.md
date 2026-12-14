@@ -54,7 +54,15 @@ En-tête de page (`css/v2/page.css`)
   <div><h1 class="v2-ph-title">Titre</h1><p class="v2-ph-desc">Une phrase.</p></div>
 </div></div>
 ```
-Pas de breadcrumb, pas de bannière à dégradé, pas de watermark.
+- Breadcrumb `.v2-ph-crumb` au-dessus du titre (Home › Section › Page) : remis à la demande de l'utilisateur.
+- Tuile icône blanche bordée de bleu avec une ombre décalée bleu pâle ; titre en Space Mono.
+- **Bandeau** : aplat bleu à peine teinté `#f4f7fc` (sombre `#161d2a`), d'un bord à l'autre de la fenêtre,
+  **sans contour gris ni ombre**, et une **ligne de fond bleu pâle 1px** `#d3ddf0` (sombre `#2a3550`).
+- Les ~120 `.explorer-banner` classiques prennent le même look en v2 (css/v2/page.css), sans watermark.
+- Pas de bannière à dégradé, pas de grille de points, pas de bandeau blanc.
+- Couleur des titres d'objet : `--v2-title` `#1f6feb` (hover `#1158c7`), sombre `#79b8ff`.
+- Mode sombre : cibler `html[data-bs-theme="dark"]` (la classe du body manque au rechargement).
+- Un `<style>` inline dans un template n'est pas appliqué : toujours un fichier CSS.
 
 Carte d'objet (règle / bundle)
 - Plate : bordure 1px, radius 12px, **aucune ombre, aucun effet de survol sauf la bordure** qui passe à
@@ -90,6 +98,7 @@ Barre d'outils / filtres
 Chargement, retours
 - **Squelette** à la place du spinner : 10 cartes (ou 30 lignes en tableau) qui ont la forme des vraies,
   reflet doux, coupé si `prefers-reduced-motion`.
+- Like / dislike pressés : pouce **bleu** (up) / **rouge** (down) sur une teinte légère (jamais du blanc).
 - Like / dislike : **seulement un « +1 » / « −1 »** qui flotte (pas d'anneau qui tourne). Favori : l'étoile
   tourne et devient dorée. Toast (`create_message`) pour chaque vote / favori / erreur.
 
@@ -97,13 +106,31 @@ Téléphone (≤640px)
 - Le rail devient une rangée en haut, les blocs prennent toute la largeur, plus de min-height, votes en bas.
   Rien ne doit déborder. Vérifier à 390px.
 
+Pages kit (CVE, technique ATT&CK, plateforme / malware) — `css/v2/kit.css`, scopé `#main-container:has(.kit-toggle)`
+- Chaque section = **carte légère** (bordure fine, radius 10px, petit padding, pas d'ombre) avec le titre v2.
+- Actions en une rangée de boutons v2 (le premier bleu plein), **Discuss au bout de la rangée**.
+- Onglets soulignés. « Write a rule from » : chaque partie en petite carte sur fond gris pâle, titre v2.
+- **Couleur et logo de chaque format** (setting `formats.catalog` via `formatLook()` de `rule/formatChip.js`) :
+  tuiles « Coverage by format » (barre gauche + nom en couleur), Best fit, barres « What Rulezet's rules say ».
+- Tuiles assez larges (min 200px) pour garder « Write it » / « Draft with AI » **en texte**.
+- Clic sur une tuile couverte → défile jusqu'à la liste des règles avec le filtre de format actif
+  (`ref="kitRules"`, `ruleType` + `onFilterChange()` exposés par RuleList).
+- Bundles : composant `components/KitBundleList.js`, même vue que l'onglet Bundles de la règle (rb-*).
+- Liste de règles : la même version que l'index (wrapper `.v2-rules` + props v2), pas l'ancienne.
+- Squelette à la place du spinner. Pas de graphiques en vedette, pas de barres de densité.
+
+Listes (index CVE, coverage) : identifiants via `components/VulnId.js` (badge CVE / GHSA / autre), listes
+plates avec défilement, aucun graphe ni barre.
+
 ## 3. Ce que l'utilisateur a refusé (ne pas le refaire)
 
 En-tête sombre ; Rulezy dans l'en-tête ; breadcrumb ; fond quadrillé ; traits / lignes d'accent bleus dans
 les grandes sections ; carte en deux colonnes ; fond sombre pour le code ; puces neutres sans couleur ;
 lignes de panneau étiquetées ; survol qui soulève / ombre ; tags avec le gros bloc d'icône sombre ;
 marque TLP/PAP dans le rail ; « +N » sur les cartes ; anneau qui tourne sur les boutons ; trop de bleu
-« classique Bootstrap » ; trop d'infos d'un coup (préférer un menu « Show on cards » / le ⋮).
+« classique Bootstrap » ; en-tête avec dégradé + grille de points + trait bleu (« trop de choses ») ;
+en-tête blanc avec contour gris et ombre ; boutons format en icônes seules ; légende de densité ATT&CK ;
+graphiques sur les pages kit / ATT&CK ; grosses cartes de chiffres ; trop d'infos d'un coup (préférer un menu « Show on cards » / le ⋮).
 
 ## 4. Déroulé pour porter une page
 
@@ -126,4 +153,4 @@ marque TLP/PAP dans le rail ; « +N » sur les cartes ; anneau qui tourne sur le
 
 
 ## Titre de section (choisi par l'utilisateur, à réutiliser partout)
-`<header class="v2-sec"><h2>Titre</h2><span class="v2-sec__note">note optionnelle</span></header>` — Space Mono, court trait bleu Rulezet sous les premières lettres (css/v2/page.css). Refusés : barre verticale bleue, tuile icône bleu pâle, petites majuscules + filet.
+`<header class="v2-sec"><h2>Titre</h2><span class="v2-sec__note">note optionnelle</span></header>` — Space Mono, court trait bleu Rulezet (2.2rem × 3px) posé sur un filet gris 1px qui sépare la section (css/v2/page.css). Même look pour `.cov-section-title` et les titres des pages kit. Refusés : barre verticale bleue, tuile icône bleu pâle, petites majuscules + filet.

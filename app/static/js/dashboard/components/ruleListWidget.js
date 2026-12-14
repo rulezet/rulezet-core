@@ -50,7 +50,7 @@ const RuleListWidget = {
     template: `
     <widget-frame :title="variant().label" :icon="variant().icon" :loading="false"
                    @reload="reload" @remove="$emit('remove')" @save-settings="saveSettings">
-        <div class="dw-rulelist-embed">
+        <div class="dw-rulelist-embed v2-rules">
             <rule-list
                 :key="renderKey"
                 ref="listRef"

@@ -1,0 +1,189 @@
+/* Rulezet v2 — the "kit" pages (CVE kit /vulnerability/<id>, ATT&CK technique /attack/technique/<T>, platform / malware kit
+   /coverage/<kind>/<name>). Loaded in v2 mode only (base.html); CSS only, the classic templates and their features are untouched.
+   Scope: the page container holding a kit (.kit-toggle is only on kit pages). */
+
+/* ── section cards → flat sections with the v2 section title (Space Mono, blue underline on a grey line) ── */
+#main-container:has(.kit-toggle) .h-card { background: none; border: 0; box-shadow: none; border-radius: 0; margin-bottom: 2rem; overflow: visible; }
+#main-container:has(.kit-toggle) .h-card__header {
+    position: relative; padding: 0 0 .45rem; margin-bottom: 1rem; background: none !important; border: 0; border-bottom: 1px solid var(--border-color); border-radius: 0; gap: .6rem;
+}
+#main-container:has(.kit-toggle) .h-card__accent { position: absolute; left: 0; bottom: -1px; width: 2.2rem; height: 3px; border-radius: 0; background: #1d4ed8; }
+html[data-bs-theme="dark"] #main-container:has(.kit-toggle) .h-card__accent { background: #79b8ff; }
+#main-container:has(.kit-toggle) .kit-head-icon { display: none; }
+#main-container:has(.kit-toggle) .h-card__title { font: 700 1.05rem 'Space Mono', ui-monospace, monospace; text-transform: none; letter-spacing: -.01em; color: var(--text-color); }
+#main-container:has(.kit-toggle) .kit-head-note { font-size: .76rem; color: var(--subtle-text-color); font-weight: 400; }
+#main-container:has(.kit-toggle) .kit-chevron { font-size: .75rem; color: var(--subtle-text-color); }
+#main-container:has(.kit-toggle) .h-card__body { padding: 0; }
+
+/* ── actions: v2 buttons, one row ── */
+#main-container:has(.kit-toggle) .kit-actions { gap: .5rem; margin-bottom: 1.5rem !important; }
+#main-container:has(.kit-toggle) .kit-btn {
+    display: inline-flex; align-items: center; height: 36px; padding: 0 .9rem; font-size: .84rem; font-weight: 600;
+    border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg-color); color: var(--text-color); box-shadow: none;
+}
+#main-container:has(.kit-toggle) .kit-btn:hover { border-color: #1d4ed8; color: #1d4ed8; }
+#main-container:has(.kit-toggle) .kit-actions > .kit-btn:first-child { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+#main-container:has(.kit-toggle) .kit-actions > .kit-btn:first-child:hover { background: #1e40af; color: #fff; }
+#main-container:has(.kit-toggle) .kit-btn--muted { color: var(--subtle-text-color); }
+
+/* ── panels nav → underlined tabs, like the v2 header tabs ── */
+#main-container:has(.kit-toggle) .dr-nav {
+    background: none; border: 0; box-shadow: none; padding: 0; gap: 1.6rem; border-radius: 0;
+    border-bottom: 1px solid var(--border-color); margin-bottom: 1.75rem;
+}
+#main-container:has(.kit-toggle) .dr-nav__item {
+    background: none !important; box-shadow: none !important; border-radius: 0; padding: .55rem 0 .7rem; margin-bottom: -1px;
+    color: var(--subtle-text-color) !important; font-weight: 500; border-bottom: 2px solid transparent;
+}
+#main-container:has(.kit-toggle) .dr-nav__item:hover { color: var(--text-color) !important; }
+#main-container:has(.kit-toggle) .dr-nav__item.active { color: var(--text-color) !important; font-weight: 600; border-bottom-color: #1d4ed8; }
+#main-container:has(.kit-toggle) .dr-nav__item.active i { color: #1d4ed8 !important; }
+#main-container:has(.kit-toggle) .kit-tab-count { background: var(--light-bg-color) !important; color: var(--subtle-text-color) !important; border: 1px solid var(--border-color); font-weight: 600; }
+
+/* ── coverage by format: quiet tiles, a blue bar for the covered ones ── */
+#main-container:has(.kit-toggle) .kit-formats { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; }
+#main-container:has(.kit-toggle) .kit-format { border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg-color); padding: .75rem .85rem; }
+#main-container:has(.kit-toggle) .kit-format--covered { border-left: 3px solid #1d4ed8; background: var(--card-bg-color); }
+#main-container:has(.kit-toggle) .kit-format--covered .kit-format__count { font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-color); font-size: 1.45rem; }
+#main-container:has(.kit-toggle) .kit-format--gap { border-style: dashed; background: none; }
+#main-container:has(.kit-toggle) .kit-format__name { font: 700 .7rem 'Space Mono', ui-monospace, monospace; letter-spacing: .02em; color: var(--subtle-text-color); }
+#main-container:has(.kit-toggle) .kit-gap-note { font-size: .82rem; }
+
+/* ── lists inside sections (bundles, related, references) ── */
+#main-container:has(.kit-toggle) .kit-bundle, #main-container:has(.kit-toggle) .kit-related__item {
+    border: 0; border-bottom: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent); border-radius: 6px; background: none;
+}
+#main-container:has(.kit-toggle) .kit-bundle:hover, #main-container:has(.kit-toggle) .kit-related__item:hover { background: var(--light-bg-color); }
+#main-container:has(.kit-toggle) .kit-sub { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle-text-color); }
+#main-container:has(.kit-toggle) .kit-chart { border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg-color); box-shadow: none; }
+#main-container:has(.kit-toggle) .kit-info { border-radius: 10px; }
+#main-container:has(.kit-toggle) .kit-mat-section { border-color: var(--border-color); }
+#main-container:has(.kit-toggle) .kit-mat-title { font-family: 'Space Mono', ui-monospace, monospace; }
+#main-container:has(.kit-toggle) .kit-row__id { font-family: 'Space Mono', ui-monospace, monospace; color: var(--v2-title, #1f6feb); }
+
+/* the rule table inside a kit: a flat sheet */
+#main-container:has(.kit-toggle) .rl-wrapper .dt-table-wrap { border-radius: 10px; box-shadow: none; }
+
+/* ── loading: a skeleton instead of the spinner (the classic "text-center py-5" block / cov-skel) ── */
+#main-container:has(.kit-toggle) > .text-center.py-5:has(> .spinner-border:only-child),
+#main-container:not(:has(.kit-toggle)):has(.explorer-banner) > div[v-if], #main-container > .text-center.py-5:has(> .spinner-border:only-child) { min-height: 0; }
+#main-container > .text-center.py-5:has(> .spinner-border:only-child) { display: grid; gap: .7rem; padding: .5rem 0 !important; text-align: left !important; }
+#main-container > .text-center.py-5:has(> .spinner-border:only-child) > .spinner-border { display: none; }
+#main-container > .text-center.py-5:has(> .spinner-border:only-child)::before,
+#main-container > .text-center.py-5:has(> .spinner-border:only-child)::after {
+    content: ""; display: block; border-radius: 10px;
+    background: linear-gradient(90deg, var(--light-bg-color) 25%, color-mix(in srgb, var(--border-color) 70%, var(--light-bg-color)) 37%, var(--light-bg-color) 63%);
+    background-size: 400% 100%; animation: v2kit-sh 1.4s ease infinite;
+}
+#main-container > .text-center.py-5:has(> .spinner-border:only-child)::before { height: 36px; width: 55%; }
+#main-container > .text-center.py-5:has(> .spinner-border:only-child)::after { height: 340px; }
+@keyframes v2kit-sh { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+@media (max-width: 640px) {
+    #main-container:has(.kit-toggle) .dr-nav { gap: 1rem; overflow-x: auto; flex-wrap: nowrap; }
+    #main-container:has(.kit-toggle) .kit-formats { grid-template-columns: repeat(2, 1fr); }
+}
+/* format tiles: compact (name, then count + "rules" on one line) */
+#main-container:has(.kit-toggle) .kit-format { min-height: 0 !important; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .35rem; row-gap: .15rem; }
+#main-container:has(.kit-toggle) .kit-format__name { flex-basis: 100%; }
+#main-container:has(.kit-toggle) .kit-format__label { font-size: .74rem; color: var(--subtle-text-color); }
+#main-container:has(.kit-toggle) .kit-format__gap { font-size: .76rem; color: var(--subtle-text-color); }
+#main-container:has(.kit-toggle) .kit-format__actions { flex-basis: 100%; }
+#main-container:has(.kit-toggle) .kit-format { display: block !important; }
+#main-container:has(.kit-toggle) .kit-format__name { display: block; margin-bottom: .2rem; }
+#main-container:has(.kit-toggle) .kit-format__count, #main-container:has(.kit-toggle) .kit-format__label { display: inline; margin-right: .3rem; }
+#main-container:has(.kit-toggle) .kit-format__gap, #main-container:has(.kit-toggle) .kit-format__actions { display: block; }
+
+/* ── Platforms / Malware overviews (coverage/coverage.html + CoveragePage.js): calmer cards, same content ── */
+.cov-toolbar .dt-search-input, .cov-grid-search .dt-search-input { height: 40px; border-radius: 10px; }
+.cov-kcard { border-radius: 12px; box-shadow: none; gap: .6rem; padding: 1rem 1.05rem .95rem; border-left: 3px solid var(--brand); }
+.cov-kcard::before { display: none; }
+.cov-kcard:hover { border-color: var(--border-color); border-left-color: var(--brand); box-shadow: 0 6px 20px rgba(15, 23, 42, .06); }
+.cov-kcard__icon { width: 38px; height: 38px; border-radius: 10px; font-size: 1.05rem; }
+.cov-kcard__name { font-size: .98rem; }
+.cov-kcard__count { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1.2rem; font-weight: 700; }
+.cov-kcard__share .kit-row__bar { height: 4px; }
+.cov-chip-link { font-size: .76rem; padding: .18rem .55rem; }
+.cov-fcard, .cov-scard { border-radius: 10px; box-shadow: none; }
+.cov-fcard__count, .cov-scard__count { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700; }
+.cov-fcard__rank { font-family: 'Space Mono', ui-monospace, monospace; }
+.cov-toolbar .cov-grid-search { max-width: 560px; flex: 1 1 420px; }
+
+/* Discuss: with the other actions (the banner copy is hidden) */
+#main-container:has(.kit-toggle) .kit-discuss-classic { display: none !important; }
+#main-container:has(.kit-toggle) .kit-discuss-v2 { display: inline-flex !important; }
+#main-container:has(.kit-toggle) .kit-discuss-v2 .kit-btn i { margin-right: .35rem; }
+
+/* "Write a rule from": each part a card with the v2 section title */
+#main-container:has(.kit-toggle) .kit-mat-section {
+    padding: 1rem 1.15rem 1.05rem; margin-bottom: 1rem; border: 1px solid var(--border-color) !important; border-radius: 12px; background: var(--card-bg-color);
+}
+#main-container:has(.kit-toggle) .kit-mat-section:first-child { padding-top: 1rem; }
+#main-container:has(.kit-toggle) .kit-mat-title {
+    position: relative; margin: 0 0 .85rem; padding-bottom: .45rem; border-bottom: 1px solid var(--border-color);
+    font: 700 .98rem 'Space Mono', ui-monospace, monospace; text-transform: none; letter-spacing: -.01em; color: var(--text-color);
+}
+#main-container:has(.kit-toggle) .kit-mat-title::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 2.2rem; height: 3px; background: #1d4ed8; }
+html[data-bs-theme="dark"] #main-container:has(.kit-toggle) .kit-mat-title::after { background: #79b8ff; }
+#main-container:has(.kit-toggle) .kit-mat-title > i:first-child { display: none; }
+#main-container:has(.kit-toggle) .kit-mat-title .kit-help { margin-left: auto; font-family: inherit; }
+#main-container:has(.kit-toggle) .kit-discuss-v2 { order: 10; }
+#main-container:has(.kit-toggle) .kit-discuss-v2:not(:has(.discuss-menu)) { display: none !important; }
+#main-container:has(.kit-toggle) .kit-actions > a.kit-btn:first-of-type { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+#main-container:has(.kit-toggle) .kit-actions > a.kit-btn:first-of-type:hover { background: #1e40af; color: #fff; }
+
+/* bundles of a kit: the rule page's bundle view (KitBundleList) instead of the short list */
+#main-container:has(.kit-toggle) .kit-bundle--classic { display: none !important; }
+#main-container:has(.kit-toggle) .kit-bundles-v2 { display: flex !important; }
+
+/* every kit section as a light card: thin border, small padding, no shadow — the title keeps its blue / grey lines */
+#main-container:has(.kit-toggle) .h-card {
+    background: var(--card-bg-color); border: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent); border-radius: 10px;
+    padding: .85rem 1rem .9rem; margin-bottom: 1.1rem;
+}
+#main-container:has(.kit-toggle) .h-card__header { margin-bottom: .8rem; }
+#main-container:has(.kit-toggle) .kit-mat-section {
+    padding: .75rem .9rem .8rem; margin-bottom: .7rem; border: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent) !important;
+    border-radius: 9px; background: var(--light-bg-color);
+}
+#main-container:has(.kit-toggle) .kit-mat-section:first-child { padding-top: .75rem; }
+#main-container:has(.kit-toggle) .kit-mat-title { font-size: .9rem; margin-bottom: .65rem; padding-bottom: .35rem; }
+#main-container:has(.kit-toggle) .kit-mat-format { background: var(--card-bg-color); box-shadow: none; }
+/* in a narrow column (technique / coverage side column) the card stacks: content, then figures + button */
+#main-container:has(.kit-toggle) .kit-bundles-v2 { container-type: inline-size; }
+@container (max-width: 640px) {
+    #main-container:has(.kit-toggle) .kit-bundles-v2 .rb-item { flex-direction: column; align-items: stretch; }
+    #main-container:has(.kit-toggle) .kit-bundles-v2 .rb-item__side { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; min-width: 0; width: 100%; }
+    #main-container:has(.kit-toggle) .kit-bundles-v2 .rb-item__side > .mt-auto { margin-top: 0 !important; }
+    #main-container:has(.kit-toggle) .kit-bundles-v2 .rb-item__desc { -webkit-line-clamp: 2; }
+}
+
+/* format tiles: wider, so "Write it" / "Draft with AI" fit; a covered one is a button (scrolls to the rule list, filtered on it); Write it / Draft with AI as icons */
+#main-container:has(.kit-toggle) .kit-format--covered[role="button"] { cursor: pointer; transition: border-color .15s, background .15s; }
+#main-container:has(.kit-toggle) .kit-format--covered[role="button"]:hover { border-color: #1d4ed8; background: color-mix(in srgb, #1d4ed8 5%, var(--card-bg-color)); }
+#main-container:has(.kit-toggle) .kit-format__actions { display: flex; flex-wrap: wrap; gap: .3rem .75rem; margin-top: .45rem; }
+#main-container:has(.kit-toggle) .kit-format__actions .kit-link { white-space: nowrap; font-size: .76rem; }
+#main-container:has(.kit-toggle) .kit-format__gap { font-size: .74rem; }
+#main-container:has(.kit-toggle) .kit-formats { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+@media (max-width: 576px) { #main-container:has(.kit-toggle) .kit-formats { grid-template-columns: repeat(2, 1fr); } }
+
+/* each format in its own colour and logo (setting formats.catalog, via formatChip.js formatLook) */
+#main-container:has(.kit-toggle) .kit-format--covered { border-left-color: var(--fmt, #1d4ed8) !important; }
+#main-container:has(.kit-toggle) .kit-format--covered[role="button"]:hover { border-color: var(--fmt, #1d4ed8); background: color-mix(in srgb, var(--fmt, #1d4ed8) 6%, var(--card-bg-color)); }
+#main-container:has(.kit-toggle) .kit-format__name { display: flex !important; align-items: center; gap: .4rem; }
+#main-container:has(.kit-toggle) .kit-format--covered .kit-format__name { color: var(--fmt, inherit); }
+#main-container:has(.kit-toggle) .kit-format__logo { display: inline-block !important; width: 16px; height: 16px; object-fit: contain; flex-shrink: 0; }
+#main-container:has(.kit-toggle) .kit-format--gap .kit-format__logo { filter: grayscale(1); opacity: .55; }
+
+/* "Write a rule from": the formats in their own colour and logo too */
+#main-container:has(.kit-toggle) .kit-mat-format { border-left: 3px solid var(--fmt, var(--border-color)) !important; }
+#main-container:has(.kit-toggle) .kit-mat-format.is-top { border-color: var(--fmt) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--fmt) 35%, transparent); }
+#main-container:has(.kit-toggle) .kit-mat-format__head { display: flex; align-items: center; gap: .4rem; }
+#main-container:has(.kit-toggle) .kit-mat-format__head strong { color: var(--fmt, inherit); }
+#main-container:has(.kit-toggle) .kit-mat-format__head .kit-mat-icon--logo { display: none; }
+#main-container:has(.kit-toggle) .kit-mat-format__head i { color: var(--fmt, inherit); }
+#main-container:has(.kit-toggle) .kit-mat-community__bar {
+    background: color-mix(in srgb, var(--fmt, #1d4ed8) 16%, transparent) !important; color: color-mix(in srgb, var(--fmt, #1d4ed8) 80%, var(--text-color)) !important;
+    border-left: 3px solid var(--fmt, #1d4ed8);
+}
+#main-container:has(.kit-toggle) .kit-mat-community__bar:hover { background: color-mix(in srgb, var(--fmt, #1d4ed8) 30%, transparent) !important; }

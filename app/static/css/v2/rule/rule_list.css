@@ -829,3 +829,16 @@
 }
 .v2-rules .rl-toolbar-right .rl-create-v2:hover { background: #1e40af !important; color: #fff !important; }
 .v2-rules .rl-toolbar-right .rl-create-v2 i { color: #fff !important; }
+
+/* votes once pressed: blue thumbs-up, red thumbs-down on a light tint (the classic white-on-green / red
+   stayed white here, the v2 background being transparent) — cards and table, every width */
+.v2-rules .rl-vote-btn--active-up,
+.v2-rules .rl-vote-btn--active-up i { color: #1d4ed8 !important; }
+.v2-rules .rl-vote-btn--active-up { background: rgba(29, 78, 216, .1) !important; }
+.v2-rules .rl-vote-btn--active-down,
+.v2-rules .rl-vote-btn--active-down i { color: #dc3545 !important; }
+.v2-rules .rl-vote-btn--active-down { background: rgba(220, 53, 69, .1) !important; }
+html[data-bs-theme="dark"] .v2-rules .rl-vote-btn--active-up,
+html[data-bs-theme="dark"] .v2-rules .rl-vote-btn--active-up i { color: #79b8ff !important; }
+html[data-bs-theme="dark"] .v2-rules .rl-vote-btn--active-down,
+html[data-bs-theme="dark"] .v2-rules .rl-vote-btn--active-down i { color: #ff7b85 !important; }

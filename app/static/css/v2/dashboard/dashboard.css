@@ -1,0 +1,36 @@
+/* Dashboard in the v2 interface (templates/dashboard/dashboard.html, loaded only in v2):
+   the action bar above the header goes into a small round button at the bottom right of the screen. */
+.dash-controls-classic { display: none !important; }
+.dash-fab { display: block !important; position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 1040; }
+.dash-fab > summary {
+    list-style: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+    background: var(--card-bg-color); color: var(--subtle-text-color); border: 1px solid var(--border-color);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .1); opacity: .7; transition: opacity .15s, color .15s, border-color .15s;
+}
+.dash-fab > summary::-webkit-details-marker { display: none; }
+.dash-fab > summary:hover, .dash-fab[open] > summary { opacity: 1; color: #1d4ed8; border-color: #1d4ed8; }
+.dash-fab__menu {
+    position: absolute; right: 0; bottom: calc(100% + .5rem); min-width: 190px; padding: .35rem;
+    background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, .14); display: flex; flex-direction: column;
+}
+.dash-fab__menu button {
+    display: flex; align-items: center; gap: .55rem; padding: .45rem .6rem; border: 0; border-radius: 7px;
+    background: none; color: var(--text-color); font-size: .84rem; text-align: left;
+}
+.dash-fab__menu button i { width: 1rem; text-align: center; color: var(--subtle-text-color); font-size: .8rem; }
+.dash-fab__menu button:hover { background: var(--light-bg-color); color: #1d4ed8; }
+.dash-fab__menu button:hover i { color: #1d4ed8; }
+.dash-fab__menu button:first-child { color: #1d4ed8; font-weight: 600; }
+.dash-fab__menu button:first-child i { color: #1d4ed8; }
+
+/* widgets: the ATT&CK matrix and the rule list in their v2 look, fitted to a widget */
+.dw-attack.v2-attack { padding: 0 !important; }
+.dw-attack.v2-attack .am-stats-bar { padding-right: 0 !important; }
+.dw-attack.v2-attack .am-matrix { overflow-x: auto; }
+.dw-attack.v2-attack .am-col { min-width: 96px; }
+.dw-rulelist-embed.v2-rules .rl-rule-card { box-shadow: none !important; }
+
+/* the header band touches the top menu like on every v2 page (the hidden action bar and the menu come
+   before it, so the generic ".explorer-banner:first-child" rule of page.css does not apply here) */
+#dashboard-app.container { margin-top: 0 !important; padding-top: 0 !important; }

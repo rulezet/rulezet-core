@@ -85,7 +85,7 @@ def build_kit(tech) -> dict:
                 .join(BundleRuleAssociation, BundleRuleAssociation.bundle_id == Bundle.id)
                 .filter(BundleRuleAssociation.rule_id.in_(rule_ids), kit_core.visible_bundles_filter())
                 .group_by(Bundle.id).order_by(func.count(BundleRuleAssociation.id).desc()).limit(10).all())
-        bundles = [{'id': b.id, 'uuid': b.uuid, 'name': b.name, 'rule_count': n, 'private': not b.access} for b, n in rows]
+        bundles = kit_core.bundle_cards(rows)
 
     return {
         'id': tech.technique_id,

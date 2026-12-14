@@ -2,6 +2,8 @@
 // features/coverage/coverage_kit_core.py) — the same kit as a CVE or ATT&CK technique page:
 // coverage per format and gaps, charts (loaded only when their card is opened), what it is
 // (MISP galaxy for malware), what it is linked to, top sources, bundles, every rule, zip, bundle.
+import { formatLook } from '/static/js/rule/formatChip.js';
+import KitBundleList from '/static/js/components/KitBundleList.js';
 import RuleList from '/static/js/rule/ruleList.js';
 import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js';
 import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js';
@@ -15,7 +17,7 @@ const csrf = () => document.getElementById('csrf_token')?.value || '';
 
 createApp({
     delimiters: ['[[', ']]'],
-    components: { RuleList, TagsDisplaysList, VulnerabilityDisplaysList, ChartViewer },
+    components: { RuleList, TagsDisplaysList, VulnerabilityDisplaysList, ChartViewer, 'kit-bundle-list': KitBundleList },
     setup() {
         const { kind, item } = window.COVERAGE_ITEM;
         const itemUrl = (it) => `/coverage/${kind}/` + encodeURIComponent(it).replace(/%3A/g, ':');
@@ -80,7 +82,18 @@ createApp({
         }
 
         onMounted(load);
-        return { base, loading, kit, info, stats, coverageChart, descOpen, refsOpen, techOpen, bundleBusy, csrfToken,
+
+        // a format tile of "Coverage by format": scroll to the rule list, filtered on that format
+        const kitRules = ref(null);
+        function filterRules(fmt) {
+            collapsed.rules = false;
+            const list = kitRules.value;
+            if (list) { list.ruleType = fmt; list.onFilterChange(); }
+            const el = document.getElementById('kit-rules');
+            if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+        }
+
+        return { kitRules, filterRules, formatLook, base, loading, kit, info, stats, coverageChart, descOpen, refsOpen, techOpen, bundleBusy, csrfToken,
                  collapsed, toggle, itemUrl, familyQ, familyAll, family, familyFiltered, familyShown, rulesUrl, sourceRulesUrl, createBundle };
     },
 }).mount('#main-container');

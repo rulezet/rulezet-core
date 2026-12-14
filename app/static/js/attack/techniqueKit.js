@@ -2,6 +2,8 @@
 // features/attack/attack_kit_core.py) — the same kit as a CVE page:
 // coverage per format and gaps, charts (loaded only when their card is
 // opened), every rule, zip, bundle, alert.
+import { formatLook } from '/static/js/rule/formatChip.js';
+import KitBundleList from '/static/js/components/KitBundleList.js';
 import RuleList from '/static/js/rule/ruleList.js';
 import TagsDisplaysList from '/static/js/tags/tagsDisplaysList.js';
 import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js';
@@ -25,7 +27,7 @@ const csrf = () => document.getElementById('csrf_token')?.value || '';
 
 createApp({
     delimiters: ['[[', ']]'],
-    components: { RuleList, TagsDisplaysList, VulnerabilityDisplaysList, ChartViewer },
+    components: { RuleList, TagsDisplaysList, VulnerabilityDisplaysList, ChartViewer, 'kit-bundle-list': KitBundleList },
     setup() {
         const technique = window.KIT_TECHNIQUE;
         const base = '/attack/technique/' + encodeURIComponent(technique.id);
@@ -99,7 +101,18 @@ createApp({
 
         onMounted(load);
 
-        return {
+
+        // a format tile of "Coverage by format": scroll to the rule list, filtered on that format
+        const kitRules = ref(null);
+        function filterRules(fmt) {
+            collapsed.rules = false;
+            const list = kitRules.value;
+            if (list) { list.ruleType = fmt; list.onFilterChange(); }
+            const el = document.getElementById('kit-rules');
+            if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+        }
+
+        return { kitRules, filterRules, formatLook,
             base, loading, kit, info, stats, coverageChart, descOpen, bundleBusy, csrfToken,
             collapsed, toggle, alertUrl, aiDraftUrl, writeUrl, createBundle,
         };

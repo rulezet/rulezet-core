@@ -118,3 +118,16 @@ html[data-bs-theme="dark"] .v2-sec h2 { background-image: linear-gradient(#79b8f
 .cov-section-title__bar { position: absolute; left: 0; bottom: -1px; width: 2.2rem !important; height: 3px !important; border-radius: 0 !important; background: #1d4ed8 !important; }
 html[data-bs-theme="dark"] .cov-section-title__bar { background: #79b8ff !important; }
 .cov-section-title small { margin-left: auto !important; font: 400 .74rem var(--bs-body-font-family, inherit) !important; color: var(--subtle-text-color); }
+
+/* page header band: a flat pale blue, no border, no shadow — set apart from the grey page by its tint only */
+.v2-ph::before, .explorer-banner::before { background: #f4f7fc !important; border-bottom: 0 !important; box-shadow: none !important; }
+html[data-bs-theme="dark"] .v2-ph::before, html[data-bs-theme="dark"] .explorer-banner::before { background: #161d2a !important; }
+/* the band runs edge to edge (the 100vw box stopped short of the left edge): extend it with a shadow, clipped top / bottom */
+.v2-ph::before, .explorer-banner::before { box-shadow: 0 0 0 100vmax #f4f7fc !important; clip-path: inset(0 -100vmax); }
+html[data-bs-theme="dark"] .v2-ph::before, html[data-bs-theme="dark"] .explorer-banner::before { box-shadow: 0 0 0 100vmax #161d2a !important; }
+/* a visible bottom line under the header band (pale blue, full width) */
+.v2-ph::after, .explorer-banner::after {
+    content: ""; position: absolute; z-index: -1; left: 50%; bottom: 0; width: 200vw; height: 1px; transform: translateX(-50%);
+    background: #d3ddf0; pointer-events: none;
+}
+html[data-bs-theme="dark"] .v2-ph::after, html[data-bs-theme="dark"] .explorer-banner::after { background: #2a3550; }

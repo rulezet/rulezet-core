@@ -5,6 +5,12 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/chart-viewer.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/attack-matrix.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard/dashboard.css') }}">
+{% if ui_mode == 'v2' %}
+{# v2 look of the embedded rule list and ATT&CK matrix (.v2-rules / .v2-attack wrappers, unstyled in classic) #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/attack/heatmap.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/dashboard/dashboard.css') }}">
+{% endif %}
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js" async></script>
 {% endblock %}
 
@@ -12,7 +18,7 @@
 <div class="container mt-4" id="dashboard-app" v-cloak>
 
     <!-- Always-visible control bar — stays even when the banner below is hidden -->
-    <div data-tour="dash-controls" class="d-flex justify-content-end gap-2 mb-2">
+    <div data-tour="dash-controls" class="dash-controls-classic d-flex justify-content-end gap-2 mb-2">
         <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" @click="toggleBanner">
             <i :class="bannerCollapsed ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-up'" class="me-1"></i>
             [[ bannerCollapsed ? 'Show header' : 'Hide header' ]]
@@ -28,6 +34,18 @@
             <i class="fa-solid fa-plus me-1"></i>Add widget
         </button>
     </div>
+
+    <!-- v2 interface only (hidden in the classic one, shown by css/v2/dashboard/dashboard.css): the same
+         actions in a small menu at the bottom right of the screen instead of the bar above -->
+    <details class="dash-fab d-none" data-tour="dash-controls-v2">
+        <summary title="Dashboard actions" aria-label="Dashboard actions"><i class="fa-solid fa-sliders"></i></summary>
+        <div class="dash-fab__menu" @click="$event.target.closest('button') && ($event.currentTarget.closest('details').open = false)">
+            <button type="button" @click="openAddWidget"><i class="fa-solid fa-plus"></i>Add widget</button>
+            <button type="button" @click="toggleBanner"><i :class="bannerCollapsed ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-up'"></i>[[ bannerCollapsed ? 'Show header' : 'Hide header' ]]</button>
+            <button type="button" @click="toggleFullscreen"><i :class="isFullscreen ? 'fa-solid fa-compress' : 'fa-solid fa-expand'"></i>[[ isFullscreen ? 'Exit fullscreen' : 'Fullscreen' ]]</button>
+            <button type="button" @click="confirmRestoreDefault"><i class="fa-solid fa-rotate-left"></i>Restore default</button>
+        </div>
+    </details>
 
     <div class="explorer-banner mb-4" v-show="!bannerCollapsed">
         <i class="fa-solid fa-gauge-high banner-watermark"></i>

@@ -46,7 +46,7 @@ const AttackHeatmapWidget = {
     template: `
     <widget-frame title="ATT&amp;CK Coverage" icon="fa-crosshairs" :loading="loading"
                    @reload="load" @remove="$emit('remove')" @save-settings="$emit('update-params', params)">
-        <attack-matrix :coverage="coverage" :loading="false" :navigate-on-click="false"></attack-matrix>
+        <div class="v2-attack dw-attack"><attack-matrix :coverage="coverage" :loading="false" :navigate-on-click="false"></attack-matrix></div>
 
         <template #settings>
             <p class="text-muted small mb-0">

@@ -92,6 +92,25 @@ def visible_bundles_filter():
     return Bundle.access == True  # noqa: E712
 
 
+def bundle_cards(pairs) -> list:
+    """The bundles of a kit page, [(Bundle, rules of the kit in it)], as the rule page's bundle list shows them
+    (Bundle.to_json + tags + "fork of"), keeping the short keys the classic kit pages read
+    (id, uuid, name, rule_count, private)."""
+    from app.features.bundle import bundle_core as BundleModel
+    out = []
+    for b, n in pairs:
+        j = b.to_json()
+        j.pop('view_count', None)
+        j.update({'rule_count': n, 'private': not b.access, 'tags': BundleModel.get_tags_for_bundle_json(b.id), 'forked_from': None})
+        if b.forked_from_uuid:
+            parent = BundleModel.get_bundle_by_id(b.forked_from_id) if b.forked_from_id else None
+            j['forked_from'] = ({'id': parent.id, 'name': parent.name, 'visible': True}
+                                if parent and BundleModel.can_view_bundle(parent)
+                                else {'id': None, 'name': None, 'visible': False})
+        out.append(j)
+    return out
+
+
 def bundle_from_rules(name: str, description: str, rules: list, user, vulnerability_ids=None, public: bool = True):
     """A bundle owned by *user* with *rules*, one folder per format — public,
     or private (only the owner sees it) when public=False.
