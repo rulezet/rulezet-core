@@ -1,0 +1,12 @@
+/* VulnId (js/components/VulnId.js): kind badge + id in Space Mono */
+.vid { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; text-decoration: none; color: var(--text-color); }
+.vid__kind { flex: none; font: 700 .6rem/1 'Space Mono', ui-monospace, monospace; letter-spacing: .03em; padding: .22rem .38rem; border-radius: 5px; }
+.vid--cve   .vid__kind { background: rgba(29, 78, 216, .1);  color: #1d4ed8; }
+.vid--ghsa  .vid__kind { background: rgba(124, 58, 237, .1); color: #6d28d9; }
+.vid--other .vid__kind { background: rgba(100, 116, 139, .14); color: #475569; }
+.vid__year { flex: none; font: 600 .7rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); }
+.vid__body { font: 700 .82rem 'Space Mono', ui-monospace, monospace; color: var(--v2-title, #1f6feb); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.vid:hover .vid__body { text-decoration: underline; }
+html[data-bs-theme="dark"] .vid--cve   .vid__kind { background: rgba(121, 184, 255, .14); color: #79b8ff; }
+html[data-bs-theme="dark"] .vid--ghsa  .vid__kind { background: rgba(167, 139, 250, .16); color: #c4b5fd; }
+html[data-bs-theme="dark"] .vid--other .vid__kind { background: rgba(148, 163, 184, .16); color: #cbd5e1; }

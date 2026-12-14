@@ -99,3 +99,22 @@ html[data-bs-theme="dark"] { --v2-title: #79b8ff; --v2-title-hover: #a5d0ff; }
 .v2-ph-crumb { padding-top: 1.1rem; }
 .v2-ph-crumb + .v2-ph-inner { padding-top: .6rem; }
 .v2-ph-crumb .breadcrumb { font-size: .7rem !important; }
+
+/* section title, reused on every v2 page: Space Mono, a short Rulezet-blue underline under its first letters,
+   an optional note at the end — <header class="v2-sec"><h2>Recently covered</h2><span class="v2-sec__note">last rule added</span></header> */
+.v2-sec { position: relative; display: flex; align-items: flex-end; gap: .65rem; margin: 0 0 .9rem; padding-bottom: 0; border-bottom: 1px solid var(--border-color); }
+.v2-sec__note { padding-bottom: .35rem; }
+.v2-sec h2 { margin: 0; padding-bottom: .25rem; font: 700 1.05rem 'Space Mono', ui-monospace, monospace; letter-spacing: -.01em; color: var(--text-color); white-space: nowrap;
+    padding-bottom: .4rem; margin-bottom: -1px; background: linear-gradient(#1d4ed8, #1d4ed8) left bottom / 2.2rem 3px no-repeat; }
+html[data-bs-theme="dark"] .v2-sec h2 { background-image: linear-gradient(#79b8ff, #79b8ff); }
+.v2-sec__note { margin-left: auto; font-size: .74rem; color: var(--subtle-text-color); white-space: nowrap; }
+
+/* Coverage pages (platforms / malware, CoveragePage.js): their section titles in the v2 section-title look (.v2-sec) */
+.cov-section-title {
+    position: relative; align-items: flex-end !important; gap: .65rem !important; margin-bottom: .9rem !important; padding-bottom: .4rem;
+    border-bottom: 1px solid var(--border-color);
+    font: 700 1.05rem 'Space Mono', ui-monospace, monospace !important; text-transform: none !important; letter-spacing: -.01em !important; color: var(--text-color) !important;
+}
+.cov-section-title__bar { position: absolute; left: 0; bottom: -1px; width: 2.2rem !important; height: 3px !important; border-radius: 0 !important; background: #1d4ed8 !important; }
+html[data-bs-theme="dark"] .cov-section-title__bar { background: #79b8ff !important; }
+.cov-section-title small { margin-left: auto !important; font: 400 .74rem var(--bs-body-font-family, inherit) !important; color: var(--subtle-text-color); }

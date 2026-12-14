@@ -123,3 +123,7 @@ marque TLP/PAP dans le rail ; « +N » sur les cartes ; anneau qui tourne sur le
 5. Mettre à jour `docs/design/ui_v2.md` (*Progress*).
 6. Pas de pytest, pas de commit / push sans que l'utilisateur le demande ; messages `fix: [ui] …`,
    jamais de mention d'IA.
+
+
+## Titre de section (choisi par l'utilisateur, à réutiliser partout)
+`<header class="v2-sec"><h2>Titre</h2><span class="v2-sec__note">note optionnelle</span></header>` — Space Mono, court trait bleu Rulezet sous les premières lettres (css/v2/page.css). Refusés : barre verticale bleue, tuile icône bleu pâle, petites majuscules + filet.
