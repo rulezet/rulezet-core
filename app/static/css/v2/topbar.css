@@ -13,11 +13,10 @@
     --v2-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     --v2-mono: ui-monospace, "JetBrains Mono", Menlo, monospace;
 }
-@media (prefers-color-scheme: dark) {
-    :root {
-        --v2-bg: #0b0d12; --v2-surface: #12151c; --v2-border: #232834;
-        --v2-text: #e6e8ee; --v2-muted: #8b93a7; --v2-accent: #5b8cff; --v2-accent-soft: #18213a;
-    }
+/* dark: the site's own theme switch (html[data-bs-theme="dark"]), not the system setting */
+html[data-bs-theme="dark"] {
+    --v2-bg: #0b0d12; --v2-surface: #12151c; --v2-border: #232834;
+    --v2-text: #e6e8ee; --v2-muted: #8b93a7; --v2-accent: #5b8cff; --v2-accent-soft: #18213a;
 }
 .v2-top, .v2-top * { box-sizing: border-box; }
 .v2-top { font: 14px/1.5 var(--v2-font); color: var(--v2-text); }
@@ -187,3 +186,13 @@ body:has(> .v2-top) { padding-top: 72px; }
 .v2-new-menu b { font-size: .86rem; font-weight: 600; }
 .v2-new-menu small { font-size: .74rem; color: var(--subtle-text-color, #6b7280); }
 @media (max-width: 640px) { .v2-new > summary span { display: none; } .v2-new-menu { right: -3rem; } }
+
+/* dark: a soft light glow behind the logo, so it stands out on the dark bar */
+.v2-brand { position: relative; isolation: isolate; }
+html[data-bs-theme="dark"] .v2-brand::before {
+    content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 86px; height: 86px; transform: translate(-50%, -50%);
+    border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, rgba(170, 200, 255, .55) 0%, rgba(120, 160, 255, .25) 40%, rgba(91, 140, 255, 0) 70%);
+    filter: blur(4px);
+}
+html[data-bs-theme="dark"] .v2-brand img { filter: drop-shadow(0 0 6px rgba(160, 195, 255, .45)); }

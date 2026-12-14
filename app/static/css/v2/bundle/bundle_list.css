@@ -111,9 +111,9 @@
 .v2-bundles .bl-bundle-card h5 { margin: 0 !important; }
 .v2-bundles .bl-bundle-card h5 a {
     border: 0 !important; padding: 0 !important; font: 700 1.18rem/1.35 'Space Mono', ui-monospace, monospace !important;
-    color: var(--v2-blue) !important; letter-spacing: -.01em;
+    color: var(--v2-title) !important; letter-spacing: -.01em;
 }
-.v2-bundles .bl-bundle-card h5 a:hover { color: #1e3a8a !important; text-decoration: underline; text-underline-offset: 3px; }
+.v2-bundles .bl-bundle-card h5 a:hover { color: var(--v2-title-hover) !important; text-decoration: underline; text-underline-offset: 3px; }
 .v2-bundles .bl-bundle-card h5 + .d-flex { margin-top: .35rem !important; font-size: .8rem; }
 .v2-bundles .bl-bundle-card h5 + .d-flex small { font-size: .78rem; }
 
@@ -191,7 +191,7 @@
 .v2-bundles .bl-table-wrap tbody td { padding: .7rem .8rem !important; vertical-align: middle !important; border-bottom: 1px solid var(--border-color) !important; }
 .v2-bundles .bl-table-wrap thead th + th, .v2-bundles .bl-table-wrap tbody td + td { border-left: 1px solid var(--border-color) !important; }
 .v2-bundles .bl-table-wrap tbody tr:hover td { background: var(--light-bg-color) !important; }
-.v2-bundles .bl-table-wrap a.dt-rule-title, .v2-bundles .bl-table-wrap td:first-child a { font: 700 .86rem/1.4 'Space Mono', ui-monospace, monospace !important; color: var(--v2-blue) !important; }
+.v2-bundles .bl-table-wrap a.dt-rule-title, .v2-bundles .bl-table-wrap td:first-child a { font: 700 .86rem/1.4 'Space Mono', ui-monospace, monospace !important; color: var(--v2-title) !important; }
 
 /* ── phone: the rail becomes a top row, the votes go to the bottom ── */
 @media (max-width: 640px) {

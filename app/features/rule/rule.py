@@ -304,8 +304,9 @@ def rule_formats() -> render_template:
     """Public page describing every rule format, with a link to its official site."""
     import os
     graph_available = os.path.exists(os.path.join(current_app.static_folder, 'pivograph', 'index.html'))
-    return render_template("rule/formats.html", formats=RuleModel.get_formats_overview(),
-                           graph_available=graph_available)
+    from app.features.ui.ui_core import render_ui
+    return render_ui("rule/formats.html", formats=RuleModel.get_formats_overview(),
+                     graph_available=graph_available)
 
 
 @rule_blueprint.route("/formats/graph.json", methods=['GET'])

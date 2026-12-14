@@ -187,9 +187,9 @@
 .v2-rules .rl-table-wrap td:has(> .dt-rule-title) { min-width: 300px !important; max-width: 460px !important; }
 .v2-rules .rl-table-wrap .dt-rule-title {
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    font: 700 .86rem/1.4 'Space Mono', ui-monospace, monospace !important; color: #1d4ed8 !important; text-decoration: none;
+    font: 700 .86rem/1.4 'Space Mono', ui-monospace, monospace !important; color: var(--v2-title) !important; text-decoration: none;
 }
-.v2-rules .rl-table-wrap .dt-rule-title:hover { color: #1e3a8a !important; text-decoration: underline; text-underline-offset: 3px; }
+.v2-rules .rl-table-wrap .dt-rule-title:hover { color: var(--v2-title-hover) !important; text-decoration: underline; text-underline-offset: 3px; }
 
 /* chips: same look as on the cards */
 .v2-rules .rl-table-wrap td .tag-display-container > .d-flex { flex-wrap: wrap !important; gap: .25rem !important; }
@@ -506,8 +506,8 @@
 .v2-rules .rl-rule-card:not(:has([data-tour="rl-card-attack"])):not(:has(.vdl-chip)) [data-tour="rl-card-platforms"]::before { border-left: 0 !important; padding-left: 0 !important; }
 
 /* ── round 18: a bigger, blue title ── */
-.v2-rules .rl-rule-card .custom-rule-link { font-size: 1.18rem !important; color: #1d4ed8 !important; }
-.v2-rules .rl-rule-card .custom-rule-link:hover { color: #1e3a8a !important; text-decoration: underline !important; text-underline-offset: 3px; }
+.v2-rules .rl-rule-card .custom-rule-link { font-size: 1.18rem !important; color: var(--v2-title) !important; }
+.v2-rules .rl-rule-card .custom-rule-link:hover { color: var(--v2-title-hover) !important; text-decoration: underline !important; text-underline-offset: 3px; }
 
 /* ── round 19: on the card, only taxonomy and manual tags (their icon is fa-tag);
    galaxy tags (galaxy icon, atom by default) and imported rule tags (fa-user-tag) are on the rule page ── */

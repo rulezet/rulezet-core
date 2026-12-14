@@ -56,3 +56,7 @@ body:has(.v2-page) #rz-page > main { padding: 0 !important; }
 .v2-fields__item input { accent-color: #1d4ed8; margin: 0; }
 .v2-fields__item i { width: 1rem; text-align: center; color: var(--subtle-text-color); font-size: .78rem; }
 .v2-fields__reset { display: block; width: 100%; margin-top: .3rem; padding: .35rem; border: 0; border-top: 1px solid var(--border-color); background: none; font-size: .76rem; color: #1d4ed8; }
+
+/* titles of the list cards / rows (rules, bundles, formats): one blue, lighter in dark mode */
+:root { --v2-title: #1f6feb; --v2-title-hover: #1158c7; }
+html[data-bs-theme="dark"] { --v2-title: #79b8ff; --v2-title-hover: #a5d0ff; }
