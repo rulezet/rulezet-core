@@ -188,6 +188,8 @@ def get_schedule_list_page(page=1, per_page=20, search='', sort='created_at', di
         'next_run_at': GithubSyncSchedule.next_run_at,
         'last_run_at': GithubSyncSchedule.last_run_at,
         'created_at': GithubSyncSchedule.created_at,
+        'is_active': GithubSyncSchedule.is_active,
+        'frequency': GithubSyncSchedule.frequency,
     }.get(sort, GithubSyncSchedule.created_at)
     query = query.order_by(sort_col.asc() if direction == 'asc' else sort_col.desc())
     return query.paginate(page=page, per_page=per_page, max_per_page=100)

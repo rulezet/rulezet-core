@@ -4904,6 +4904,7 @@ def get_importer_list_page(page: int = 1, per_page: int = 20, search: str = '', 
         'bad_rules': ImporterResult.bad_rules,
         'skipped': ImporterResult.skipped,
         'total': ImporterResult.total,
+        'info': ImporterResult.info,
         'query_date': ImporterResult.query_date,
     }.get(sort, ImporterResult.query_date)
     query = query.order_by(sort_col.asc() if direction == 'asc' else sort_col.desc())
@@ -4946,6 +4947,7 @@ def get_updater_list_page(page: int = 1, per_page: int = 20, search: str = '', m
         'skipped': UpdateResult.skipped,
         'total': UpdateResult.total,
         'mode': UpdateResult.mode,
+        'info': UpdateResult.info,
         'query_date': UpdateResult.query_date,
     }.get(sort, UpdateResult.query_date)
     query = query.order_by(sort_col.asc() if direction == 'asc' else sort_col.desc())

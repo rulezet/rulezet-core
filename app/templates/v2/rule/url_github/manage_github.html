@@ -82,7 +82,7 @@
             :sort="sortKey + ':' + sortDir" @update:sort="v => { const [k, d] = v.split(':'); sortKey = k; sortDir = d; fetchGithubImporter(1) }"
             :per-page="per_page" @update:per-page="n => { per_page = n; fetchGithubImporter(1) }"
             :page="current_page" :total-pages="total_pages" @page="fetchGithubImporter"
-            :columns="[{label:'Source'},{label:'Imported by'},{label:'Date'},{label:'Result'},{label:'',act:true}]">
+            :columns="[{label:'Source',sort:'info',firstDir:'asc'},{label:'Imported by'},{label:'Date',sort:'query_date'},{label:'Result',sort:'imported'},{label:'',act:true}]">
             <template #empty><i class="fas fa-inbox"></i>[[ search || impF.source || impF.host || impF.user_id || impF.only ? 'No import matches these filters.' : 'No import yet.' ]]</template>
             <template #card="{ item: h }">
                 <aside class="grc-rail">
@@ -143,7 +143,7 @@
             :sort="sortKeyUpdate + ':' + sortDirUpdate" @update:sort="v => { const [k, d] = v.split(':'); sortKeyUpdate = k; sortDirUpdate = d; fetchGithubUpdater(1) }"
             :per-page="per_page_update" @update:per-page="n => { per_page_update = n; fetchGithubUpdater(1) }"
             :page="current_page_update" :total-pages="total_pages_update" @page="fetchGithubUpdater"
-            :columns="[{label:'Updated'},{label:'Run by'},{label:'Date'},{label:'Result'},{label:'',act:true}]">
+            :columns="[{label:'Updated',sort:'info',firstDir:'asc'},{label:'Run by'},{label:'Date',sort:'query_date'},{label:'Result',sort:'updated'},{label:'',act:true}]">
             <template #empty><i class="fas fa-rotate"></i>[[ search_update || mode_update || updF.host || updF.user_id || updF.only ? 'No update matches these filters.' : 'No update yet.' ]]</template>
             <template #card="{ item: h }">
                 <aside class="grc-rail">
@@ -201,7 +201,7 @@
             :sort="scheduleSortKey + ':' + scheduleSortDir" @update:sort="v => { const [k, d] = v.split(':'); scheduleSortKey = k; scheduleSortDir = d; fetchSchedules(1) }"
             :per-page="20" :per-page-options="[20]"
             :page="scheduleCurrentPage" :total-pages="scheduleTotalPages" @page="fetchSchedules"
-            :columns="[{label:'Schedule'},{label:'State'},{label:'When'},{label:'Repos'},{label:'Next run'},{label:'Last run'},{label:'',act:true}]">
+            :columns="[{label:'Schedule',sort:'title',firstDir:'asc'},{label:'State',sort:'is_active'},{label:'When',sort:'frequency',firstDir:'asc'},{label:'Repos',num:true},{label:'Next run',sort:'next_run_at',firstDir:'asc'},{label:'Last run',sort:'last_run_at'},{label:'',act:true}]">
             <template #tools><button type="button" class="imp-btn imp-btn--main ihl-new" @click="openCreateSchedule()"><i class="fas fa-plus"></i><span>New sync schedule</span></button></template>
             <template #empty><i class="fas fa-clock"></i>[[ scheduleSearch || schedF.state || schedF.frequency ? 'No schedule matches these filters.' : 'No sync schedule yet: create one to update repositories on their own, at the times you choose.' ]]</template>
             <template #card="{ item: s }">
@@ -214,15 +214,9 @@
                     <div class="grc-actions"><a v-if="s.workflow && s.workflow.uuid" :href="'/admin/tasks/' + s.workflow.uuid" class="grc-sq" title="Run by this workflow: its dates are the ones of this schedule"><i class="fas fa-diagram-project"></i></a>
                         <button type="button" class="grc-sq" :title="isLocked(s) ? lockedTitle : 'Run it now'" :disabled="isLocked(s)" @click="runScheduleNow(s)"><i class="fas fa-play"></i></button>
                         <button v-if="!s.workflow" type="button" class="grc-sq" :title="s.is_active ? 'Pause it' : 'Turn it on'" @click="scheduleSelectedUuids.clear(); scheduleSelectedUuids.add(s.uuid); bulkSetActiveSchedules(!s.is_active)"><i class="fas" :class="s.is_active ? 'fa-pause' : 'fa-power-off'"></i></button>
-                        <div class="dropdown">
-                            <button class="grc-sq" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
-                            <ul class="dropdown-menu dropdown-menu-end grl-menu">
-                                <li><button class="dropdown-item" :disabled="isLocked(s)" @click="openEditSchedule(s)"><i class="fas fa-pen"></i>Edit</button></li>
-                                {% if current_user.is_admin() %}<li v-if="!s.workflow"><button class="dropdown-item" @click="workflowFromSchedule(s)"><i class="fas fa-diagram-project"></i>Make it a workflow</button></li>{% endif %}
-                                <li><hr class="dropdown-divider"></li>
-                                <li><button class="dropdown-item text-danger" :disabled="isLocked(s)" @click="deleteSchedule(s)"><i class="fas fa-trash"></i>Delete</button></li>
-                            </ul>
-                        </div></div>
+                        <button type="button" class="grc-sq" :title="isLocked(s) ? lockedTitle : 'Edit'" :disabled="isLocked(s)" @click="openEditSchedule(s)"><i class="fas fa-pen"></i></button>
+                        {% if current_user.is_admin() %}<button v-if="!s.workflow" type="button" class="grc-sq" title="Make it a workflow" @click="workflowFromSchedule(s)"><i class="fas fa-diagram-project"></i></button>{% endif %}
+                        <button type="button" class="grc-sq ihl-danger" :title="isLocked(s) ? lockedTitle : 'Delete'" :disabled="isLocked(s)" @click="deleteSchedule(s)"><i class="fas fa-trash"></i></button></div>
                     <h3 class="grc-title"><span>[[ s.title ]]</span></h3>
                     <div class="grc-sub"><span><i class="fas fa-repeat"></i>[[ frequencySummary(s) ]]</span>
                         <user-chip v-if="s.editor" :user-id="s.editor.id" :username="s.editor.name" :avatar="s.editor.avatar" size="xs"></user-chip></div>
@@ -244,15 +238,9 @@
                 <td class="w-act"><div class="ihl-acts"><a v-if="s.workflow && s.workflow.uuid" :href="'/admin/tasks/' + s.workflow.uuid" class="grc-sq" title="Run by this workflow: its dates are the ones of this schedule"><i class="fas fa-diagram-project"></i></a>
                         <button type="button" class="grc-sq" :title="isLocked(s) ? lockedTitle : 'Run it now'" :disabled="isLocked(s)" @click="runScheduleNow(s)"><i class="fas fa-play"></i></button>
                         <button v-if="!s.workflow" type="button" class="grc-sq" :title="s.is_active ? 'Pause it' : 'Turn it on'" @click="scheduleSelectedUuids.clear(); scheduleSelectedUuids.add(s.uuid); bulkSetActiveSchedules(!s.is_active)"><i class="fas" :class="s.is_active ? 'fa-pause' : 'fa-power-off'"></i></button>
-                        <div class="dropdown">
-                            <button class="grc-sq" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
-                            <ul class="dropdown-menu dropdown-menu-end grl-menu">
-                                <li><button class="dropdown-item" :disabled="isLocked(s)" @click="openEditSchedule(s)"><i class="fas fa-pen"></i>Edit</button></li>
-                                {% if current_user.is_admin() %}<li v-if="!s.workflow"><button class="dropdown-item" @click="workflowFromSchedule(s)"><i class="fas fa-diagram-project"></i>Make it a workflow</button></li>{% endif %}
-                                <li><hr class="dropdown-divider"></li>
-                                <li><button class="dropdown-item text-danger" :disabled="isLocked(s)" @click="deleteSchedule(s)"><i class="fas fa-trash"></i>Delete</button></li>
-                            </ul>
-                        </div></div></td>
+                        <button type="button" class="grc-sq" :title="isLocked(s) ? lockedTitle : 'Edit'" :disabled="isLocked(s)" @click="openEditSchedule(s)"><i class="fas fa-pen"></i></button>
+                        {% if current_user.is_admin() %}<button v-if="!s.workflow" type="button" class="grc-sq" title="Make it a workflow" @click="workflowFromSchedule(s)"><i class="fas fa-diagram-project"></i></button>{% endif %}
+                        <button type="button" class="grc-sq ihl-danger" :title="isLocked(s) ? lockedTitle : 'Delete'" :disabled="isLocked(s)" @click="deleteSchedule(s)"><i class="fas fa-trash"></i></button></div></td>
             </template>
         </import-history-list>
     </div>
@@ -265,7 +253,9 @@
             :filter-values="propF" @filter="(k, v) => propF[k] = v" @clear-filters="propF.status = ''"
             :per-page="proposalsPerPage" :per-page-options="[20, 50]" @update:per-page="handleProposalsPerPageChange"
             :page="proposalsCurrentPage" :total-pages="proposalsTotalPages" @page="fetchProposals"
-            :columns="[{label:'Repository'},{label:'Status'},{label:'Proposed by'},{label:'Date'},{label:'',act:true}]">
+            :columns="[{label:'Repository',sort:'repo_url',firstDir:'asc'},{label:'Status',sort:'status',firstDir:'asc'},{label:'Proposed by'},{label:'Date',sort:'created_at'},{label:'',act:true}]"
+            :sorts="[{value:'created_at:desc',label:'Newest'},{value:'created_at:asc',label:'Oldest'},{value:'repo_url:asc',label:'Repository'},{value:'status:asc',label:'Status'}]"
+            :sort="proposalsSortKey + ':' + proposalsSortDir" @update:sort="v => { const [k, d] = v.split(':'); proposalsSortKey = k; proposalsSortDir = d; fetchProposals(1) }">
             <template #empty><i class="fas fa-code-pull-request"></i>[[ proposalsSearch || propF.status ? 'No proposal matches these filters.' : 'Nobody proposed a repository yet. Users who cannot import propose them from New rule › Git.' ]]</template>
             <template #card="{ item: pr }">
                 <aside class="grc-rail">
@@ -278,15 +268,9 @@
                             <button type="button" class="grc-sq ihl-yes" title="Accept — the repository is imported" @click="onProposalBulkDecision({ uuids: [pr.uuid], decision: 'accept' })"><i class="fas fa-check"></i></button>
                             <button type="button" class="grc-sq ihl-danger" title="Refuse — its author is told" @click="onProposalBulkDecision({ uuids: [pr.uuid], decision: 'reject' })"><i class="fas fa-ban"></i></button>
                         </template>
-                        <div class="dropdown">
-                            <button class="grc-sq" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
-                            <ul class="dropdown-menu dropdown-menu-end grl-menu">
-                                <li><a class="dropdown-item" :href="pr.repo_url" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i>Open the repository</a></li>
-                                <li v-if="pr.importer_result_uuid"><a class="dropdown-item" :href="'/rule/import_loading/' + pr.importer_result_uuid"><i class="fas fa-file-import"></i>Its import</a></li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><button class="dropdown-item text-danger" @click="deleteProposal(pr.uuid)"><i class="fas fa-trash"></i>Delete the proposal</button></li>
-                            </ul>
-                        </div></div>
+                        <a class="grc-sq" :href="pr.repo_url" target="_blank" rel="noopener" title="Open the repository"><i class="fas fa-arrow-up-right-from-square"></i></a>
+                        <a v-if="pr.importer_result_uuid" class="grc-sq" :href="'/rule/import_loading/' + pr.importer_result_uuid" title="Its import"><i class="fas fa-file-import"></i></a>
+                        <button type="button" class="grc-sq ihl-danger" title="Delete the proposal" @click="deleteProposal(pr.uuid)"><i class="fas fa-trash"></i></button></div>
                     <h3 class="grc-title"><a :href="'/rule/github_proposal_detail/' + pr.uuid">[[ pr.repo_url.replace(/^https?:\/\//, '') ]]</a></h3>
                     <div class="grc-sub">
                         <span v-if="pr.branch"><i class="fas fa-code-branch"></i>[[ pr.branch ]]</span>
@@ -310,15 +294,9 @@
                             <button type="button" class="grc-sq ihl-yes" title="Accept — the repository is imported" @click="onProposalBulkDecision({ uuids: [pr.uuid], decision: 'accept' })"><i class="fas fa-check"></i></button>
                             <button type="button" class="grc-sq ihl-danger" title="Refuse — its author is told" @click="onProposalBulkDecision({ uuids: [pr.uuid], decision: 'reject' })"><i class="fas fa-ban"></i></button>
                         </template>
-                        <div class="dropdown">
-                            <button class="grc-sq" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
-                            <ul class="dropdown-menu dropdown-menu-end grl-menu">
-                                <li><a class="dropdown-item" :href="pr.repo_url" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i>Open the repository</a></li>
-                                <li v-if="pr.importer_result_uuid"><a class="dropdown-item" :href="'/rule/import_loading/' + pr.importer_result_uuid"><i class="fas fa-file-import"></i>Its import</a></li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><button class="dropdown-item text-danger" @click="deleteProposal(pr.uuid)"><i class="fas fa-trash"></i>Delete the proposal</button></li>
-                            </ul>
-                        </div></div></td>
+                        <a class="grc-sq" :href="pr.repo_url" target="_blank" rel="noopener" title="Open the repository"><i class="fas fa-arrow-up-right-from-square"></i></a>
+                        <a v-if="pr.importer_result_uuid" class="grc-sq" :href="'/rule/import_loading/' + pr.importer_result_uuid" title="Its import"><i class="fas fa-file-import"></i></a>
+                        <button type="button" class="grc-sq ihl-danger" title="Delete the proposal" @click="deleteProposal(pr.uuid)"><i class="fas fa-trash"></i></button></div></td>
             </template>
         </import-history-list>
     </div>

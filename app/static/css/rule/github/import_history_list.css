@@ -87,3 +87,22 @@ tr.is-link, .ihl-card.is-link { cursor: pointer; }
 /* the ⋮ menus float above the page (popper strategy "fixed", so the table / card edge never cuts them):
    popper draws them at the top of the window for one frame before placing them — keep them hidden until placed */
 .v2-imphist .dropdown-menu.show:not([data-popper-placement]) { visibility: hidden; }
+
+/* the count while the list loads */
+.ihl-count-sk .sk { display: inline-block; width: 90px; height: 12px; border-radius: 6px; vertical-align: middle; background: linear-gradient(90deg, var(--light-bg-color), var(--border-color), var(--light-bg-color)); background-size: 200% 100%; animation: grl-sk 1.4s infinite; }
+@media (prefers-reduced-motion: reduce) { .ihl-count-sk .sk { animation: none; } }
+
+/* active filters: a second line of the filter band, so the band stays glued to the table */
+.ihl .grl-head { flex-wrap: wrap; }
+.ihl .grl-head .ihl-chips { flex: 1 0 100%; margin: .15rem 0 0; }
+/* the actions column header: "Actions", never an empty cell */
+.ihl-table th.w-act { text-align: center; }
+
+
+/* sortable column headers (same sort as the "Sort:" menu) */
+.ihl-table th.ihl-th-sort { cursor: pointer; user-select: none; white-space: nowrap; }
+.ihl-table th.ihl-th-sort:hover { color: var(--text-color); }
+.ihl-sort-ico { margin-left: .35rem; font-size: .7rem; opacity: .35; }
+.ihl-table th.is-sorted { color: #1d4ed8; }
+.ihl-table th.is-sorted .ihl-sort-ico { opacity: 1; }
+html[data-bs-theme="dark"] .ihl-table th.is-sorted { color: #79b8ff; }

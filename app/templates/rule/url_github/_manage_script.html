@@ -138,6 +138,7 @@
             }
 
             async function fetchGithubImporter(page) {
+                loading.value = true   // the list shows its skeleton on every load
                 const params = new URLSearchParams({
                     page,
                     per_page: per_page.value,
@@ -290,6 +291,7 @@
             }
 
             async function fetchGithubUpdater(page) {
+                loading_update.value = true
                 const params = new URLSearchParams({
                     page,
                     per_page: per_page_update.value,
@@ -635,10 +637,12 @@
             const proposalsPerPage = ref(20)
             const proposalsSearch = ref('')
 
+            const proposalsSortKey = ref('created_at'), proposalsSortDir = ref('desc')
             async function fetchProposals(page) {
                 loadingProposals.value = true
                 const params = new URLSearchParams({
                     page, per_page: proposalsPerPage.value, search: proposalsSearch.value,
+                    sort_by: proposalsSortKey.value, sort_dir: proposalsSortDir.value,
                 })
                 try {
                     withFilters(params, propF)
@@ -846,7 +850,7 @@
                 confirmProposalDecision,
                 deleteProposal,
                 bulkDeleteProposals,
-                impF, updF, schedF, propF, loadImportPeople, loadUpdatePeople, loadImportHost, loadImportSource, loadUpdateHost, loadUpdateMode, proposalsSearch, onProposalsSearchInput,
+                impF, updF, schedF, propF, proposalsSortKey, proposalsSortDir, loadImportPeople, loadUpdatePeople, loadImportHost, loadImportSource, loadUpdateHost, loadUpdateMode, proposalsSearch, onProposalsSearchInput,
             }
         }
     }).mount('#main-container')

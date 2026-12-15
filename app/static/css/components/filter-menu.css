@@ -82,3 +82,9 @@ html[data-bs-theme="dark"] .lt-menu-head { color: #79b8ff; }
 .lt-menu-item.is-selected { background: rgba(29, 78, 216, .06); color: #1d4ed8; }
 .lt-chip { border-radius: 7px; padding: .2rem .25rem .2rem .55rem; background: var(--card-bg-color); border-color: var(--border-color); color: var(--text-color); }
 .lt-chip-key { font-family: 'Space Mono', ui-monospace, monospace; font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; }
+
+/* skeleton prop: grey lines while the list loads */
+.lt-menu-sk { display: flex; flex-direction: column; gap: .55rem; padding: .7rem .75rem; }
+.lt-menu-sk span { display: block; height: 11px; border-radius: 6px; background: linear-gradient(90deg, var(--light-bg-color), var(--border-color), var(--light-bg-color)); background-size: 200% 100%; animation: lt-menu-sk 1.4s infinite; }
+@keyframes lt-menu-sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .lt-menu-sk span { animation: none; } }
