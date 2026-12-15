@@ -532,3 +532,98 @@ html[data-bs-theme="dark"] .cr-try-text b, html[data-bs-theme="dark"] .cr-try > 
 .cr-pane--rule .se-root { border-radius: 0 0 12px 12px !important; }
 #form .cr-pane--rule .cr-head { flex-wrap: wrap; }
 .cr-try-text b { white-space: nowrap; }
+/* the foot of the details: as visible as the validator's line — tinted, a coloured bar on its left, an icon */
+#form .cr-foot--main { position: relative; min-height: 70px; font-size: .9rem; background: var(--light-bg-color); }
+#form .cr-foot--main::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--subtle-text-color); opacity: .5; border-radius: 0 0 0 12px; }
+#form .cr-foot--main > i { flex: none; font-size: 1.25rem; color: var(--subtle-text-color); }
+#form .cr-foot--main.is-warn { background: rgba(217, 119, 6, .1); color: #b45309; }
+#form .cr-foot--main.is-warn::before { background: #d97706; opacity: 1; }
+#form .cr-foot--main.is-warn > i, #form .cr-foot--main.is-warn .is-warn { color: #b45309; }
+#form .cr-foot--main.is-ok { background: rgba(22, 163, 74, .09); color: #15803d; }
+#form .cr-foot--main.is-ok::before { background: #16a34a; opacity: 1; }
+#form .cr-foot--main.is-ok > i { color: #16a34a; }
+html[data-bs-theme="dark"] #form .cr-foot--main.is-warn, html[data-bs-theme="dark"] #form .cr-foot--main.is-warn > i, html[data-bs-theme="dark"] #form .cr-foot--main.is-warn .is-warn { color: #fbbf24; }
+html[data-bs-theme="dark"] #form .cr-foot--main.is-ok, html[data-bs-theme="dark"] #form .cr-foot--main.is-ok > i { color: #4ade80; }
+@media (max-width: 640px) { #form .cr-foot--main > i { display: none; } #form .cr-foot--main::before { border-radius: 0; } }
+/* "Check and add" once the rule is ready (canCreate): larger, and Rulezet's pale offset shadow slides out from behind it,
+   as the main button of the paste box — it says "here, now". Greyed (is-off) while something is missing. */
+#form .cr-foot--main .cr-create { --cr-sh: #c7d7fb; flex: none; height: 44px; padding: 0 1.3rem; border-radius: 10px; font-size: .95rem; box-shadow: 0 0 0 var(--cr-sh);
+    transition: background .2s, transform .28s cubic-bezier(.2, .9, .3, 1.4), box-shadow .28s cubic-bezier(.2, .9, .3, 1.4); }
+html[data-bs-theme="dark"] #form .cr-foot--main .cr-create { --cr-sh: #24407f; }
+#form .cr-foot--main .cr-create:not(.is-off) { height: 48px; padding: 0 1.6rem; font-size: 1rem; transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--cr-sh); }
+#form .cr-foot--main .cr-create:not(.is-off) i { transition: transform .28s cubic-bezier(.2, .9, .3, 1.4); }
+#form .cr-foot--main .cr-create:not(.is-off):hover i { transform: translateX(4px); }
+#form .cr-foot--main .cr-create:not(.is-off):active { transform: none; box-shadow: 0 0 0 var(--cr-sh); transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { #form .cr-foot--main .cr-create, #form .cr-foot--main .cr-create i { transition: none; } }
+/* the bar under the rule: what is missing / ready, and Check and add — a full-width section, the editor above it shrinks */
+#form .cr-pane--rule .cr-foot--main { flex: none; min-height: 76px; padding: .7rem 1.1rem .7rem 1.3rem; border-top: 1px solid var(--border-color); border-radius: 0 0 12px 12px; font-size: .95rem; }
+#form .cr-pane--rule .cr-foot--main .cr-foot-text { max-height: 70px; }
+#form .cr-pane--rule .cr-foot--main.is-ok { font-weight: 600; }
+#form .cr-pane--rule .se-root { border-radius: 0 !important; }
+@media (max-width: 1100px) { #form .cr-pane--rule { height: auto; } #form .cr-pane--rule .se-root { height: 420px; flex: none; } }
+@media (max-width: 640px) { #form .cr-pane--rule .cr-foot--main { flex-direction: column; align-items: stretch; } #form .cr-pane--rule .cr-foot--main .cr-create { justify-content: center; } }
+/* ── under the rule: "Before adding" — one line of title, progress and the button, then the checks as one row of
+   ticked words (what is missing says why), no boxes ── */
+.cr-left { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.cr-checks { border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); padding: .85rem 1.1rem .9rem; transition: border-color .2s; }
+.cr-checks.is-ready { border-color: rgba(22, 163, 74, .5); }
+.cr-checks-head { display: flex; align-items: center; gap: .8rem; }
+.cr-checks-head h2 { margin: 0; font: 700 1.02rem var(--c-mono); color: var(--text-color); white-space: nowrap; }
+.cr-checks.is-ready .cr-checks-head h2 { color: #15803d; }
+.cr-checks-count { font: 700 .8rem var(--c-mono); color: var(--subtle-text-color); }
+.cr-checks.is-ready .cr-checks-count { color: #15803d; }
+.cr-checks-bar { flex: 1; height: 6px; min-width: 60px; border-radius: 999px; background: var(--light-bg-color); overflow: hidden; }
+.cr-checks-bar > span { display: block; height: 100%; border-radius: inherit; background: #d97706; transition: width .3s ease; }
+.cr-checks.is-ready .cr-checks-bar > span { background: #16a34a; }
+.cr-checklist { display: flex; flex-wrap: wrap; gap: .35rem 1.3rem; margin: .8rem 0 0; padding: .7rem 0 0; border-top: 1px solid var(--border-color); list-style: none; }
+.cr-checklist button { display: inline-flex; align-items: center; gap: .4rem; padding: .1rem 0; border: 0; background: none; color: var(--text-color); font-size: .88rem; text-align: left; }
+.cr-checklist button:not(:disabled):hover b { text-decoration: underline; text-underline-offset: 3px; }
+.cr-checklist button:disabled { cursor: default; opacity: 1; }
+.cr-checklist i { font-size: 1rem; }
+.cr-checklist b { font-weight: 600; }
+.cr-checklist small { font-size: .8rem; color: var(--subtle-text-color); }
+.cr-checklist .is-ok i { color: #16a34a; }
+.cr-checklist .is-ok b { font-weight: 500; color: var(--subtle-text-color); }
+.cr-checklist .is-todo i, .cr-checklist .is-todo small { color: #b45309; }
+.cr-checklist .is-bad i, .cr-checklist .is-bad b, .cr-checklist .is-bad small { color: #dc2626; }
+.cr-checklist .is-wait i { color: #1d4ed8; }
+html[data-bs-theme="dark"] .cr-checklist .is-ok i, html[data-bs-theme="dark"] .cr-checks.is-ready .cr-checks-head h2, html[data-bs-theme="dark"] .cr-checks.is-ready .cr-checks-count { color: #4ade80; }
+html[data-bs-theme="dark"] .cr-checklist .is-todo i, html[data-bs-theme="dark"] .cr-checklist .is-todo small { color: #fbbf24; }
+html[data-bs-theme="dark"] .cr-checklist .is-bad i, html[data-bs-theme="dark"] .cr-checklist .is-bad b, html[data-bs-theme="dark"] .cr-checklist .is-bad small { color: #fca5a5; }
+html[data-bs-theme="dark"] .cr-checklist .is-wait i { color: #79b8ff; }
+.cr-checks-diff { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: .7rem 0 0; padding: .45rem .7rem; border-radius: 9px; background: rgba(217, 119, 6, .1); color: #b45309; font-size: .86rem; }
+.cr-checks-diff button { padding: 0; border: 0; background: none; color: #1d4ed8; font-weight: 600; text-decoration: underline; }
+@media (max-width: 640px) { .cr-checks-head { flex-wrap: wrap; } .cr-checks-head .cr-create { width: 100%; justify-content: center; } .cr-checks-bar { order: 3; flex-basis: 100%; } }
+/* Check and add: pale while something is missing; ready, blue and larger with Rulezet's offset shadow */
+.cr-checks .cr-create { --cr-sh: #c7d7fb; flex: none; height: 46px; padding: 0 1.4rem; border-radius: 10px; font-size: .95rem; box-shadow: 0 0 0 var(--cr-sh);
+    transition: background .2s, transform .28s cubic-bezier(.2, .9, .3, 1.4), box-shadow .28s cubic-bezier(.2, .9, .3, 1.4); }
+html[data-bs-theme="dark"] .cr-checks .cr-create { --cr-sh: #24407f; }
+.cr-checks.is-ready .cr-create { height: 50px; padding: 0 1.8rem; font-size: 1.02rem; transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--cr-sh); }
+.cr-checks.is-ready .cr-create i { transition: transform .28s cubic-bezier(.2, .9, .3, 1.4); }
+.cr-checks.is-ready .cr-create:hover i { transform: translateX(4px); }
+.cr-checks.is-ready .cr-create:active { transform: none; box-shadow: 0 0 0 var(--cr-sh); transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { .cr-checks .cr-create, .cr-checks .cr-create i { transition: none; } }
+/* the details panel as high as its fields (no empty space under Tags); the rule's editor shorter, so that
+   "Before adding" comes up into view */
+@media (min-width: 1101px) {
+    #form .cr-pane--side { min-height: 0 !important; height: auto !important; }
+    #form .cr-left > .cr-pane--rule { height: max(340px, calc(var(--cr-h) - 190px)); }
+}
+/* the titles of the two left sections: the short Rulezet blue line under them, as every v2 section title */
+#form .cr-pane--rule .cr-head h2, .cr-checks-head h2 { padding-bottom: .35rem; background: linear-gradient(#1d4ed8, #1d4ed8) left bottom / 2.2rem 3px no-repeat; }
+html[data-bs-theme="dark"] #form .cr-pane--rule .cr-head h2, html[data-bs-theme="dark"] .cr-checks-head h2 { background-image: linear-gradient(#79b8ff, #79b8ff); }
+.cr-checks.is-ready .cr-checks-head h2 { background-image: linear-gradient(#16a34a, #16a34a); }
+/* the bottom of "Before adding" and of the details line up: the rule's editor takes the height left */
+@media (min-width: 1101px) {
+    #form .cr-split { align-items: stretch; }
+    #form .cr-left > .cr-pane--rule { flex: 1 1 auto; height: auto; min-height: 340px; }
+}
+/* the titles of the left sections: the grey line under the title only (to its end), the short blue line on it */
+#form .cr-pane--rule .cr-head h2, .cr-checks-head h2 {
+    background: linear-gradient(#1d4ed8, #1d4ed8) left bottom / 2.2rem 3px no-repeat, linear-gradient(var(--border-color), var(--border-color)) left bottom / 100% 1px no-repeat;
+}
+html[data-bs-theme="dark"] #form .cr-pane--rule .cr-head h2, html[data-bs-theme="dark"] .cr-checks-head h2 {
+    background: linear-gradient(#79b8ff, #79b8ff) left bottom / 2.2rem 3px no-repeat, linear-gradient(var(--border-color), var(--border-color)) left bottom / 100% 1px no-repeat;
+}
+.cr-checks.is-ready .cr-checks-head h2 { background: linear-gradient(#16a34a, #16a34a) left bottom / 2.2rem 3px no-repeat, linear-gradient(var(--border-color), var(--border-color)) left bottom / 100% 1px no-repeat; }
+.cr-pv-diff { margin-top: .6rem; }

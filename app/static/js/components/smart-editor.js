@@ -429,6 +429,8 @@ export default {
         // ── Debounced content watcher ───────────────────────────────────
         let _hl_t = null, _md_t = null
 
+        // the format changes (detected, or chosen): colour the code again at once, not at the next key
+        watch(() => props.language, () => refresh_highlight())
         watch(inner_value, () => {
             if (props.mode === 'code' && hljs_ready.value) {
                 clearTimeout(_hl_t)

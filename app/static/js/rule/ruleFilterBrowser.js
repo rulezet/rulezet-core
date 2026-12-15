@@ -85,6 +85,14 @@ async function getJson(url) {
 }
 function withCtx(endpoint, ctx) { return endpoint + (ctx ? (endpoint.includes('?') ? '&' : '?') + ctx : '') }
 
+// one icon per ATT&CK tactic: what the attacker does at that step
+const TACTIC_ICONS = {
+    'reconnaissance': 'fa-solid fa-binoculars', 'resource-development': 'fa-solid fa-toolbox', 'initial-access': 'fa-solid fa-door-open',
+    'execution': 'fa-solid fa-terminal', 'persistence': 'fa-solid fa-anchor', 'privilege-escalation': 'fa-solid fa-arrow-up-right-dots',
+    'defense-evasion': 'fa-solid fa-user-secret', 'credential-access': 'fa-solid fa-key', 'discovery': 'fa-solid fa-magnifying-glass',
+    'lateral-movement': 'fa-solid fa-arrows-left-right', 'collection': 'fa-solid fa-box-archive', 'command-and-control': 'fa-solid fa-tower-broadcast',
+    'exfiltration': 'fa-solid fa-file-export', 'impact': 'fa-solid fa-burst', 'unknown': 'fa-solid fa-circle-question',
+}
 const LOADERS = {
     async sources(ctx) {
         const data = await getJson(withCtx('/rule/get_rules_sources_usage', ctx))
@@ -115,7 +123,7 @@ const LOADERS = {
         const groups = []
         for (const key of [...TACTIC_ORDER, 'unknown']) {
             const vs = values.filter(v => (v.tactics.length ? v.tactics : ['unknown']).includes(key))
-            if (vs.length) groups.push({ id: key, label: key === 'unknown' ? 'Unknown tactic' : titleCase(key), icon: 'fa-solid fa-chess-knight', color: TACTIC_COLORS[key] || '#374151', count: vs.reduce((n, v) => n + (v.count || 0), 0), values: vs })
+            if (vs.length) groups.push({ id: key, label: key === 'unknown' ? 'Unknown tactic' : titleCase(key), icon: TACTIC_ICONS[key] || TACTIC_ICONS.unknown, color: TACTIC_COLORS[key] || '#374151', count: vs.reduce((n, v) => n + (v.count || 0), 0), values: vs })
         }
         return { groups, values }
     },
@@ -279,12 +287,7 @@ export default {
                 return cols
             }
             if (d.groups) {
-                // a picker (only): a group with nothing under it is picked in one click, no column to open
-                const direct = g => this.only && g.values && g.values.length === 1
-                cols.push({ key: 'groups', rows: d.groups.map(g => direct(g) ? {
-                    key: 'v:' + g.values[0].value, type: 'value', v: g.values[0], label: g.label, title: g.label, icon: g.icon, color: g.color,
-                    count: g.count, on: this.isOn(k, g.values[0].value),
-                } : ({
+                cols.push({ key: 'groups', rows: d.groups.map(g => ({
                     key: 'g:' + g.id, type: 'group', g, label: g.label, icon: g.icon, iconHtml: g.iconHtml, color: g.color, logo: true,
                     count: g.count, open: g.id === this.groupId, badge: this.groupBadge(g),
                 })) })

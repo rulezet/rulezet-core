@@ -13,6 +13,7 @@
 import FormatChip, { formatLook } from '/static/js/rule/formatChip.js';
 import FormatSelect from '/static/js/rule/formatSelect.js';
 import TagField from '/static/js/components/TagField.js';
+import DiffViewer from '/static/js/components/diff-viewer.js';
 import CodeViewer from '/static/js/components/code-viewer.js';
 import JsonTree from '/static/js/components/JsonTree.js';
 import { carryRule } from '/static/js/rule/carriedRule.js';
@@ -22,7 +23,7 @@ import RuleDrop from '/static/js/components/RuleDrop.js';
 import { readGitLink, branchOf } from '/static/js/rule/gitLink.js';
 
 const FORM = window.__rzCreateForm || {};
-window.__rzCreateComponents = { 'format-chip': FormatChip, 'format-select': FormatSelect, 'tag-field': TagField, 'code-viewer': CodeViewer, 'json-tree': JsonTree, 'rule-drop': RuleDrop, 'v2-window': V2Window, 'pasted-rules': PastedRules };
+window.__rzCreateComponents = { 'format-chip': FormatChip, 'format-select': FormatSelect, 'tag-field': TagField, 'diff-viewer': DiffViewer, 'code-viewer': CodeViewer, 'json-tree': JsonTree, 'rule-drop': RuleDrop, 'v2-window': V2Window, 'pasted-rules': PastedRules };
 
 window.__rzCreateLanding = true;
 
@@ -124,7 +125,12 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         const pasted = Math.abs((now || '').length - (before || '').length) > 20;
         if (checked.value || pasted) timer = setTimeout(analyze, pasted ? 150 : 700);
     });
-    function checkNow() { clearTimeout(timer); analyze(); }
+    // nothing changed since the last answer, or a check under way: nothing is sent (no spam of the button / Ctrl+S)
+    const upToDate = computed(() => checked.value && !dirty.value && !!analysis.value && !analyzeFailed.value);
+    function checkNow() {
+        if (analyzing.value || upToDate.value || !(state.manualContent.value || '').trim()) return;
+        clearTimeout(timer); analyze();
+    }
     function onSaveKey(e) {
         if (state.activeTab.value !== 'manual' || !(e.ctrlKey || e.metaKey) || e.altKey || (e.key || '').toLowerCase() !== 's') return;
         e.preventDefault();                     // not the browser's "Save page"
@@ -175,11 +181,26 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         if (!state.manualFormat.value) m.push('the format');
         return m;
     });
+    // the checklist under the rule (Before adding): one line per thing the rule needs, a click goes to it
+    const checks = computed(() => {
+        const text = (state.manualContent.value || '').trim(), a = analysis.value, st = ruleState.value;
+        const fmt = state.manualFormat.value;
+        return [
+            { key: 'rule', title: 'Rule content', state: text ? 'ok' : 'todo', text: text ? `${text.split('\n').length} line${text.includes('\n') ? 's' : ''}` : 'Paste or write it', go: () => goToLine(0) },
+            { key: 'format', title: 'Format', state: fmt ? 'ok' : 'todo', text: fmt ? formatTitle.value : 'Detected from the rule, or chosen', go: () => goMissing('the format') },
+            { key: 'valid', title: 'Valid', state: !text ? 'todo' : st === 'ok' || st === 'copy' ? 'ok' : st === 'bad' || st === 'failed' ? 'bad' : 'wait',
+              text: !text ? 'Checked by its validator' : st === 'unchecked' ? 'Press Ctrl+S to check it' : st === 'busy' ? 'Checking…' : st === 'bad' ? (liveErrorLine.value ? `Error on line ${liveErrorLine.value}` : 'The validator found a problem') : st === 'failed' ? 'The check failed' : `Accepted by the ${formatTitle.value} validator`,
+              go: () => (st === 'unchecked' ? checkNow() : goToLine(liveErrorLine.value)) },
+            { key: 'title', title: 'Title', state: f.title.trim() ? 'ok' : 'todo', text: f.title.trim() || 'Read from the rule, or written', go: () => goMissing('a title') },
+            { key: 'license', title: 'License', state: state.manualLicense.value ? 'ok' : 'todo', text: state.manualLicense.value || 'Read from the rule, or chosen', go: () => goMissing('a license') },
+        ];
+    });
     const stepDone = computed(() => ({
         rule: !!(state.manualContent.value || '').trim() && !!analysis.value && analysis.value.valid,
         details: !!f.title.trim() && !!state.manualLicense.value,
     }));
-    const canCreate = computed(() => !missing.value.length && !(analysis.value && analysis.value.existing));
+    // Check and add opens only when every line of the checklist is ticked (a copy of an existing rule is told in the check window)
+    const canCreate = computed(() => checks.value.every(c => c.state === 'ok'));
     const submitting = ref(false);
     // Create → a preview of the rule as it will be saved, with a fresh duplicate check
     // (same content, the original UUID of the form, same title); "Create it" posts the form.
@@ -197,6 +218,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         if (confirmed) { submitting.value = true; return; }
         e.preventDefault();
         formEl = e.target;
+        if (!canCreate.value) return;                 // Enter in a field: nothing until everything is ticked
         // a missing license alone is asked in the window; anything else stops here
         if (missing.value.some(m => m !== 'a license' && m !== 'a title')) { create_message('Still missing: ' + missing.value.join(', ') + '.', 'warning-subtle'); return; }
         await openPreview();
@@ -336,6 +358,20 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         sideTab.value = 'main';
         Vue.nextTick(() => document.querySelector(what === 'a title' ? '#title' : '.cr-pane--side .license-input input')?.focus());
     }
+    // a rule already in Rulezet (same content, original id or title) side by side with the one being added
+    const diffWin = ref(null);
+    // the window keeps the keyboard focus (Escape closes it) when its content switches
+    const keepFocus = () => Vue.nextTick(() => document.querySelector('.v2w-box')?.focus({ preventScroll: true }));
+    function backFromDiff() { diffWin.value = null; keepFocus(); }
+    async function showDiff(r) {
+        keepFocus();
+        diffWin.value = { id: r.id, title: r.title, loading: true, left: '', right: state.manualContent.value || '', same: false, error: '' };
+        try {
+            const d = await fetch('/rule/get_current_rule?rule_id=' + encodeURIComponent(r.id)).then(x => x.json());
+            const left = (d.rule && d.rule.to_string) || '';
+            diffWin.value = { ...diffWin.value, loading: false, left, same: left.trim() === diffWin.value.right.trim() };
+        } catch { diffWin.value = { ...diffWin.value, loading: false, error: 'That rule could not be read.' }; }
+    }
     function fixInEditor() {
         const n = errorLine.value, known = !!(preview.value.data && preview.value.data.format);
         closePreview(); openMode('manual');
@@ -344,7 +380,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
             goToLine(n);
         }, 80);
     }
-    function closePreview() { preview.value = { ...preview.value, open: false }; }
+    function closePreview() { diffWin.value = null; preview.value = { ...preview.value, open: false }; }
     function confirmCreate() {
         if (!formEl) return;
         confirmed = true; submitting.value = true;
@@ -653,7 +689,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
     });
 
     return {
-        f, touch, analysis, analyzing, analyzeFailed, formatPicked, pickFormat, autoFormat, found, syncing, syncFromRule, diverged, divergedText, formatTitle, ruleState, checkNow, liveErrorLine, goToLine, sideTab, sideTabs, goMissing,
+        f, touch, analysis, analyzing, analyzeFailed, formatPicked, pickFormat, autoFormat, found, syncing, syncFromRule, diverged, divergedText, formatTitle, ruleState, upToDate, checks, diffWin, showDiff, backFromDiff, checkNow, liveErrorLine, goToLine, sideTab, sideTabs, goMissing,
         missing, stepDone, canCreate, submitting, onSubmit, openMode, openFormat, openEditor, hasEditor, formatLook, formatHint, forceFormats, licenseAsked, titleAsked, routeDrop, dropFormats, gitWin, gitReading, closeGit, moreGit, keeping, canKeep, keepInvalid, paste, boxText, dropBox, editorSeed, pasteEditors, closePaste, fixPasted, classif, onClassif, classifShown, pvMore, pvRead, fileWin, sendFile, sameFormat, changeExisting, typeTitle, titleState, claiming, verdict, verdictMain, errorLine, errorLines, preview, closePreview, confirmCreate, jsonModal, openJsonWindow, jsonVerdict, jsonMain, fixJson, jsonView, jsonParsed,
     };
 };

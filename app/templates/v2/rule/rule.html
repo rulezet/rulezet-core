@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/skeleton.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/v2-window.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/tag-field.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/diff-viewer.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/create_rule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/pasted_rules.css') }}">
 {% endblock %}
@@ -76,7 +77,7 @@
             <div class="cr-sk-code">{% for w in (34, 22, 46, 30, 18, 40, 26) %}<span class="v2-sk" style="--w:{{ w }}%;--h:12px"></span>{% endfor %}</div><div class="cr-foot"><span class="v2-sk" style="--w:190px;--h:12px"></span></div></div>
         <div class="cr-pane cr-pane--side"><div class="cr-head cr-tabs">{% for w in (76, 112, 98) %}<span class="v2-sk" style="--w:{{ w }}px;--h:14px"></span>{% endfor %}</div>
             <div class="cr-side-scroll"><div class="cr-tab">{% for h in (36, 150, 40) %}<div class="cr-f"><span class="v2-sk" style="--w:{{ (40, 80, 56)[loop.index0] }}px;--h:11px"></span><span class="v2-sk" style="--h:{{ h }}px;--r:9px;margin-top:.45rem"></span></div>{% endfor %}</div></div>
-            <div class="cr-foot cr-foot--main"><span class="v2-sk" style="--w:150px;--h:12px"></span><span class="v2-sk" style="--w:150px;--h:40px;--r:9px;margin-left:auto"></span></div></div>
+</div>
     </div>
     {% else %}
     <div class="cr-sk-card"><span class="v2-sk cr-sk-title" style="--w:220px"></span><span class="v2-sk" style="--w:140px;--h:12px"></span><span class="v2-sk" style="--h:{{ '520px' if sk_tab in ('yara_editor', 'sigma_editor', 'json') else '110px' }};--r:12px"></span>
@@ -193,6 +194,7 @@
 
     <div class="cr-split">
     <!-- left: the rule, read as it is pasted -->
+    <div class="cr-left">
     <div class="cr-pane cr-pane--rule" data-tour="create-content">
             <div class="cr-head">
                 <h2>Rule content</h2>
@@ -227,6 +229,25 @@
             <smart-editor v-model="manualContent" mode="code" :language="manualFormat || 'text'" name="to_string"
                 placeholder="Paste your rule here, or write it." min-height="200px" max-height="4000px"></smart-editor>
             <div v-if="(manualFormat || '').toLowerCase() === 'suricata'" class="cr-deep"><deep-validate-suricata :format="manualFormat" :content="manualContent"></deep-validate-suricata></div>
+    </div>
+    <!-- before adding: each thing the rule needs, ticked when it is there; the button lights up when all are -->
+    <section class="cr-checks" :class="{ 'is-ready': canCreate }" aria-label="Before adding the rule" aria-live="polite">
+        <div class="cr-checks-head">
+            <h2>[[ canCreate ? 'Ready to add' : 'Before adding' ]]</h2>
+            <span class="cr-checks-count">[[ checks.filter(c => c.state === 'ok').length ]] / [[ checks.length ]]</span>
+            <span class="cr-checks-bar" aria-hidden="true"><span :style="{ width: (100 * checks.filter(c => c.state === 'ok').length / checks.length) + '%' }"></span></span>
+            <button type="submit" class="cr-btn cr-btn--main cr-create" :disabled="submitting || !canCreate" :class="{ 'is-off': !canCreate }" :title="canCreate ? 'You see it once more before it is added' : 'Everything below must be ticked first'">
+                <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-arrow-right'"></i>Check and add</button>
+        </div>
+        <ul class="cr-checklist">
+            <li v-for="c in checks" :key="c.key" :class="'is-' + c.state">
+                <button type="button" :disabled="c.state === 'ok' && !c.go" :title="c.text" @click="c.go && c.go()">
+                    <i class="fas" :class="{ ok: 'fa-circle-check', todo: 'fa-circle-dot', bad: 'fa-circle-xmark', wait: 'fa-circle-half-stroke' }[c.state]"></i><b>[[ c.title ]]</b><small v-if="c.state !== 'ok'">[[ c.text ]]</small>
+                </button>
+            </li>
+        </ul>
+        <p v-if="diverged.length" class="cr-checks-diff"><i class="fas fa-code-compare"></i>[[ divergedText ]]. <button type="button" :disabled="syncing" :title="'Changed by hand: ' + diverged.join(', ')" @click="syncFromRule">Use the rule's</button></p>
+    </section>
     </div>
 
     <!-- right: the details, in three tabs; they follow the rule until one is changed by hand -->
@@ -264,15 +285,6 @@
                 <div class="cr-f"><label class="cr-f-label" for="original_uuid">Original ID<span class="cr-help" tabindex="0" role="img" aria-label="Help: The id the rule has where it comes from. Empty: Rulezet gives it a new one." title="The id the rule has where it comes from. Empty: Rulezet gives it a new one.">?</span></label><input id="original_uuid" name="original_uuid" class="form-control" v-model="f.original_uuid" @input="touch('original_uuid')" placeholder="The id it has where it comes from"></div>
             </div>
         </div>
-        <div class="cr-foot cr-foot--main">
-            <div class="cr-foot-text">
-                <p v-if="missing.length" class="is-warn">Still missing: <template v-for="(m, i) in missing" :key="m"><template v-if="i">, </template><button type="button" @click="goMissing(m)">[[ m ]]</button></template></p>
-                <p v-if="diverged.length" class="is-warn">[[ divergedText ]]. <button type="button" :disabled="syncing" :title="'Changed by hand: ' + diverged.join(', ')" @click="syncFromRule">Use the rule's</button></p>
-                <p v-if="!missing.length && !diverged.length">[[ analysis && analysis.valid && !analysis.existing ? 'Ready. You see it once more before it is added.' : 'The rule is not ready yet.' ]]</p>
-            </div>
-            <button type="submit" class="cr-btn cr-btn--main cr-create" :disabled="submitting" :class="{ 'is-off': !canCreate }">
-                <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-arrow-right'"></i>Check and add</button>
-        </div>
     </aside>
     </div>
 
@@ -280,13 +292,25 @@
 </section>
 
     <!-- preview before creating (createRuleV2.js onSubmit) -->
-    <v2-window v-if="preview.open" :kind="verdict.kind" :icon="verdict.icon" :title="verdict.title" :text="verdict.text" @close="closePreview">
-        <template v-if="preview.loading || preview.data" #default>
+    <v2-window v-if="preview.open" :kind="diffWin ? 'todo' : verdict.kind" :icon="diffWin ? 'fa-code-compare' : verdict.icon" :width="diffWin ? 1000 : undefined"
+        :title="diffWin ? 'Your rule and ' + diffWin.title : verdict.title"
+        :text="diffWin ? (diffWin.same ? 'The content is the same: Rulezet does not add it twice.' : 'Left: the rule in Rulezet. Right: yours.') : verdict.text" @close="closePreview">
+        <template v-if="diffWin || preview.loading || preview.data" #default>
+          <!-- the differences with a rule already in Rulezet, in this same window (Back returns to the check) -->
+          <template v-if="diffWin">
+            <div v-if="diffWin.loading" class="cr-pv-skel"><span></span><span></span><span></span></div>
+            <p v-else-if="diffWin.error" class="cr-field-error">[[ diffWin.error ]]</p>
+            <diff-viewer v-else :initial-left="diffWin.left" :initial-right="diffWin.right" :left-label="'In Rulezet: ' + diffWin.title" right-label="Yours"></diff-viewer>
+          </template>
+          <template v-else>
           <div v-if="preview.loading" class="cr-pv-skel"><span></span><span></span><span></span></div>
           <!-- already there -->
-          <a v-else-if="preview.data.existing" class="cr-pv-found" :href="'/rule/detail_rule/' + preview.data.existing.id">
-            <format-chip v-if="manualFormat" :format="manualFormat" :plain="true"></format-chip>
-            <span>[[ preview.data.existing.title ]]</span><i class="fas fa-chevron-right"></i></a>
+          <template v-else-if="preview.data.existing">
+            <a class="cr-pv-found" :href="'/rule/detail_rule/' + preview.data.existing.id">
+              <format-chip v-if="manualFormat" :format="manualFormat" :plain="true"></format-chip>
+              <span>[[ preview.data.existing.title ]]</span><i class="fas fa-chevron-right"></i></a>
+            <button type="button" class="cr-btn cr-btn--sm cr-pv-diff" @click="showDiff(preview.data.existing)"><i class="fas fa-code-compare"></i>See the differences</button>
+          </template>
           <!-- an error: what the validator says, and where -->
           <div v-else-if="!preview.data.valid" class="cr-pv-err">
             <p v-for="(e, i) in preview.data.errors" :key="i" class="cr-pv-err-msg">[[ e ]]</p>
@@ -314,6 +338,7 @@
                 <format-chip :format="r.format" :plain="true"></format-chip>
                 <span class="cr-pv-same-title">[[ r.title ]]</span>
                 <a class="cr-btn cr-btn--sm" :href="'/rule/detail_rule/' + r.id" target="_blank">View this rule</a>
+                <button type="button" class="cr-btn cr-btn--sm" @click="showDiff(r)"><i class="fas fa-code-compare"></i>Differences</button>
                 <button v-if="sameFormat(r)" type="button" class="cr-btn cr-btn--sm" @click="changeExisting(r)">[[ r.mine ? 'Edit my rule' : r.can_edit ? 'Edit this rule' : 'Propose an edit' ]]</button>
               </div>
             </section>
@@ -361,7 +386,13 @@
             <p class="cr-pv-done">Checked: accepted by the [[ manualFormat.toUpperCase() ]] validator, and no other rule in Rulezet has the same content.</p>
           </template>
         </template>
+          </template>
         <template #foot>
+          <template v-if="diffWin">
+            <button type="button" class="cr-btn" @click="backFromDiff"><i class="fas fa-arrow-left"></i>Back</button>
+            <a class="cr-btn" :href="'/rule/detail_rule/' + diffWin.id" target="_blank">Open that rule</a>
+          </template>
+          <template v-else>
           <button v-if="verdict.kind === 'ok' || verdict.kind === 'todo'" type="button" class="cr-btn" @click="closePreview(); openMode('manual')">Add more details first</button>
           <button v-else type="button" class="cr-btn" @click="closePreview">Close</button>
           <button v-if="canKeep" type="button" class="cr-btn" :disabled="keeping" title="Put aside, to be corrected later" @click="keepInvalid"><i v-if="keeping" class="fas fa-spinner fa-spin"></i>Keep in Invalid rules</button>
@@ -369,6 +400,7 @@
           <a v-if="preview.data && preview.data.existing && preview.data.existing.can_edit && !preview.data.existing.mine" class="cr-btn" :href="'/rule/edit_rule/' + preview.data.existing.id">Edit this rule</a>
           <button v-if="verdict.main" type="button" class="cr-btn cr-btn--main cr-verdict-main" :disabled="verdict.off || submitting || claiming" @click="verdictMain">
             <i v-if="submitting || claiming" class="fas fa-spinner fa-spin"></i>[[ verdict.main ]]</button>
+          </template>
         </template>
     </v2-window>
 
