@@ -1,14 +1,10 @@
 {% extends 'base.html' %}
 {# Rulezet v2 — ATT&CK coverage. Shown instead of attack/heatmap.html in v2 mode (features/ui).
    The shared AttackMatrix component, restyled by css/v2/attack/heatmap.css (scoped to .v2-attack): quiet
-   chips with a density bar instead of solid blue; no charts view. #}
+   chips with a density bar instead of solid blue; no charts view, no graph view (the classic page keeps it). #}
 {% block title %}MITRE ATT&amp;CK detection coverage heatmap | Rulezet{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/attack-matrix.css') }}">
-{% if pivotick_graph_enabled('attack') %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/components/pivotick.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/components/pivotick-overrides.css') }}">
-{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/v2/attack/heatmap.css') }}">
 {% endblock %}
 {% block content %}
@@ -35,12 +31,6 @@
         <i class="fa-solid fa-magnifying-glass"></i>
         <input type="search" v-model="searchQuery" placeholder="Search a technique: T1078, Phishing…" autocomplete="off">
     </div>
-    {% if pivotick_graph_enabled('attack') %}
-    <div class="rl-seg va-views" role="group" aria-label="View" data-tour="attack-views">
-        <button type="button" :class="{ on: viewMode === 'matrix' }" @click="viewMode = 'matrix'"><i class="fa-solid fa-table-cells"></i> Matrix</button>
-        <button type="button" :class="{ on: viewMode === 'graph' }" @click="viewMode = 'graph'"><i class="fa-solid fa-diagram-project"></i> Graph</button>
-    </div>
-    {% endif %}
 </div>
 
 <div v-if="loading" class="va-skel" aria-hidden="true">
@@ -48,7 +38,7 @@
     <div class="va-skel-cols"><div v-for="n in 10" :key="n" class="va-skel-col"><span class="va-skel-head"></span><span v-for="m in 12" :key="m"></span></div></div>
 </div>
 
-<div data-tour="attack-matrix" v-else-if="viewMode === 'matrix'" class="va-panel">
+<div data-tour="attack-matrix" v-else class="va-panel">
     <attack-matrix :coverage="coverage" :loading="false" :navigate-on-click="true" :technique-pages="true" :search="searchQuery"
                    :tech-menu="true" @tech-click="openTechMenu" @tactic-click="openTacticMenu"></attack-matrix>
 </div>
@@ -63,30 +53,12 @@
     </div>
 </teleport>
 
-<div v-else-if="viewMode === 'graph'" class="va-panel">
-    <div class="va-graph-head">
-        <p class="mb-0">Every covered tactic, technique and sub-technique, connected. Click a node to select it.</p>
-        <div class="d-flex align-items-center gap-2">
-            <button @click="goToSelectedRules" :disabled="!selectedNode" class="va-btn" :class="{ 'va-btn--primary': selectedNode }">
-                <i class="fa-solid fa-shield-halved"></i>
-                <span v-if="selectedNode">[[ selectedNode.type === 'tactic' ? 'View rules' : 'Open technique' ]] — [[ selectedNode.label ]]</span>
-                <span v-else>Select a node</span>
-            </button>
-            <button @click="toggleGraphFullscreen" class="va-btn">
-                <i class="fa-solid" :class="isGraphFullscreen ? 'fa-compress' : 'fa-expand'"></i>
-                <span>[[ isGraphFullscreen ? 'Exit fullscreen' : 'Fullscreen' ]]</span>
-            </button>
-        </div>
-    </div>
-    <div id="attack-graph-container" class="va-graph"></div>
-</div>
 </div>
 {% endblock %}
 {% block script %}
 <script type="module">
-    const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
+    const { createApp, ref, computed, onMounted } = Vue;
     import AttackMatrix from '/static/js/components/attack-matrix.js';
-    import { initAttackGraph, destroyAttackGraph, rulesUrlForSelection } from '/static/js/attack/attackGraph.js';
 
     createApp({
         delimiters: ['[[', ']]'],
@@ -94,9 +66,6 @@
         setup() {
             const coverage    = ref(null);
             const loading     = ref(true);
-            const isGraphFullscreen = ref(false);
-            const selectedNode = ref(null);
-            const viewMode    = ref('matrix');
             const searchQuery = ref('');
 
             onMounted(async () => {
@@ -107,22 +76,6 @@
                     console.error(e);
                 } finally {
                     loading.value = false;
-                }
-            });
-
-            // Graph is only built the moment the user clicks "Graph" — never on
-            // page load — and torn down again when leaving the view (the
-            // container div is destroyed by v-else-if, so the Pivotick
-            // instance bound to it must go too).
-            watch(viewMode, (mode, prevMode) => {
-                if (prevMode === 'graph') {
-                    destroyAttackGraph('attack-graph-container');
-                    selectedNode.value = null;
-                }
-                if (mode === 'graph' && coverage.value) {
-                    nextTick(() => initAttackGraph('attack-graph-container', coverage.value, {
-                        onSelect: (data, id) => { selectedNode.value = data ? { ...data, id } : null; },
-                    }));
                 }
             });
 
@@ -162,29 +115,8 @@
             window.addEventListener('scroll', () => { menu.value = null; }, { passive: true });
             document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.value = null; });
 
-            function goToSelectedRules() {
-                if (!selectedNode.value) return;
-                const url = rulesUrlForSelection(selectedNode.value, selectedNode.value.id);
-                if (url) window.location.href = url;
-            }
-
-            function toggleGraphFullscreen() {
-                const el = document.getElementById('attack-graph-container');
-                if (!el) return;
-                if (!document.fullscreenElement) {
-                    el.requestFullscreen?.();
-                } else {
-                    document.exitFullscreen?.();
-                }
-            }
-
-            document.addEventListener('fullscreenchange', () => {
-                isGraphFullscreen.value = document.fullscreenElement?.id === 'attack-graph-container';
-            });
-
             return {
-                coverage, loading, viewMode, searchQuery, isGraphFullscreen, toggleGraphFullscreen,
-                selectedNode, goToSelectedRules, menu, openTechMenu, openTacticMenu,
+                coverage, loading, searchQuery, menu, openTechMenu, openTacticMenu,
             };
         },
     }).mount('#heatmap-app');

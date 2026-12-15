@@ -1,0 +1,44 @@
+/* TagFields (js/tags/TagFields.js): the fields of the tag create / edit windows. */
+.tf-preview { display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; margin-bottom: 1.1rem;
+    border-radius: 10px; background: var(--light-bg-color); border: 1px dashed var(--border-color); }
+.tf-preview__label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle-text-color); }
+.tf-preview__tag { font-size: .9rem; }
+.tf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.1rem; }
+.tf-field { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.tf-field--name, .tf-field--full { grid-column: 1 / -1; }
+.tf-label { display: flex; align-items: center; gap: .35rem; margin: 0; font-size: .74rem; font-weight: 700; color: var(--text-color); }
+.tf-req { color: #dc3545; }
+.tf-count { margin-left: auto; font-weight: 500; color: var(--subtle-text-color); font-family: 'Space Mono', ui-monospace, monospace; }
+.tf-input { width: 100%; padding: .5rem .7rem; border: 1px solid var(--border-color); border-radius: 9px;
+    background: var(--card-bg-color); color: var(--text-color); font-size: .9rem; outline: 0; }
+.tf-input:focus { border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, .12); }
+.tf-input--mono { font-family: 'Space Mono', ui-monospace, monospace; font-size: .86rem; }
+.tf-input--hex { width: 7.5rem; padding: .3rem .55rem; font-size: .78rem; }
+textarea.tf-input { resize: vertical; min-height: 80px; }
+.tf-hint { font-size: .76rem; color: var(--subtle-text-color); }
+.tf-hint code { font-size: .74rem; }
+.tf-ns, .tf-val { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700; padding: .05rem .35rem; border-radius: 5px; background: var(--light-bg-color); }
+.tf-ns { color: #1d4ed8; }
+.tf-sep { margin: 0 .1rem; color: var(--subtle-text-color); }
+.tf-swatches { display: flex; flex-wrap: wrap; gap: .35rem; }
+.tf-swatch { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid var(--card-bg-color); box-shadow: 0 0 0 1px var(--border-color); cursor: pointer; }
+.tf-swatch.is-on { box-shadow: 0 0 0 2px var(--text-color); }
+.tf-swatch--custom { position: relative; display: inline-grid; place-items: center; background: conic-gradient(#f43f5e, #eab308, #22c55e, #0ea5e9, #8b5cf6, #f43f5e); color: #fff; font-size: .62rem; overflow: hidden; }
+.tf-swatch--custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tf-readonly { display: flex; align-items: center; gap: .45rem; padding: .5rem .7rem; border-radius: 9px; background: var(--light-bg-color); color: var(--subtle-text-color); font-size: .86rem; }
+.tf-readonly i { font-size: .72rem; }
+@media (max-width: 576px) { .tf-grid { grid-template-columns: 1fr; } }
+
+/* the windows themselves (create / edit) */
+.tag-modal .modal-content { border-radius: 14px !important; border: 1px solid var(--border-color) !important; background: var(--card-bg-color); box-shadow: 0 24px 60px rgba(15, 23, 42, .18) !important; }
+.tag-modal .modal-header { padding: 1.1rem 1.3rem .9rem !important; border-bottom: 1px solid var(--border-color) !important; }
+.tag-modal .modal-title { font: 700 1.05rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+.tag-modal .modal-sub { font-size: .8rem; color: var(--subtle-text-color); margin: 0; }
+.tag-modal .modal-body { padding: 1.2rem 1.3rem !important; }
+.tag-modal .modal-footer { padding: .9rem 1.3rem !important; border-top: 1px solid var(--border-color) !important; gap: .5rem; }
+.tag-modal .tm-error { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; margin-bottom: 1rem; border-radius: 9px; background: rgba(220, 53, 69, .08); color: #b02a37; font-size: .84rem; }
+.tag-modal .tm-btn { display: inline-flex; align-items: center; gap: .45rem; height: 38px; padding: 0 1rem; border-radius: 9px; font-size: .86rem; font-weight: 600; border: 1px solid var(--border-color); background: var(--card-bg-color); color: var(--text-color); }
+.tag-modal .tm-btn:hover { border-color: #1d4ed8; color: #1d4ed8; }
+.tag-modal .tm-btn--primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.tag-modal .tm-btn--primary:hover:not(:disabled) { background: #1e40af; color: #fff; }
+.tag-modal .tm-btn:disabled { opacity: .55; }

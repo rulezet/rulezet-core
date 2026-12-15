@@ -30,6 +30,9 @@
             <h1 class="v2-ph-title">Rules</h1>
             <p class="v2-ph-desc">Every detection rule shared on Rulezet, in every format.</p>
         </div>
+        {% if current_user.is_authenticated %}
+        <a href="/rule/create_rule" class="v2-ph-new"><i class="fa-solid fa-plus"></i>New rule</a>
+        {% endif %}
     </div>
 </div>
     
@@ -41,7 +44,6 @@
         :can-favorite="{{ current_user.is_authenticated | tojson }}"
         :current-user-id="{{ current_user.id if current_user.is_authenticated else 'null' }}"
         :current-user-is-admin="{{ current_user.is_admin() | tojson }}"
-        :show-create="{{ current_user.is_authenticated | tojson }}"
         :show-rulezy-filter="false"
         :card-chips-max="999"
         :chips-add-to-filter="true"

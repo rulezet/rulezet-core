@@ -157,7 +157,12 @@ def api_list_jobs():
         query = BackgroundJob.query
 
     status = request.args.get('status', '').strip()
-    if status:
+    if status == 'issues':
+        # what the alerts list counts: failed / an error set, or cancelled after it had started
+        query = query.filter(db.or_(
+            BackgroundJob.status == 'failed', BackgroundJob.error.isnot(None),
+            db.and_(BackgroundJob.status == 'cancelled', BackgroundJob.started_at.isnot(None))))
+    elif status:
         query = query.filter(BackgroundJob.status == status)
 
     search = request.args.get('search', '').strip()

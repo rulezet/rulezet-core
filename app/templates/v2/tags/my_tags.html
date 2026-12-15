@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — My tags (/tags/my_tags). Shown instead of tags/my_tags.html in v2 mode (features/ui).
+   Same features (search, sort, visibility, namespace, per page, export all / selected, bulk delete, new /
+   edit / details / delete, family drawer, usage links, pagination); script and modals shared with the
+   classic page (tags/_my_tags_script.html, tags/_my_tags_modals.html). Style: css/v2/tags/my_tags.css. #}
+{% block title %}My Tags — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/tags/my_tags.css') }}">
+{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-rules v2-mytags" id="main-container" v-cloak>
+
+<div class="v2-ph">
+    <nav aria-label="breadcrumb" class="v2-ph-crumb">
+        <ol class="breadcrumb mb-0" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
+            <li class="breadcrumb-item text-muted">My work</li>
+            <li class="breadcrumb-item active text-muted" aria-current="page">My tags</li>
+        </ol>
+    </nav>
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-tags"></i></span>
+        <div class="flex-grow-1">
+            <h1 class="v2-ph-title">My tags</h1>
+            <p class="v2-ph-desc">Your personal custom tags — create, manage and export.</p>
+        </div>
+        <button type="button" class="vt-new" data-bs-toggle="modal" data-bs-target="#add_tag_modal_">
+            <i class="fa-solid fa-plus"></i>New tag
+        </button>
+    </div>
+</div>
+
+<!-- toolbar: search, then the filters inline (no hidden panel), count -->
+<div class="vt-search">
+    <i class="fa-solid fa-magnifying-glass"></i>
+    <input type="text" v-model="search" placeholder="Search your tags…" @input="onSearchInput" @keyup.enter="fetchTags(1)">
+</div>
+<div class="vt-toolbar">
+    <div class="rl-seg" role="group" aria-label="Visibility">
+        <button type="button" :class="{ on: filterVisibility === 'all' }" @click="filterVisibility = 'all'; fetchTags(1)"><i class="fa-solid fa-tags"></i>All</button>
+        <button type="button" :class="{ on: filterVisibility === 'public' }" @click="filterVisibility = 'public'; fetchTags(1)"><i class="fa-solid fa-eye"></i>Public</button>
+        <button type="button" :class="{ on: filterVisibility === 'private' }" @click="filterVisibility = 'private'; fetchTags(1)"><i class="fa-solid fa-eye-slash"></i>Private</button>
+    </div>
+    <select class="vt-select" v-model="filterFamily" @change="fetchTags(1)" aria-label="Namespace">
+        <option value="all">Any namespace</option>
+        <option value="yes">With namespace</option>
+        <option value="no">Without namespace</option>
+    </select>
+    <span class="vt-count" :style="{ visibility: loading && !tags.length ? 'hidden' : null }"><b>[[ totalTags ]]</b> tag[[ totalTags === 1 ? '' : 's' ]]</span>
+    <div class="vt-toolbar__right rl-toolbar-right">
+        <select class="rl-sort-select" v-model="sortOrder" @change="fetchTags(1)" aria-label="Sort">
+            <option value="desc">Newest first</option>
+            <option value="asc">Oldest first</option>
+        </select>
+        <select class="rl-sort-select" v-model="perPage" @change="fetchTags(1)" aria-label="Per page">
+            <option value="20">20 / page</option>
+            <option value="50">50 / page</option>
+            <option value="100">100 / page</option>
+        </select>
+        <details class="vt-cols">
+            <summary class="dt-toolbar-btn" aria-label="Choose the columns"><i class="fas fa-table-columns"></i><span>Columns</span></summary>
+            <div class="vt-cols__menu">
+                <label v-for="c in TAG_COLS" :key="c.key" class="vt-cols__item">
+                    <input type="checkbox" :checked="colVisible[c.key]" @change="toggleCol(c.key)"> [[ c.label ]]
+                </label>
+                <button type="button" class="vt-cols__reset" @click="resetCols">Back to default</button>
+            </div>
+        </details>
+        <button type="button" class="rl-qbtn" @click="exportAll" :disabled="!tags.length" title="Export the tags shown (JSON)">
+            <i class="fa-solid fa-download"></i><span>Export</span>
+        </button>
+    </div>
+</div>
+
+<!-- loading: skeleton rows -->
+<div v-if="!detail_page_1_is_loading || (loading && !tags.length)" class="vt-sheet" aria-hidden="true">
+    <div v-for="n in 8" :key="n" class="vt-skel"><span :style="{ width: (18 + (n * 13) % 22) + '%' }"></span><span></span><span></span></div>
+</div>
+
+<div v-else-if="tags.length === 0" class="vt-empty">
+    <i class="fa-solid fa-tags"></i>
+    <p>No custom tag found.</p>
+    <button type="button" class="vt-btn" data-bs-toggle="modal" data-bs-target="#add_tag_modal_"><i class="fa-solid fa-plus"></i>Create one</button>
+</div>
+
+<div v-else class="vt-sheet" :class="{ 'vt-sheet--loading': loading }">
+    <table class="vt-table">
+        <thead>
+            <tr>
+                <th class="vt-col-check">
+                    <input type="checkbox" class="form-check-input"
+                           :checked="tags.length > 0 && tags.every(t => selected.includes(t.id))"
+                           @change="toggleAll($event.target.checked)" aria-label="Select all">
+                </th>
+                <th>Tag</th>
+                <th v-if="colVisible.namespace">Namespace</th>
+                <th v-if="colVisible.description">Description</th>
+                <th v-if="colVisible.visibility">Visibility</th>
+                <th v-if="colVisible.created">Created</th>
+                <th v-if="colVisible.usage">Used by</th>
+                <th class="vt-col-actions"></th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr v-for="tag in tags" :key="tag.uuid" :class="{ 'is-sel': selected.includes(tag.id) }">
+                <td class="vt-col-check"><input type="checkbox" class="form-check-input" :checked="selected.includes(tag.id)" @change="toggleSelect(tag.id)" :aria-label="'Select ' + tag.name"></td>
+                <td><tag-badge :tag="tag" :show-namespace="true"></tag-badge></td>
+                <td v-if="colVisible.namespace">
+                    <button v-if="familyOf(tag)" type="button" class="vt-family" @click="openDrawer(tag)" :title="'Browse all tags in ' + familyOf(tag)">
+                        <i class="fa-regular fa-folder"></i>[[ familyOf(tag) ]]
+                    </button>
+                    <span v-else class="vt-dash">—</span>
+                </td>
+                <td v-if="colVisible.description" class="vt-desc" :title="tag.description">[[ tag.description || '—' ]]</td>
+                <td v-if="colVisible.visibility">
+                    <span class="vt-vis" :class="'vt-vis--' + tag.visibility">
+                        <i :class="tag.visibility === 'public' ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash'"></i>[[ tag.visibility ]]
+                    </span>
+                </td>
+                <td v-if="colVisible.created" class="vt-date">[[ (tag.created_at || '').slice(0, 10) ]]</td>
+                <td v-if="colVisible.usage">
+                    <div class="vt-usage">
+                        <a v-if="tag.rule_count > 0" :href="'/rule/rules_list?tags=' + encodeURIComponent(tag.name)" :title="tag.rule_count + ' rule(s) — click to view'">
+                            <i class="fa-solid fa-shield-halved"></i>[[ tag.rule_count ]]
+                        </a>
+                        <a v-if="tag.bundle_count > 0" :href="'/bundle/list?tags=' + encodeURIComponent(tag.name)" :title="tag.bundle_count + ' bundle(s) — click to view'">
+                            <i class="fa-solid fa-layer-group"></i>[[ tag.bundle_count ]]
+                        </a>
+                        <span v-if="!tag.rule_count && !tag.bundle_count" class="vt-dash">—</span>
+                    </div>
+                </td>
+                <td class="vt-col-actions">
+                    <div class="vt-actions">
+                        <button type="button" @click="openDetail(tag)" title="Details"><i class="fa-regular fa-eye"></i></button>
+                        <button type="button" @click="openEdit(tag)" title="Edit"><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" class="is-danger" @click="confirmDelete(tag)" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<pagination-component v-if="totalPages > 1" :current-page="currentPage" :total-pages="totalPages" @change-page="fetchTags"></pagination-component>
+
+<!-- selection: the frosted bar at the bottom, like the rule list's -->
+<transition name="vt-slide">
+    <div v-if="selected.length" class="vt-bulk">
+        <span class="vt-bulk__count"><b>[[ selected.length ]]</b> selected</span>
+        <div class="vt-bulk__actions">
+            <button type="button" class="vt-btn" @click="exportSelected"><i class="fa-solid fa-download"></i>Export</button>
+            <button type="button" class="vt-btn vt-btn--danger" @click="bulkDelete"><i class="fa-solid fa-trash"></i>Delete</button>
+        </div>
+        <button type="button" class="vt-bulk__clear" @click="selected = []" title="Clear the selection" aria-label="Clear the selection"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+</transition>
+
+{% include 'tags/_my_tags_modals.html' %}
+
+</div>
+{% endblock %}
+
+{% block script %}
+{% include 'tags/_my_tags_script.html' %}
+{% endblock %}

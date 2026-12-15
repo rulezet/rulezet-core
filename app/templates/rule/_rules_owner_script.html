@@ -1,0 +1,89 @@
+{# My rules page script, shared by rule/rules_owner.html (classic) and v2/rule/rules_owner.html (v2) #}
+<script type="module">
+    const { createApp, ref, computed, nextTick, watch } = Vue
+    import RuleList                  from '/static/js/rule/ruleList.js'
+    import TagsDisplaysList          from '/static/js/tags/tagsDisplaysList.js'
+    import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
+    import { create_message }        from '/static/js/toaster.js'
+    import CollectionPicker          from '/static/js/components/CollectionPicker.js'
+    import CollectionBrowser         from '/static/js/collection/CollectionBrowser.js'
+
+    const csrfToken   = '{{ csrf_token() }}'
+    const currentUserId = {{ current_user.id }}
+    const isAdmin     = {{ current_user.is_admin() | tojson }}
+
+    createApp({
+        delimiters: ['[[', ']]'],
+        components: {
+            'rule-list':                   RuleList,
+            'tags-displays-list':          TagsDisplaysList,
+            'vulnerability-displays-list': VulnerabilityDisplaysList,
+            'collection-picker':           CollectionPicker,
+            'collection-browser':          CollectionBrowser,
+        },
+        setup() {
+            const activeTab   = ref('rules')
+            const voteFilter  = ref('up')  // 'up' | 'down' | 'both'
+            const startTab    = new URLSearchParams(location.search).get('tab')
+            if (['rules', 'favorites', 'likes', 'folders'].includes(startTab)) activeTab.value = startTab
+            const favOpened     = ref(activeTab.value === 'favorites')
+            const likesOpened   = ref(activeTab.value === 'likes')
+            const foldersOpened = ref(activeTab.value === 'folders')
+            // Keep the tab in the URL (a reload / a reminder link opens the same tab)
+            watch(activeTab, tab => {
+                const u = new URL(window.location)
+                u.searchParams.set('tab', tab)
+                if (tab !== 'folders') ['folder', 'item', 'view'].forEach(k => u.searchParams.delete(k))
+                history.replaceState(null, '', u)
+            })
+            const picker      = ref(null)
+            const pickerIds   = ref([])
+
+            // RuleList bulk actions it does not handle itself ('folder')
+            async function onBulk({ action, ids }) {
+                if (action === 'actions') {
+                    // Rule actions page: tags, delete, export, folders… on these rules
+                    if (ids === 'ALL' || !Array.isArray(ids)) { window.location.href = '/rule-actions/'; return }
+                    sessionStorage.setItem('ruleActions.rules', ids.join(','))
+                    window.location.href = '/rule-actions/?rules=session'
+                    return
+                }
+                if (action !== 'folder') return
+                if (ids === 'ALL' || !Array.isArray(ids)) {
+                    create_message('Select the rules to put in a folder.', 'warning'); return
+                }
+                pickerIds.value = ids
+                await nextTick()
+                picker.value.open()
+            }
+
+            const votesFetchUrl = computed(() =>
+                voteFilter.value === 'both'
+                    ? '/rule/data_table_votes'
+                    : `/rule/data_table_votes?vote_type=${voteFilter.value}`
+            )
+
+            function goToAddRule() { window.location.href = '/rule/create_rule' }
+
+            async function handleDelete(rule) {
+                if (!(await window.rzConfirm(`Delete "${rule.title}"?`))) return
+                try {
+                    const res = await fetch('/rule/delete_rule', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                        body: JSON.stringify({ id: rule.id }),
+                    })
+                    const data = await res.json()
+                    create_message(data.message, data.toast_class || (res.ok ? 'success' : 'danger'))
+                } catch (e) {
+                    create_message('Delete failed.', 'danger')
+                }
+            }
+
+            return {
+                activeTab, favOpened, likesOpened, foldersOpened, voteFilter, votesFetchUrl, picker, pickerIds, onBulk,
+                csrfToken, currentUserId, isAdmin, goToAddRule, handleDelete,
+            }
+        }
+    }).mount('#main-container')
+</script>

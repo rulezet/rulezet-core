@@ -1,0 +1,81 @@
+/* Rulezet v2 — folders browser (static/js/collection/, My rules → Folders), loaded only by
+   templates/v2/rule/rules_owner.html. Same component and features, restyled in the v2 language:
+   figures as one quiet line (no tiles), a flat sidebar, flat item cards, the v2 blue, Space Mono for
+   titles and numbers, compact controls like the rule list's. Scoped to .v2-owner. */
+.v2-owner .cb-root { --cbv-blue: #1d4ed8; --cbv-tint: rgba(29, 78, 216, .08); }
+html[data-bs-theme="dark"] .v2-owner .cb-root { --cbv-blue: #79b8ff; --cbv-tint: rgba(121, 184, 255, .1); }
+
+/* ── figures: one line of text, each one still a button ── */
+.v2-owner .cb-kpis { display: flex; flex-wrap: wrap; gap: .25rem 1.4rem; margin-bottom: 1.1rem; }
+.v2-owner .cb-kpi { padding: .15rem 0; border: 0; border-radius: 0; background: none; gap: .4rem; align-items: baseline; transform: none !important; box-shadow: none !important; }
+.v2-owner .cb-kpi i { display: none; }
+.v2-owner .cb-kpi b { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1.05rem; font-weight: 700; }
+.v2-owner .cb-kpi span { font-size: .8rem; text-transform: none; letter-spacing: 0; }
+.v2-owner .cb-kpi:hover span { color: var(--cbv-blue); }
+.v2-owner .cb-kpi--alert b, .v2-owner .cb-kpi--alert span { color: #dc3545; }
+.v2-owner .cb-kpi--alert::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #dc3545; align-self: center; }
+
+/* ── layout ── */
+.v2-owner .cb-layout { grid-template-columns: 250px minmax(0, 1fr); gap: 1.25rem; }
+.v2-owner .cb-side, .v2-owner .cb-main { border-radius: 12px; box-shadow: none; }
+.v2-owner .cb-side { background: var(--light-bg-color); padding: .6rem; }
+.v2-owner .cb-main { padding: 1.1rem 1.2rem; }
+
+/* sidebar */
+.v2-owner .cb-view, .v2-owner .ct-node { border-radius: 8px; font-size: .86rem; }
+.v2-owner .cb-view:hover, .v2-owner .ct-node:hover { background: var(--card-bg-color); }
+.v2-owner .cb-view--active, .v2-owner .ct-node--active { background: var(--card-bg-color); color: var(--cbv-blue); font-weight: 600; box-shadow: inset 3px 0 0 var(--cbv-blue); }
+.v2-owner .cb-view--active i { color: var(--cbv-blue); }
+.v2-owner .cb-view__badge { background: var(--card-bg-color); font-family: 'Space Mono', ui-monospace, monospace; }
+.v2-owner .cb-side__head { font-size: .68rem; letter-spacing: .06em; }
+.v2-owner .cb-side__add, .v2-owner .ct-actions button:hover { color: var(--cbv-blue); }
+.v2-owner .ct-node--drop { outline-color: var(--cbv-blue); background: var(--cbv-tint); }
+.v2-owner .ct-count { font-family: 'Space Mono', ui-monospace, monospace; }
+
+/* ── main head: the v2 section title (blue underline on a grey line) ── */
+.v2-owner .cb-main__head { position: relative; padding-bottom: .55rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); }
+.v2-owner .cb-main__head::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 2.2rem; height: 3px; background: var(--cbv-blue); }
+.v2-owner .cb-title h4 { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1.1rem; letter-spacing: -.01em; }
+.v2-owner .cb-total { background: var(--light-bg-color); color: var(--subtle-text-color); font-family: 'Space Mono', ui-monospace, monospace; border-radius: 6px; }
+.v2-owner .cb-main__actions .btn {
+    border-radius: 8px !important; border: 1px solid var(--border-color); background: var(--card-bg-color); color: var(--text-color);
+    font-size: .8rem; padding: .25rem .6rem;
+}
+.v2-owner .cb-main__actions .btn:hover { border-color: var(--cbv-blue); color: var(--cbv-blue); background: var(--card-bg-color); }
+.v2-owner .cb-sub { border-radius: 8px; background: var(--card-bg-color); }
+.v2-owner .cb-sub:hover { border-color: var(--cbv-blue); color: var(--cbv-blue); }
+
+/* ── filters, like the rule list's toolbar ── */
+.v2-owner .cb-search { height: 40px; border-radius: 10px; background: var(--card-bg-color); padding: 0 .8rem; }
+.v2-owner .cb-search:focus-within { border-color: var(--cbv-blue); }
+.v2-owner .cb-seg { border-radius: 8px; }
+.v2-owner .cb-seg button { font-size: .78rem; padding: .35rem .7rem; }
+.v2-owner .cb-seg button.on { background: var(--cbv-tint); color: var(--cbv-blue); }
+.v2-owner .cb-kind { border-radius: 8px; height: 34px; font-size: .8rem; }
+.v2-owner .cb-bulk { border-radius: 10px; border: 1px dashed rgba(29, 78, 216, .35); background: var(--cbv-tint); }
+.v2-owner .cb-bulk .btn { border-radius: 8px !important; font-size: .78rem; }
+.v2-owner .cb-bulk__move { border-radius: 8px; }
+
+/* ── items: flat cards like the v2 rule cards ── */
+.v2-owner .ci-card { border-radius: 10px; transform: none !important; box-shadow: none; transition: border-color .15s; }
+.v2-owner .ci-card:hover { box-shadow: none; border-color: rgba(29, 78, 216, .4); }
+.v2-owner .ci-card--sel { border-color: var(--cbv-blue); box-shadow: 0 0 0 1px var(--cbv-blue); }
+.v2-owner .ci-card--due { background: var(--card-bg-color); border-left: 3px solid #dc3545; }
+.v2-owner .ci-title { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700; font-size: .95rem; color: var(--v2-title, #1f6feb); }
+.v2-owner .ci-title:hover { color: var(--v2-title-hover, #1158c7); }
+.v2-owner .ci-kind { border-radius: 5px; font-size: .62rem; background: var(--light-bg-color); color: var(--subtle-text-color); }
+.v2-owner .ci-kind--bundle { color: #6f42c1; }
+.v2-owner .ci-note { border-radius: 8px; background: var(--light-bg-color); border: 0; border-left: 3px solid #e0a800; }
+.v2-owner .ci-note--empty { border: 1px dashed var(--border-color); border-left-width: 1px; background: none; }
+.v2-owner .ci-status, .v2-owner .ci-remind, .v2-owner .ci-move { border-radius: 7px; }
+.v2-owner .ci-remind--set { color: var(--cbv-blue); border-color: rgba(29, 78, 216, .35); }
+.v2-owner .cb-empty > i { color: rgba(29, 78, 216, .3); }
+
+/* no side bars: a selected view / folder is a pale blue pill, a note a pale yellow block,
+   a due item a pale red border — no stripe on the left */
+.v2-owner .cb-view--active, .v2-owner .ct-node--active { box-shadow: none; background: var(--cbv-tint); color: var(--cbv-blue); }
+.v2-owner .ct-node--active .ct-name { color: var(--cbv-blue); }
+.v2-owner .ci-note { border-left: 0; background: rgba(255, 193, 7, .1); }
+.v2-owner .ci-note--empty { background: none; }
+.v2-owner .ci-card--due { border-left: 1px solid rgba(220, 53, 69, .45); border-color: rgba(220, 53, 69, .45); background: rgba(220, 53, 69, .03); }
+.v2-owner .ci-accent { display: none; }

@@ -634,3 +634,7 @@ body.dark-mode .jobs-alert-count--warning { background: rgba(245,158,11,.18); }
     font-size: .7rem;
     color: var(--text-muted);
 }
+
+/* delete a job straight from the alerts list */
+.jobs-alert-del { border: 0; background: none; color: var(--text-muted, #6c757d); padding: .15rem .4rem; border-radius: 6px; font-size: .75rem; }
+.jobs-alert-del:hover { color: #ef4444; background: rgba(239,68,68,.1); }

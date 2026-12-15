@@ -1,7 +1,7 @@
-import IconPicker from './utils/iconPicker.js';
+import TagFields from './TagFields.js';
 
 const TagCreateModal = {
-    components: { IconPicker },
+    components: { TagFields },
     props: {
         csrf: {
             type: String,
@@ -73,104 +73,27 @@ const TagCreateModal = {
         };
     },
     template: `
-    <div class="modal fade" id="add_tag_modal_" tabindex="-1" aria-hidden="true">
+    <div class="modal fade tag-modal" id="add_tag_modal_" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content border-0 shadow-lg rounded-4">
-                
-                <div class="modal-header border-0 pb-0 pt-4 px-4">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm"
-                            :style="{ backgroundColor: newTag.color, width: '52px', height: '52px', color: 'white', transition: 'all 0.3s ease' }">
-                            <i :class="['fa', newTag.icon || 'fa-tag']" style="font-size: 1.4rem;"></i>
-                        </div>
-                        <div>
-                            <h5 class="modal-title fw-bold mb-0">Create New Tag</h5>
-                            <p class="text-muted small mb-0">Classify and organize your resources</p>
-                        </div>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-0">New tag</h5>
+                        <p class="modal-sub">Classify and organise your rules and bundles</p>
                     </div>
-                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" @click="resetForm"></button>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close" @click="resetForm"></button>
                 </div>
-
-                <div class="modal-body p-4">
-                    <div v-if="errorMessage" class="alert alert-warning border-0 shadow-sm d-flex align-items-center mb-3 py-2 small">
-                        <i class="fas fa-exclamation-triangle me-2"></i> [[ errorMessage ]]
-                    </div>
-
-                    <div class="row g-3">
-                        <div class="col-md-7">
-                            <label class="form-label fw-bold small text-muted text-uppercase mb-1">
-                                Tag Name <span class="text-danger">*</span>
-                            </label>
-                            <div class="input-group shadow-sm rounded-3">
-                                <span class="input-group-text border-0 bg-light">
-                                    <i class="fa-solid fa-signature text-muted"></i>
-                                </span>
-                                <input type="text" class="form-control border-0 bg-light" required
-                                    v-model="newTag.name" placeholder="Enter tag name..." style="height: 45px;">
-                            </div>
-
-                            <!-- Namespace hint — shown when the name contains ':' -->
-                            <div v-if="newTag.name.includes(':')" class="mt-2 px-1 d-flex align-items-start gap-2">
-                                <i class="fas fa-circle-info text-primary mt-1" style="font-size:0.75rem; flex-shrink:0"></i>
-                                <div style="font-size:0.78rem; color: var(--subtle-text-color); line-height:1.5">
-                                    <strong style="color: var(--text-color)">Namespace detected:</strong>
-                                    the part before <code>:</code> will be used to group this tag by family.
-                                    <div class="mt-1 d-flex align-items-center gap-2 flex-wrap">
-                                        <span class="badge rounded-pill bg-light border text-dark font-monospace">
-                                            namespace: <strong class="text-primary">[[ newTag.name.split(':')[0] ]]</strong>
-                                        </span>
-                                        <span class="text-muted small">→</span>
-                                        <span class="badge rounded-pill bg-light border text-dark font-monospace">
-                                            value: <strong class="text-success">[[ newTag.name.split(':').slice(1).join(':') ]]</strong>
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Default hint -->
-                            <div v-else class="mt-1 px-1" style="font-size:0.75rem; color: var(--subtle-text-color)">
-                                <i class="fas fa-lightbulb me-1 text-warning"></i>
-                                Tip: use <code>namespace:value</code> format (e.g. <code>tlp:green</code>) to group related tags by family.
-                            </div>
-                        </div>
-
-                        <div class="col-md-5">
-                            <icon-picker v-model="newTag.icon" all-icons></icon-picker>
-                        </div>
-
-                        <div class="col-md-12">
-                            <label class="form-label fw-bold small text-muted text-uppercase mb-1">Source Context</label>
-                            <input type="text" class="form-control border-0 bg-light-subtle text-muted rounded-3 px-3 shadow-none" 
-                                v-model="newTag.source" readonly style="height: 45px; cursor: not-allowed; border-left: 4px solid #dee2e6 !important;">
-                        </div>
-
-                        <div class="col-12">
-                            <label class="form-label fw-bold small text-muted text-uppercase mb-1">Description</label>
-                            <textarea class="form-control border-0 bg-light rounded-3 p-3 shadow-sm" 
-                                rows="3" v-model="newTag.description" placeholder="Briefly describe what this tag represents..."></textarea>
-                        </div>
-
-                        <div class="col-md-12">
-                            <label class="form-label fw-bold small text-muted text-uppercase mb-1">Brand Color</label>
-                            <div class="d-flex align-items-center bg-light rounded-3 p-1 shadow-sm">
-                                <input type="color" class="form-control form-control-color border-0 bg-transparent" 
-                                    v-model="newTag.color" style="width: 45px; height: 35px;">
-                                <input type="text" class="form-control border-0 bg-transparent py-0 small text-muted font-monospace" v-model="newTag.color">
-                            </div>
-                        </div>
-                    </div>
+                <div class="modal-body">
+                    <div v-if="errorMessage" class="tm-error"><i class="fa-solid fa-triangle-exclamation"></i>[[ errorMessage ]]</div>
+                    <tag-fields v-model:tag="newTag" :show-source="true"></tag-fields>
                 </div>
-
-                <div class="modal-footer border-0 p-4 pt-0">
-                    <button class="btn btn-link text-decoration-none fw-bold text-muted px-4" 
-                        data-bs-dismiss="modal" @click="resetForm">Cancel</button>
-                    <button class="btn btn-primary rounded-pill px-5 fw-bold shadow" 
-                        @click="saveNewTag" :disabled="!newTag.name || isSubmitting">
-                        <span v-if="isSubmitting" class="spinner-border spinner-border-sm me-2"></span>
-                        <i v-else class="fas fa-check-circle me-2"></i> Create Tag
+                <div class="modal-footer">
+                    <button type="button" class="tm-btn" data-bs-dismiss="modal" @click="resetForm">Cancel</button>
+                    <button type="button" class="tm-btn tm-btn--primary" @click="saveNewTag" :disabled="!(newTag.name || '').trim() || isSubmitting">
+                        <span v-if="isSubmitting" class="spinner-border spinner-border-sm"></span>
+                        <i v-else class="fa-solid fa-plus"></i>Create tag
                     </button>
                 </div>
-
             </div>
         </div>
     </div>

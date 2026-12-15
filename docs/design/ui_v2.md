@@ -35,6 +35,11 @@ exists, otherwise the classic page. Pages move to v2 one at a time.
 - [x] Rule index: the classic RuleList component as it is, simpler page header, cards and chips restyled by `css/v2/rule/rule_list.css` (scoped to `.v2-rules`)
 - [x] Rule index polish: chip menus (add to filter), "Show on cards", skeleton, markdown descriptions, table in the v2 style, Export / Bundle + Alert me bar, export modal
 - [x] Bundle index (`v2/bundle/list_bundle.html`, `css/v2/bundle/bundle_list.css`): BundleList restyled (rail, blocks, everything shown), Favorites as a filter instead of a tab
+- [x] Kit pages (CVE, ATT&CK technique, platform / malware), CVE index, ATT&CK page, coverage overviews, dashboard
+- [x] My work: My rules (tabs in the header, Folders browser), My tags (Columns menu, TagFields in the create / edit windows), My jobs (Issues tab instead of the alerts panel)
+- [x] Workspaces (`v2/workspace/my_rules.html`, `v2/workspace/workspace_detail.html`, `css/v2/workspace/`): Vue app and windows shared with the classic pages (`workspace/_workspace_*_script.html`, `_workspace_detail_modals.html`); pieces in `js/workspace/` — WorkspaceCard, WorkspaceStatusBar, WorkspaceDocList, WorkspaceLinks — and `components/KitBundleList.js` (slots `badges` / `actions`) for the bundles; the open tab is kept in the address (#notes, #links…)
+- [x] Edit proposals (`v2/rule/rule_propose_edit.html`, `css/v2/rule/proposals.css`): Vue app and windows shared with the classic page (`rule/_rule_propose_edit_script.html`, `_rule_propose_edit_modals.html`); Review queue / My submissions as header tabs, figures on one line; ProposalHistoryTable prop `columnFilters`: GitHub-style menus per column (Rule, Author, Type, Status, Reviewer, Sort — `components/FilterMenu.js`, also used by the log table, CSS `components/filter-menu.css`) fed by `/rule/get_proposal_facets`, active filters as chips; author / reviewer / rule filters also honoured by "select all matching" bulk actions
+- [x] Invalid rules (`v2/rule/bad_rules_summary.html`, `css/v2/rule/bad_rules.css`): BadRuleList inside `.v2-rules` (rule list v2 look), v2 header with the count and How validation works
 - [ ] Create rule
 - [ ] Rule detail, bundle detail, …
 

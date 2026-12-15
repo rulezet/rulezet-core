@@ -1898,7 +1898,7 @@ def create_proposal_revision(previous_proposal_id, proposed_content, message, ed
 
 
 def bulk_manage_proposals(action: str, mode: str, selected_ids: list, excluded_ids: list, reviewed_by_id: int,
-                          is_admin: bool = False, search: str = '', edit_type: str = '') -> dict:
+                          is_admin: bool = False, search: str = '', edit_type: str = '', **columns) -> dict:
     """Bulk accept or reject proposals.
 
     Non-admins may only ever affect proposals against rules they own — this
@@ -1908,12 +1908,13 @@ def bulk_manage_proposals(action: str, mode: str, selected_ids: list, excluded_i
     through decide_proposal, so accepting one supersedes the rest of its
     thread — a proposal superseded earlier in the same batch is skipped.
     "mode=all" covers the pending proposals matching the list's `search` /
-    `edit_type` filters, as the Proposals page shows them.
+    `edit_type` filters and its column filters (`columns`: author_id /
+    reviewer_id / rule_id), as the Proposals page shows them.
     """
     try:
         if mode == "all":
             query = _proposal_list_query(owned_by=None if is_admin else reviewed_by_id, search=search,
-                                         status="pending", edit_type=edit_type).order_by(None)
+                                         status="pending", edit_type=edit_type, **columns).order_by(None)
             if excluded_ids:
                 query = query.filter(~RuleEditProposal.id.in_(excluded_ids))
             proposals = query.order_by(RuleEditProposal.timestamp.asc()).all()
@@ -2179,7 +2180,8 @@ PROPOSAL_LIST_STATUSES = ('pending', 'accepted', 'rejected', 'superseded')
 PROPOSAL_LIST_SORTS = ('recent', 'oldest', 'score', 'rule')
 
 
-def _proposal_list_query(user_id=None, *, owned_by=None, search='', status='', edit_type='', sort='recent'):
+def _proposal_list_query(user_id=None, *, owned_by=None, search='', status='', edit_type='', sort='recent',
+                         author_id=None, reviewer_id=None, rule_id=None):
     """Edit proposals on active rules, for the Proposals page — submitted by
     `user_id` and/or on rules owned by `owned_by`, filtered by status, edit
     type and text (rule title, justification, author's name or #id)."""
@@ -2203,6 +2205,12 @@ def _proposal_list_query(user_id=None, *, owned_by=None, search='', status='', e
         query = query.filter(RuleEditProposal.status == status)
     if edit_type:
         query = query.filter(RuleEditProposal.edit_type == edit_type)
+    if author_id:
+        query = query.filter(RuleEditProposal.user_id == author_id)
+    if reviewer_id:
+        query = query.filter(RuleEditProposal.reviewed_by_id == reviewer_id)
+    if rule_id:
+        query = query.filter(RuleEditProposal.rule_id == rule_id)
     order = {
         'oldest': [RuleEditProposal.timestamp.asc()],
         'score': [RuleEditProposal.change_score.desc().nullslast(), RuleEditProposal.timestamp.desc()],
@@ -2216,9 +2224,9 @@ def _per_page(per_page):
 
 
 def get_my_proposals_page(page: int, user_id: int, search: str = '', status: str = '',
-                          edit_type: str = '', sort: str = 'recent', per_page: int = 10):
-    """Proposals submitted by `user_id`."""
-    query = _proposal_list_query(user_id, search=search, status=status, edit_type=edit_type, sort=sort)
+                          edit_type: str = '', sort: str = 'recent', per_page: int = 10, **columns):
+    """Proposals submitted by `user_id` (`columns`: author_id / reviewer_id / rule_id filters)."""
+    query = _proposal_list_query(user_id, search=search, status=status, edit_type=edit_type, sort=sort, **columns)
     return query.paginate(page=page, per_page=_per_page(per_page), error_out=False)
 
 
@@ -2324,16 +2332,57 @@ def get_all_rules_edit_propose_user_part_from_page(page: int, user_id: int, sear
 
 def get_rules_propose_edit_history_page(page: int, search: str = '', status: str = '',
                                          user_id: int = None, is_admin: bool = False,
-                                         edit_type: str = '', sort: str = 'recent', per_page: int = 10):
+                                         edit_type: str = '', sort: str = 'recent', per_page: int = 10,
+                                         **columns):
     """Review queue: every proposal for an admin, those on the user's rules
-    otherwise. Returns (page, number of pending proposals matching the text
-    and type filters)."""
+    otherwise. Returns (page, number of pending proposals matching the text,
+    type and column filters)."""
     owned_by = None if is_admin or not user_id else user_id
     query = _proposal_list_query(owned_by=owned_by, search=search, status=status,
-                                 edit_type=edit_type, sort=sort)
+                                 edit_type=edit_type, sort=sort, **columns)
     total_pending = _proposal_list_query(owned_by=owned_by, search=search, status='pending',
-                                         edit_type=edit_type).order_by(None).count()
+                                         edit_type=edit_type, **columns).order_by(None).count()
     return query.paginate(page=page, per_page=_per_page(per_page), error_out=False), total_pending
+
+PROPOSAL_FACETS = ('author', 'reviewer', 'rule', 'type', 'status')
+
+
+def get_proposal_facet(facet: str, *, user_id: int = None, owned_by: int = None, q: str = '',
+                       offset: int = 0, limit: int = 50, **filters):
+    """Options of one column filter menu of the Proposals page, with how many
+    proposals each holds under the other filters (that column's own filter is
+    left out, as GitHub does). Returns (items, has_more); an item is
+    {value, label, count} (+ user_id / avatar for a person)."""
+    own = {'author': 'author_id', 'reviewer': 'reviewer_id', 'rule': 'rule_id', 'type': 'edit_type', 'status': 'status'}[facet]
+    filters = {**filters, own: '' if own in ('edit_type', 'status') else None}
+    filters.pop('sort', None)
+    base = _proposal_list_query(user_id, owned_by=owned_by, **filters).order_by(None)
+    ids = base.with_entities(RuleEditProposal.id).subquery()
+    count = func.count(RuleEditProposal.id)
+    query = db.session.query(RuleEditProposal).filter(RuleEditProposal.id.in_(db.select(ids.c.id)))
+    needle = (q or '').strip()
+    if facet in ('author', 'reviewer'):
+        col = RuleEditProposal.user_id if facet == 'author' else RuleEditProposal.reviewed_by_id
+        name = User.first_name + ' ' + User.last_name
+        query = query.join(User, User.id == col).with_entities(User.id, name, count) \
+            .group_by(User.id, User.first_name, User.last_name)
+        if needle:
+            query = query.filter(name.ilike(f'%{needle}%'))
+        rows = query.order_by(count.desc(), name).offset(offset).limit(limit + 1).all()
+        items = [{'value': uid, 'label': label, 'count': n, 'user_id': uid} for uid, label, n in rows]
+    elif facet == 'rule':
+        query = query.join(Rule, Rule.id == RuleEditProposal.rule_id) \
+            .with_entities(Rule.id, Rule.title, count).group_by(Rule.id, Rule.title)
+        if needle:
+            query = query.filter(Rule.title.ilike(f'%{needle}%'))
+        rows = query.order_by(count.desc(), Rule.title).offset(offset).limit(limit + 1).all()
+        items = [{'value': rid, 'label': title, 'count': n} for rid, title, n in rows]
+    else:
+        col = RuleEditProposal.edit_type if facet == 'type' else RuleEditProposal.status
+        rows = query.with_entities(col, count).group_by(col).order_by(count.desc()).all()
+        items = [{'value': v, 'label': v, 'count': n} for v, n in rows if v]
+        return items, False
+    return items[:limit], len(items) > limit
 
 # Update
 

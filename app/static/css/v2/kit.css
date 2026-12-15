@@ -187,3 +187,6 @@ html[data-bs-theme="dark"] #main-container:has(.kit-toggle) .kit-mat-title::afte
     border-left: 3px solid var(--fmt, #1d4ed8);
 }
 #main-container:has(.kit-toggle) .kit-mat-community__bar:hover { background: color-mix(in srgb, var(--fmt, #1d4ed8) 30%, transparent) !important; }
+
+/* ATT&CK technique page: no Charts card in v2 (the owner's call: it did not work there) */
+.kit-charts-card--attack { display: none !important; }

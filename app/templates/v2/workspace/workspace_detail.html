@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{# Rulezet v2 — a workspace (/workspace/<uuid>). Shown instead of workspace/workspace_detail.html in v2 mode
+   (features/ui). Same data, actions and windows (workspace/_workspace_detail_modals.html), same Vue app
+   (workspace/_workspace_detail_script.html); laid out with the v2 pieces: page header with the tabs, the
+   workspace's context (author, link, CVE / ATT&CK / tags), WorkspaceStatusBar, the rule index's rule list,
+   WorkspaceDocList, WorkspaceLinks, KitBundleList. Restyled by css/v2/workspace/workspace_detail.css. #}
+{% block title %}{{ workspace.name[:60] }} — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/theme-bridge.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/smart-editor.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/bundle/bundle-editor.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/base/detail_rule_bundles.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace/workspace_detail.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/workspace/workspace_detail.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="v2-page v2-page--wide v2-ws" id="ws-detail-app" v-cloak>
+
+<!-- ── header: the workspace, its actions, the tabs ── -->
+<div class="v2-ph">
+    <nav aria-label="breadcrumb" class="v2-ph-crumb">
+        <ol class="breadcrumb mb-0" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
+            <li class="breadcrumb-item text-muted">My work</li>
+            <li class="breadcrumb-item"><a href="/workspace/" class="text-decoration-none text-muted">Workspaces</a></li>
+            <li class="breadcrumb-item active text-muted" aria-current="page">[[ wsNameShort ]]</li>
+        </ol>
+    </nav>
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon v2ws-icon" :style="{ '--ws': wsColor }"><i :class="'fa-solid ' + wsIcon"></i></span>
+        <div class="v2ws-head">
+            <h1 class="v2-ph-title">[[ wsNameMedium ]]</h1>
+            <p v-if="wsDesc" class="v2-ph-desc">[[ wsDesc ]]</p>
+            <p v-else class="v2-ph-desc fst-italic">No description — <button type="button" class="v2ws-linkbtn" @click="openEditModal">add one</button></p>
+        </div>
+        <div class="v2ws-actions">
+            <button type="button" class="v2ws-btn" @click="openEditModal"><i class="fa-solid fa-pen"></i>Edit</button>
+            <div class="dropdown">
+                <button type="button" class="v2ws-btn v2ws-btn--sq" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions" title="More actions">
+                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm v2ws-menu">
+                    <li><button type="button" class="dropdown-item" @click="openMetaEdit"><i class="fa-solid fa-tags"></i>Edit tags, CVE, ATT&amp;CK</button></li>
+                    <li><button type="button" class="dropdown-item" @click="openExportBundleModal" :disabled="kpiCounts.total === 0"><i class="fa-solid fa-layer-group"></i>Export the rules as a bundle</button></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><button type="button" class="dropdown-item text-danger" @click="deleteWorkspace"><i class="fa-solid fa-trash"></i>Delete the workspace</button></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <nav class="v2-ph-tabs" aria-label="Workspace">
+        <a href="#rules" :class="{ 'is-active': activeTab === 'rules' }" @click.prevent="activeTab = 'rules'"><i class="fa-solid fa-shield-halved"></i>Rules <span class="v2ws-tabn">[[ kpiCounts.total ]]</span></a>
+        <a href="#notes" :class="{ 'is-active': activeTab === 'notes' }" @click.prevent="activeTab = 'notes'"><i class="fa-solid fa-file-lines"></i>Notes &amp; docs <span v-if="documents.length + files.length" class="v2ws-tabn">[[ documents.length + files.length ]]</span></a>
+        <a href="#links" :class="{ 'is-active': activeTab === 'links' }" @click.prevent="activeTab = 'links'"><i class="fa-solid fa-link"></i>Links <span v-if="links.length" class="v2ws-tabn">[[ links.length ]]</span></a>
+        <a href="#bundles" :class="{ 'is-active': activeTab === 'bundles' }" @click.prevent="activeTab = 'bundles'"><i class="fa-solid fa-boxes-stacked"></i>Bundles <span v-if="associatedBundles.length" class="v2ws-tabn">[[ associatedBundles.length ]]</span></a>
+        <a href="#roadmap" :class="{ 'is-active': activeTab === 'roadmap' }" @click.prevent="activeTab = 'roadmap'"><i class="fa-solid fa-rocket"></i>What's next</a>
+    </nav>
+</div>
+
+<!-- ── context: who, when, reference link, CVE / ATT&CK / tags ── -->
+<section class="v2ws-ctx" aria-label="About this workspace">
+    <div class="v2ws-ctx__line">
+        <user-chip :user-id="{{ workspace.user_id }}" username="{{ workspace.owner.get_username() if workspace.owner else '' }}" size="xs"></user-chip>
+        <span class="v2ws-ctx__sep">·</span>
+        <span class="v2ws-ctx__date" title="Created"><i class="fa-regular fa-calendar"></i>{{ workspace.created_at.strftime('%d %b %Y') }}</span>
+        <span class="v2ws-ctx__sep">·</span>
+        <span class="v2ws-url">
+            <i class="fa-solid fa-link"></i>
+            <template v-if="!urlEditing">
+                <a v-if="wsMeta.url" :href="wsMeta.url" target="_blank" rel="noopener noreferrer" class="v2ws-url__link">[[ wsMeta.url ]]</a>
+                <span v-else class="v2ws-url__none">No reference link</span>
+                <button type="button" class="v2ws-iconbtn" @click="startUrlEdit" :title="wsMeta.url ? 'Change the link' : 'Add a reference link'" :aria-label="wsMeta.url ? 'Change the link' : 'Add a reference link'"><i class="fa-solid fa-pen"></i></button>
+            </template>
+            <form v-else class="v2ws-url__form" @submit.prevent="saveUrl">
+                <input type="url" v-model="urlDraft" placeholder="https://…" aria-label="Reference link" @keyup.escape="urlEditing = false" autofocus>
+                <button type="submit" class="v2ws-iconbtn v2ws-iconbtn--ok" title="Save" aria-label="Save"><i class="fa-solid fa-check"></i></button>
+                <button type="button" class="v2ws-iconbtn" title="Cancel" aria-label="Cancel" @click="urlEditing = false"><i class="fa-solid fa-xmark"></i></button>
+            </form>
+        </span>
+    </div>
+    <div class="v2ws-blocks">
+        <div v-if="wsMeta.cves.length" class="v2ws-block v2ws-block--cve">
+            <vulnerability-displays-list object-type="rule" :object-id="0" :max-visible="999" :initial-vulnerabilities="wsMeta.cves"></vulnerability-displays-list>
+        </div>
+        <div v-if="wsAttacks.length" class="v2ws-block v2ws-block--attack">
+            <attack-display-list :initial-attacks="wsAttacks" :max-visible="999"></attack-display-list>
+        </div>
+        <div v-if="wsTags.length" class="v2ws-block v2ws-block--tags">
+            <tags-displays-list object-type="rule" :object-id="0" :max-visible="999" :initial-tags="wsTags"></tags-displays-list>
+        </div>
+        <button v-if="!tagsLoading && !attacksLoading" type="button" class="v2ws-addmeta" @click="openMetaEdit">
+            <i class="fa-solid" :class="wsMeta.cves.length || wsAttacks.length || wsTags.length ? 'fa-pen' : 'fa-plus'"></i>
+            [[ wsMeta.cves.length || wsAttacks.length || wsTags.length ? 'Edit' : 'Add tags, CVE, ATT&CK' ]]
+        </button>
+    </div>
+</section>
+
+<!-- ══ RULES ══ -->
+<section v-show="activeTab === 'rules'" class="v2ws-tab">
+    <header class="v2-sec">
+        <h2>Rules</h2>
+        <span class="v2-sec__note">their lifecycle in this workspace — the rules themselves stay where they are</span>
+    </header>
+    <div class="v2ws-bar">
+        <workspace-status-bar :counts="kpiCounts" :active="activeStatus" @select="s => activeStatus = s"></workspace-status-bar>
+        <div class="v2ws-bar__actions">
+            <button type="button" class="v2ws-btn" @click="openExportBundleModal" :disabled="kpiCounts.total === 0"><i class="fa-solid fa-layer-group"></i>Export as bundle</button>
+            <button type="button" class="v2ws-btn v2ws-btn--primary" @click="openAddRules"><i class="fa-solid fa-plus"></i>Add rules</button>
+        </div>
+    </div>
+
+    <div v-if="kpiCounts.total === 0" class="v2ws-empty">
+        <i class="fa-solid fa-shield-halved"></i>
+        <h3>No rules in this workspace yet</h3>
+        <p>Add rules from Rulezet — yours or anyone's — and follow them from draft to production.</p>
+        <button type="button" class="v2ws-btn v2ws-btn--primary" @click="openAddRules"><i class="fa-solid fa-plus"></i>Add rules</button>
+    </div>
+    <div v-else class="v2-rules v2ws-rules">
+        <rule-list
+            ref="ruleListRef"
+            :key="ruleListKey"
+            mode="manage"
+            :fetch-url="fetchUrl"
+            :show-status="true"
+            :draggable="false"
+            :initial-per-page="25"
+            :card-chips-max="999" :table-chips-max="6" :chips-add-to-filter="true" :markdown-descriptions="true"
+            :default-hidden-columns="['description', 'editor', 'votes', 'created']"
+            default-view="table"
+            :sync-url="false"
+            :current-user-id="currentUserId"
+            :current-user-is-admin="isAdmin"
+            :current-user-is-authenticated="true"
+            :csrf-token="csrfToken"
+            :bulk-actions="bulkActions"
+            @bulk-action="onBulkAction"
+            @status-change="onStatusChange"
+        ></rule-list>
+    </div>
+</section>
+
+<!-- ══ NOTES & DOCS ══ -->
+<section v-show="activeTab === 'notes'" class="v2ws-tab">
+    <!-- the open note -->
+    <div v-if="editingDoc" class="v2ws-editor">
+        <div class="v2ws-editor__head">
+            <i class="fa-solid fa-file-pen"></i>
+            <input class="v2ws-editor__title" v-model="editingDoc.title" placeholder="Note title…" aria-label="Note title" @input="scheduleSave" @blur="saveDocument">
+            <span class="v2ws-save" :class="saveStatus.cls"><i v-if="saveStatus.icon" :class="saveStatus.icon"></i>[[ saveStatus.label ]]</span>
+            <button type="button" class="v2ws-btn v2ws-btn--primary" @click="saveDocument"><i class="fa-solid fa-floppy-disk"></i>Save</button>
+            <button type="button" class="v2ws-btn" @click="closeDocument"><i class="fa-solid fa-xmark"></i>Close</button>
+        </div>
+        <smart-editor v-model="editingDoc.content" mode="markdown" placeholder="Write notes in Markdown…"
+                      min-height="340px" max-height="65vh" @update:model-value="scheduleSave"></smart-editor>
+    </div>
+
+    <header class="v2-sec">
+        <h2>Notes &amp; docs</h2>
+        <span class="v2-sec__note">[[ documents.length ]] note[[ documents.length !== 1 ? 's' : '' ]] · [[ files.length ]] file[[ files.length !== 1 ? 's' : '' ]]</span>
+    </header>
+    <div class="v2ws-bar">
+        <details class="v2ws-hint">
+            <summary><i class="fa-solid fa-circle-info"></i>What can I import?</summary>
+            <div class="v2ws-hint__body">
+                <div><strong>Text</strong> becomes an editable note (max [[ docMaxKb ]] KB): <code>[[ docAllowedExtensions.join(' ') ]]</code></div>
+                <div><strong>Files</strong> are attached as they are (max [[ uploadMaxMb ]] MB): <code>[[ uploadAllowedExtensions.join(' ') ]]</code></div>
+                <div class="v2ws-hint__no">Refused: videos, audio, executables, scripts, HTML / SVG, archives, office files with macros.</div>
+            </div>
+        </details>
+        <div class="v2ws-bar__actions">
+            <label class="v2ws-btn mb-0" :class="{ 'is-busy': uploading }" title="Text files become editable notes; images, PDF and office files are attached">
+                <i class="fa-solid" :class="uploading ? 'fa-circle-notch fa-spin' : 'fa-file-import'"></i>Import a file
+                <input type="file" class="d-none" :accept="docAllowedExtensions.concat(uploadAllowedExtensions).join(',')" :disabled="uploading" @change="importFile($event)">
+            </label>
+            <button type="button" class="v2ws-btn v2ws-btn--primary" @click="createDocument()"><i class="fa-solid fa-plus"></i>New note</button>
+        </div>
+    </div>
+    <workspace-doc-list :documents="documents" :files="files" :editing-id="editingDoc ? editingDoc.id : null" :loading="docsLoading"
+        @open="openDocument" @rename="openRenameModal" @remove="deleteDocument" @open-file="openFile" @remove-file="deleteFile"></workspace-doc-list>
+</section>
+
+<!-- ══ LINKS ══ -->
+<section v-show="activeTab === 'links'" class="v2ws-tab">
+    <header class="v2-sec">
+        <h2>Links</h2>
+        <span class="v2-sec__note">playbooks, reports, tickets — anything this work refers to</span>
+    </header>
+    <workspace-links :links="links" :loading="linksLoading" v-model:draft="newLink" @add="addLink" @remove="deleteLink"></workspace-links>
+</section>
+
+<!-- ══ BUNDLES ══ -->
+<section v-show="activeTab === 'bundles'" class="v2ws-tab">
+    <header class="v2-sec">
+        <h2>Bundles</h2>
+        <span class="v2-sec__note">any bundle you can see — yours or the community's — kept here with this work</span>
+    </header>
+    <div class="v2ws-bar">
+        <div v-if="associatedBundles.length" class="rl-seg" role="group" aria-label="Which bundles">
+            <button v-for="f in bundleFilterOptions" :key="f.key" type="button" :class="{ on: bundleFilter === f.key }" @click="bundleFilter = f.key">
+                [[ f.label ]] <span class="v2ws-segn">[[ bundleFilterCount(f.key) ]]</span>
+            </button>
+        </div>
+        <div v-if="associatedBundles.length" class="v2ws-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" v-model="bundleSearch" placeholder="Filter the bundles…" aria-label="Filter the bundles">
+        </div>
+        <div class="v2ws-bar__actions">
+            <button type="button" class="v2ws-btn" @click="openExportBundleModal" :disabled="kpiCounts.total === 0"
+                    :title="kpiCounts.total === 0 ? 'Add rules to this workspace first' : 'Bundle this workspace\'s rules'"><i class="fa-solid fa-layer-group"></i>Export the rules as a bundle</button>
+            <button type="button" class="v2ws-btn v2ws-btn--primary" @click="openAddBundles"><i class="fa-solid fa-plus"></i>Add bundles</button>
+        </div>
+    </div>
+
+    <div v-if="bundlesLoading" class="v2ws-skel-list"><div v-for="i in 3" :key="i" class="v2ws-skel"></div></div>
+    <div v-else-if="associatedBundles.length === 0" class="v2ws-empty">
+        <i class="fa-solid fa-boxes-stacked"></i>
+        <h3>No bundles yet</h3>
+        <p>Collect existing bundles here, or export this workspace's rules into a new one.</p>
+        <button type="button" class="v2ws-btn v2ws-btn--primary" @click="openAddBundles"><i class="fa-solid fa-plus"></i>Add bundles</button>
+    </div>
+    <div v-else-if="filteredBundles.length === 0" class="v2ws-empty v2ws-empty--small">
+        <i class="fa-solid fa-filter-circle-xmark"></i>
+        <p>No bundle matches this filter.</p>
+    </div>
+    <template v-else>
+        <kit-bundle-list class="v2ws-bundles" :bundles="filteredBundles.filter(b => !b.restricted)" :current-user-id="currentUserId">
+            <template #badges="{ bundle }">
+                <span v-if="bundle.exported_from_here" class="rb-badge rb-badge--own" title="Created from this workspace's rules"><i class="fa-solid fa-arrow-up-from-bracket"></i>Exported here</span>
+            </template>
+            <template #actions="{ bundle }">
+                <button type="button" class="btn btn-sm rounded-pill px-3 v2ws-unlink" title="Take it out of this workspace (the bundle itself is kept)" @click="unlinkBundle(bundle)">
+                    <i class="fa-solid fa-folder-minus me-1"></i>Remove
+                </button>
+            </template>
+        </kit-bundle-list>
+        <!-- bundles that went private since they were added: only the link is left -->
+        <div v-for="b in filteredBundles.filter(b => b.restricted)" :key="'r' + b.id" class="v2ws-restricted">
+            <i class="fa-solid fa-lock"></i>
+            <span>A private bundle, no longer visible to you · added [[ (b.added_at || '').slice(0, 10) ]]</span>
+            <button type="button" class="v2ws-iconbtn" title="Remove from this workspace" aria-label="Remove from this workspace" @click="unlinkBundle(b)"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+    </template>
+</section>
+
+<!-- ══ WHAT'S NEXT (preview, nothing here is wired up yet) ══ -->
+<section v-show="activeTab === 'roadmap'" class="v2ws-tab">
+    <header class="v2-sec">
+        <h2>What's next</h2>
+        <span class="v2-sec__note">a preview — nothing below works yet</span>
+    </header>
+    <p class="v2ws-lead">Workspaces are becoming a personal staging area: drafting, testing and organising rules before they are published.</p>
+    <ul class="v2ws-road">
+        <li><i class="fa-solid fa-plug"></i><div><strong>Connector</strong><p>A push target for this workspace — its rules sent to a SIEM, an EDR or your own pipeline whenever they change.</p></div></li>
+        <li><i class="fa-solid fa-pen-ruler"></i><div><strong>Draft rules</strong><p>Write and iterate on a rule inside the workspace before it becomes a real published rule.</p></div></li>
+        <li><i class="fa-solid fa-list-check"></i><div><strong>Publish checklist</strong><p>References, licence, ATT&amp;CK, tests: what a draft has to clear before it is published.</p></div></li>
+        <li><i class="fa-solid fa-flask-vial"></i><div><strong>Test history</strong><p>Every Rule Tester run on this workspace's drafts, to see how a rule's detection improved.</p></div></li>
+        <li><i class="fa-solid fa-timeline"></i><div><strong>Activity</strong><p>What changed and when — rules added, notes edited — to retrace your own steps.</p></div></li>
+    </ul>
+</section>
+
+{% include 'workspace/_workspace_detail_modals.html' %}
+</div><!-- end #ws-detail-app -->
+{% endblock %}
+
+{% block script %}
+{% include 'workspace/_workspace_detail_script.html' %}
+{% endblock %}

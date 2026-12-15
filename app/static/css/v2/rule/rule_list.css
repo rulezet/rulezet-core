@@ -842,3 +842,137 @@ html[data-bs-theme="dark"] .v2-rules .rl-vote-btn--active-up,
 html[data-bs-theme="dark"] .v2-rules .rl-vote-btn--active-up i { color: #79b8ff !important; }
 html[data-bs-theme="dark"] .v2-rules .rl-vote-btn--active-down,
 html[data-bs-theme="dark"] .v2-rules .rl-vote-btn--active-down i { color: #ff7b85 !important; }
+
+/* selected rules panel (mode select / manage): the v2 look — a light blue dashed block like the actions
+   bar, Space Mono count, format chips in their own colour-less compact style, square-ish v2 buttons */
+.v2-rules .rl-picked-panel { border: 1px dashed rgba(29, 78, 216, .4); border-radius: 12px; background: rgba(29, 78, 216, .04); padding: .75rem .95rem; }
+.v2-rules .rl-picked-title { font-family: 'Space Mono', ui-monospace, monospace; font-size: .85rem; color: #1d4ed8; }
+.v2-rules .rl-picked-title i { display: none; }
+.v2-rules .rl-picked-clear { border-radius: 8px; font-size: .76rem; }
+.v2-rules .rl-picked-act { border-radius: 8px; border-color: rgba(29, 78, 216, .4); color: #1d4ed8; padding: .28rem .7rem; }
+.v2-rules .rl-picked-act:hover { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+.v2-rules .rl-picked-chip { border-radius: 8px; background: var(--card-bg-color); border: 1px solid var(--border-color); }
+.v2-rules .rl-picked-chip-fmt { font-family: 'Space Mono', ui-monospace, monospace; border-radius: 5px; }
+.v2-rules .rl-picked-chip-title { font-size: .8rem; }
+.v2-rules .rl-picked-more { border-radius: 8px; color: #1d4ed8; }
+
+/* the selection bar fixed at the bottom of the screen: frosted glass (blur of the page behind), a soft
+   wide shadow and a halo so it stands out without colour; buttons like the v2 ones (bordered, 8px) */
+.v2-rules .rl-bulk-bar {
+    background: rgba(255, 255, 255, .72) !important; color: var(--text-color);
+    -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid rgba(15, 23, 42, .1) !important; border-radius: 14px; padding: .5rem .55rem .5rem 1rem; gap: .6rem;
+    box-shadow: 0 18px 50px rgba(15, 23, 42, .22), 0 0 0 6px rgba(255, 255, 255, .35);
+}
+html[data-bs-theme="dark"] .v2-rules .rl-bulk-bar {
+    background: rgba(22, 27, 34, .72) !important; border-color: rgba(255, 255, 255, .1) !important;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .55), 0 0 0 6px rgba(255, 255, 255, .04);
+}
+.v2-rules .rl-bulk-count { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700; font-size: .85rem; color: var(--text-color); }
+.v2-rules .rl-bulk-select-all {
+    background: none !important; border: 0 !important; padding: 0 .2rem; font-size: .78rem;
+    color: var(--subtle-text-color) !important; text-decoration: underline; text-underline-offset: 2px;
+}
+.v2-rules .rl-bulk-select-all:hover { color: var(--text-color) !important; background: none !important; }
+.v2-rules .rl-bulk-actions { display: flex; gap: .35rem; flex-wrap: wrap; padding-left: .6rem; border-left: 1px solid var(--border-color); }
+.v2-rules .rl-bulk-btn {
+    display: inline-flex; align-items: center; gap: .4rem; height: 32px; padding: 0 .7rem;
+    background: var(--card-bg-color) !important; color: var(--text-color) !important;
+    border: 1px solid var(--border-color) !important; border-radius: 8px !important;
+    font-size: .8rem; font-weight: 500; box-shadow: none !important; transition: border-color .15s, color .15s;
+}
+.v2-rules .rl-bulk-btn i { color: var(--subtle-text-color) !important; font-size: .78rem; }
+.v2-rules .rl-bulk-btn:hover { border-color: #1d4ed8 !important; color: #1d4ed8 !important; background: var(--card-bg-color) !important; }
+.v2-rules .rl-bulk-btn:hover i { color: #1d4ed8 !important; }
+.v2-rules .rl-bulk-btn--danger, .v2-rules .rl-bulk-btn--danger i { color: #dc3545 !important; }
+.v2-rules .rl-bulk-btn--danger:hover { border-color: #dc3545 !important; background: rgba(220, 53, 69, .06) !important; color: #dc3545 !important; }
+.v2-rules .rl-bulk-btn--danger:hover i { color: #dc3545 !important; }
+.v2-rules .rl-bulk-clear {
+    width: 32px; height: 32px; padding: 0; display: inline-grid; place-items: center; font-size: 0;
+    background: none !important; border: 0 !important; border-radius: 8px; color: var(--subtle-text-color) !important;
+}
+.v2-rules .rl-bulk-clear i { font-size: .85rem; }
+.v2-rules .rl-bulk-clear:hover { background: rgba(15, 23, 42, .06) !important; color: var(--text-color) !important; }
+/* picked chips: logo + format name in the format's colour, the title, a cross */
+.v2-rules .rl-picked-chip { gap: .35rem; padding: .22rem .35rem .22rem .5rem; }
+.v2-rules .rl-picked-chip-fmt { background: none !important; padding: 0 !important; color: var(--fmt, var(--subtle-text-color)) !important; font-size: .66rem; font-weight: 700; }
+.v2-rules .rl-picked-chip--group { padding: .25rem .6rem; }
+.v2-rules .rl-picked-chip-n { font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+
+/* selection panel: stays visible at the top while scrolling (under the fixed top menu), frosted glass,
+   and carries the bulk actions of manage mode — the bottom bar is not shown in v2 */
+.v2-rules .rl-picked-panel {
+    position: sticky; top: 80px; z-index: 1020;
+    background: rgba(255, 255, 255, .8) !important; border: 1px solid rgba(15, 23, 42, .1) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, .12);
+}
+html[data-bs-theme="dark"] .v2-rules .rl-picked-panel { background: rgba(22, 27, 34, .8) !important; border-color: rgba(255, 255, 255, .1) !important; }
+.v2-rules .rl-picked-panel--all { display: block; }
+.v2-rules .rl-picked-panel--all .rl-picked-header { margin-bottom: 0; }
+.v2-rules .rl-bulk-bar { display: none !important; }
+.v2-rules .rl-picked-bulk { display: flex !important; flex-wrap: wrap; align-items: center; gap: .35rem; margin-left: auto; }
+.v2-rules .rl-picked-title { color: var(--text-color); }
+.v2-rules .rl-picked-act {
+    display: inline-flex; align-items: center; gap: .4rem; height: 30px; padding: 0 .65rem;
+    background: var(--card-bg-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 8px; font-size: .78rem; font-weight: 500;
+}
+.v2-rules .rl-picked-act i { color: var(--subtle-text-color); font-size: .75rem; }
+.v2-rules .rl-picked-act:hover { background: var(--card-bg-color); border-color: #1d4ed8; color: #1d4ed8; }
+.v2-rules .rl-picked-act:hover i { color: #1d4ed8; }
+.v2-rules .rl-picked-act--danger, .v2-rules .rl-picked-act--danger i { color: #dc3545; }
+.v2-rules .rl-picked-act--danger:hover { border-color: #dc3545; color: #dc3545; background: rgba(220, 53, 69, .06); }
+.v2-rules .rl-picked-act--danger:hover i { color: #dc3545; }
+.v2-rules .rl-picked-selall { background: none; border: 0; font-size: .78rem; color: var(--subtle-text-color); text-decoration: underline; text-underline-offset: 2px; padding: 0 .3rem; }
+.v2-rules .rl-picked-selall:hover { color: var(--text-color); }
+.v2-rules .rl-picked-actions { margin-left: auto; }
+.v2-rules .rl-picked-bulk + .rl-picked-clear, .v2-rules .rl-picked-actions + .rl-picked-clear { margin-left: 0; }
+@media (max-width: 640px) { .v2-rules .rl-picked-panel { top: 72px; } }
+.v2-rules .rl-fchips__select { border-radius: 8px; border-color: rgba(29, 78, 216, .4); color: #1d4ed8; margin-left: auto; }
+.v2-rules .rl-fchips__select:hover { background: rgba(29, 78, 216, .06); }
+.v2-rules .rl-fchips__select.is-on { background: rgba(29, 78, 216, .1); color: #1d4ed8; border-color: #1d4ed8; }
+.v2-rules .rl-picked-filter { border-radius: 7px; background: var(--card-bg-color); }
+.v2-rules .rl-picked-panel--all .rl-picked-header { margin-bottom: 0; }
+/* selection panel: not white — the pale grey-blue of the page header band, still frosted */
+.v2-rules .rl-picked-panel { background: rgba(236, 241, 250, .88) !important; border-color: #d3ddf0 !important; }
+.v2-rules .rl-picked-chip, .v2-rules .rl-picked-act, .v2-rules .rl-picked-filter { background: rgba(255, 255, 255, .7); }
+html[data-bs-theme="dark"] .v2-rules .rl-picked-panel { background: rgba(22, 29, 42, .88) !important; border-color: #2a3550 !important; }
+html[data-bs-theme="dark"] .v2-rules .rl-picked-chip, html[data-bs-theme="dark"] .v2-rules .rl-picked-act, html[data-bs-theme="dark"] .v2-rules .rl-picked-filter { background: rgba(255, 255, 255, .04); }
+
+/* final choice: the bulk actions stay in the frosted bar at the bottom of the screen (not in the panel) */
+.v2-rules .rl-bulk-bar { display: flex !important; }
+.v2-rules .rl-picked-bulk { display: none !important; }
+
+/* manage mode: the selected rules live in the bottom bar (compact), not in a panel at the top */
+.v2-rules .rl-picked-panel--manage { display: none !important; }
+.v2-rules .rl-bulk-bar .rl-bulk-count { display: none; }
+.v2-rules .rl-bulk-picked { display: block !important; position: relative; }
+.v2-rules .rl-bulk-picked__btn {
+    display: inline-flex; align-items: center; gap: .45rem; height: 32px; padding: 0 .55rem 0 .4rem;
+    border: 0; border-radius: 8px; background: none; color: var(--text-color); font-size: .82rem;
+}
+.v2-rules .rl-bulk-picked__btn:hover { background: rgba(15, 23, 42, .06); }
+.v2-rules .rl-bulk-picked__btn b { font-family: 'Space Mono', ui-monospace, monospace; }
+.v2-rules .rl-bulk-picked__logos { display: inline-flex; }
+.v2-rules .rl-bulk-picked__logos img, .v2-rules .rl-bulk-picked__logos i {
+    width: 20px; height: 20px; padding: 2px; border-radius: 50%; background: var(--card-bg-color);
+    border: 1px solid var(--border-color); object-fit: contain; font-size: .62rem; display: inline-grid; place-items: center;
+}
+.v2-rules .rl-bulk-picked__logos > * + * { margin-left: -6px; }
+.v2-rules .rl-bulk-picked__chev { font-size: .6rem; color: var(--subtle-text-color); transition: transform .15s; }
+.v2-rules .rl-bulk-picked__chev.is-open { transform: rotate(180deg); }
+.v2-rules .rl-bulk-pop {
+    position: absolute; left: 0; bottom: calc(100% + .7rem); width: min(380px, 80vw); max-height: 260px; overflow-y: auto;
+    padding: .3rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--card-bg-color);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, .18);
+}
+.v2-rules .rl-bulk-pop__row { display: flex; align-items: center; gap: .45rem; padding: .22rem .4rem; border-radius: 6px; font-size: .78rem; }
+.v2-rules .rl-bulk-pop__row:hover { background: var(--light-bg-color); }
+.v2-rules .rl-bulk-pop__logo { width: 14px; height: 14px; object-fit: contain; flex-shrink: 0; }
+.v2-rules .rl-bulk-pop__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-rules .rl-bulk-pop__x { border: 0; background: none; color: var(--subtle-text-color); font-size: .7rem; padding: 0 .2rem; opacity: 0; }
+.v2-rules .rl-bulk-pop__row:hover .rl-bulk-pop__x { opacity: 1; }
+.v2-rules .rl-bulk-pop__x:hover { color: #dc3545; }
+.v2-rules .rl-bulk-pop__more, .v2-rules .rl-bulk-pop__all { padding: .35rem .45rem; font-size: .76rem; color: var(--subtle-text-color); }
+.v2-rules .rl-bulk-pop__all { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.v2-rules .rl-bulk-pop__f { padding: .1rem .45rem; border-radius: 6px; border: 1px solid var(--border-color); color: var(--text-color); }

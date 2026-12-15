@@ -1,9 +1,10 @@
 import re
 
-from flask import Blueprint, render_template, request, jsonify
+from flask import Blueprint, request, jsonify
 from flask_login import login_required, current_user
 from . import workspace_core as WsModel
 from app.core.utils.activity_log import log_activity
+from app.features.ui.ui_core import render_ui
 
 workspace_blueprint = Blueprint('workspace', __name__)
 
@@ -26,7 +27,7 @@ VULN_ID_PATTERN = re.compile(
 @workspace_blueprint.route('/')
 @login_required
 def my_rules():
-    return render_template('workspace/my_rules.html')
+    return render_ui("workspace/my_rules.html")
 
 
 @workspace_blueprint.route('/list')
@@ -168,7 +169,7 @@ def workspace_detail(ws_uuid):
     if not ws or (ws.user_id != current_user.id and not current_user.is_admin()):
         from flask import abort
         abort(404)
-    return render_template('workspace/workspace_detail.html', workspace=ws,
+    return render_ui("workspace/workspace_detail.html", workspace=ws,
                            doc_allowed_extensions=WsModel.DOC_ALLOWED_EXTENSIONS,
                            doc_max_bytes=WsModel.DOC_MAX_BYTES,
                            upload_allowed_extensions=list(WsModel.UPLOAD_ALLOWED_TYPES),

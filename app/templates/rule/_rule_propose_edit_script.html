@@ -1,0 +1,51 @@
+{# The Vue app of the Edit proposals page — shared by rule/rule_propose_edit.html and v2/rule/rule_propose_edit.html. #}
+<script type="module">
+    const { createApp, ref, reactive, computed } = Vue;
+    import ProposalHistoryTable from '/static/js/rule/proposal/ProposalHistoryTable.js';
+    import DiffViewer from '/static/js/components/diff-viewer.js';
+
+    createApp({
+        delimiters: ['[[', ']]'],
+        components: {
+            'proposal-history-table': ProposalHistoryTable,
+            'diff-viewer': DiffViewer,
+        },
+        setup() {
+            const csrfToken = '{{ csrf_token() }}';
+            const currentUserId = {{ current_user.id }};
+            const empty = () => ({ pending: 0, accepted: 0, rejected: 0, superseded: 0, total: 0 });
+            const stats = reactive({ review: empty(), mine: empty() });
+
+            const tabs = ['review', 'mine'];
+            const tab = ref(tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'review');
+            function setTab(value) {
+                tab.value = value;
+                history.replaceState(null, '', '#' + value);
+            }
+
+            async function fetchStats() {
+                try {
+                    const res = await fetch('/rule/get_proposal_stats');
+                    if (res.ok) Object.assign(stats, await res.json());
+                } catch { /* KPIs stay at 0 */ }
+            }
+            fetchStats();
+
+            const acceptanceRate = computed(() => {
+                const decided = stats.mine.accepted + stats.mine.rejected;
+                return decided ? Math.round(stats.mine.accepted / decided * 100) + '%' : '—';
+            });
+
+            const diff = reactive({ id: null, ruleId: null, ruleName: '', old: '', new: '', key: 0 });
+            function openDiff(p) {
+                Object.assign(diff, {
+                    id: p.id, ruleId: p.rule_id, ruleName: p.rule_name,
+                    old: p.old_content || '', new: p.proposed_content || '', key: diff.key + 1,
+                });
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('fullscreenDiffModal')).show();
+            }
+
+            return { csrfToken, currentUserId, stats, tab, setTab, fetchStats, acceptanceRate, diff, openDiff };
+        }
+    }).mount('#main-container');
+</script>

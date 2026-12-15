@@ -131,3 +131,12 @@ html[data-bs-theme="dark"] .v2-ph::before, html[data-bs-theme="dark"] .explorer-
     background: #d3ddf0; pointer-events: none;
 }
 html[data-bs-theme="dark"] .v2-ph::after, html[data-bs-theme="dark"] .explorer-banner::after { background: #2a3550; }
+
+/* the page's main action ("New rule", "New bundle"…), top right of the header — same look as My tags' "New tag" */
+.v2-ph-new {
+    margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: .45rem; height: 38px; padding: 0 1rem;
+    border: 0; border-radius: 9px; background: #1d4ed8; color: #fff !important; font-weight: 600; font-size: .86rem; text-decoration: none;
+}
+.v2-ph-new:hover { background: #1e40af; }
+.v2-ph-inner:has(.v2-ph-new) { flex-wrap: wrap; }
+@media (max-width: 640px) { .v2-ph-new { margin-left: 0; } }

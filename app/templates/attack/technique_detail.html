@@ -125,8 +125,8 @@
             </div>
         </div>
 
-        <!-- Charts — closed by default, computed only when opened -->
-        <div v-if="kit.total_rules" class="h-card">
+        <!-- Charts — closed by default, computed only when opened (not shown in the v2 interface: css/v2/kit.css) -->
+        <div v-if="kit.total_rules" class="h-card kit-charts-card--attack">
             <div class="h-card__header kit-toggle" role="button" tabindex="0" :aria-expanded="!collapsed.charts" @click="toggle('charts')" @keydown.enter.prevent="toggle('charts')">
                 <div class="h-card__accent"></div>
                 <i class="fa-solid fa-chart-pie kit-head-icon"></i>

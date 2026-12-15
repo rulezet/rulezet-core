@@ -6,6 +6,7 @@ from app import db
 from app.core.utils.activity_log import log_activity
 from app.core.utils.utils import as_db_id, json_object
 from app.core.utils.app_settings import setting
+from app.features.ui.ui_core import render_ui
 
 
 tags_blueprint = Blueprint(
@@ -100,7 +101,7 @@ def list_tags():
 @tags_blueprint.route('/my_tags', methods=['GET'])
 @login_required
 def my_tags():
-    return render_template("tags/my_tags.html")
+    return render_ui("tags/my_tags.html")
 
 
 # ─── Tag listing ─────────────────────────────────────────────────────────────

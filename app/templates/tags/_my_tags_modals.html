@@ -1,0 +1,120 @@
+{# My tags: create / edit / detail modals and the family drawer, shared by the classic and v2 pages #}
+    <!-- TagCreateModal — always mounted -->
+    <tag-create-modal :csrf="csrfToken" @tag-created="handleTagCreated"></tag-create-modal>
+
+    <!-- TagEditModal — always mounted, tagData null until user clicks Edit -->
+    <tag-edit-modal
+        :csrf="csrfToken"
+        :tag-data="selectedTag"
+        @tag-updated="handleTagUpdated"
+        @server-message="handleServerMessage">
+    </tag-edit-modal>
+
+    <!-- Detail Modal -->
+    <div v-if="detailTag" class="modal fade show d-block" tabindex="-1"
+         @click.self="detailTag = null" style="background:rgba(0,0,0,0.5); z-index:1055">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden"
+                 style="background: var(--card-bg-color)">
+
+                <!-- Banner -->
+                <div class="position-relative px-4 pt-4 pb-3"
+                     :style="{
+                         background: 'linear-gradient(135deg, ' + (detailTag.color || '#6c757d') + '18, transparent)',
+                         borderBottom: '1px solid var(--border-color)'
+                     }">
+                    <button class="btn-close position-absolute" style="top:1rem; right:1rem;"
+                            @click="detailTag = null"></button>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
+                             :style="{
+                                 background: detailTag.color || '#6c757d',
+                                 width:'64px', height:'64px',
+                                 borderRadius:'16px',
+                                 color:'#fff', fontSize:'1.6rem'
+                             }">
+                            <i :class="'fa ' + (detailTag.icon || 'fa-tag')"></i>
+                        </div>
+                        <div>
+                            <h5 class="mb-1 fw-bold font-monospace" style="color: var(--text-color)">
+                                [[ detailTag.name ]]
+                            </h5>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <button v-if="familyOf(detailTag)"
+                                        class="btn btn-xs btn-outline-secondary family-chip"
+                                        @click="openDrawer(detailTag); detailTag = null">
+                                    <i class="fas fa-folder me-1"></i>[[ familyOf(detailTag) ]]
+                                </button>
+                                <span class="badge rounded-pill"
+                                      :class="detailTag.visibility === 'public'
+                                          ? 'bg-primary-subtle text-primary'
+                                          : 'bg-secondary-subtle text-secondary'">
+                                    <i :class="detailTag.visibility === 'public' ? 'fas fa-eye me-1' : 'fas fa-eye-slash me-1'"></i>
+                                    [[ detailTag.visibility ]]
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Body -->
+                <div class="p-4">
+                    <div class="mb-4">
+                        <label class="text-uppercase fw-semibold small mb-2 d-block"
+                               style="color: var(--subtle-text-color); letter-spacing:0.05em; font-size:0.7rem">
+                            <i class="fas fa-align-left me-1"></i>Description
+                        </label>
+                        <p class="mb-0" style="color: var(--text-color); line-height:1.6">
+                            [[ detailTag.description || 'No description provided.' ]]
+                        </p>
+                    </div>
+
+                    <table class="detail-table mb-0">
+                        <tbody>
+                            <tr>
+                                <th><i class="fas fa-fingerprint me-2"></i>UUID</th>
+                                <td><code class="font-monospace small">[[ detailTag.uuid ]]</code></td>
+                            </tr>
+                            <tr v-if="detailTag.external_id">
+                                <th><i class="fas fa-link me-2"></i>External ID</th>
+                                <td><code class="font-monospace small">[[ detailTag.external_id ]]</code></td>
+                            </tr>
+                            <tr>
+                                <th><i class="fas fa-clock me-2"></i>Created at</th>
+                                <td><strong class="small">[[ detailTag.created_at ]]</strong></td>
+                            </tr>
+                            <tr v-if="detailTag.updated_at && detailTag.updated_at !== detailTag.created_at">
+                                <th><i class="fas fa-pen me-2"></i>Updated at</th>
+                                <td><strong class="small">[[ detailTag.updated_at ]]</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Footer -->
+                <div class="modal-footer border-0 px-4 pb-3">
+                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-4"
+                            @click="detailTag = null">Close</button>
+                    <button class="btn btn-sm btn-primary rounded-pill px-4"
+                            @click="openEdit(detailTag); detailTag = null">
+                        <i class="fas fa-pen me-1"></i>Edit
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+    <!-- /Detail Modal -->
+
+    <!-- Family Drawer -->
+    <family-drawer
+        :show="drawerOpen"
+        :source="drawerSource"
+        :family="drawerFamily"
+        :csrf-token="csrfToken"
+        :show-namespace="true"
+        @close="drawerOpen = false"
+        @notify="(m, c) => create_message(m, c)"
+        @refresh-main="fetchTags(currentPage)">
+    </family-drawer>
+

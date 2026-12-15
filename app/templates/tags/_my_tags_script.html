@@ -1,0 +1,228 @@
+{# My tags page script, shared by tags/my_tags.html (classic) and v2/tags/my_tags.html (v2) #}
+<script type="module">
+    const { createApp, ref, computed, onMounted, nextTick } = Vue;
+    import { create_message, message_list } from '/static/js/toaster.js';
+    import { getTextColor, mapIcon }        from '/static/js/tags/utils/galaxie.js';
+    import TagBadge       from '/static/js/tags/manage/TagBadge.js';
+    import TagCreateModal from '/static/js/tags/tagCreateModal.js';
+    import TagEditModal   from '/static/js/tags/TagEditModal.js';
+    import FamilyDrawer   from '/static/js/tags/manage/FamilyDrawer.js';
+    import PaginationComponent from '/static/js/rule/paginationComponent.js';
+
+    createApp({
+        delimiters: ['[[', ']]'],
+        components: {
+            'pagination-component': PaginationComponent,
+            TagBadge,
+            'tag-create-modal': TagCreateModal,
+            'tag-edit-modal':   TagEditModal,
+            'family-drawer':    FamilyDrawer,
+        },
+        setup() {
+            const csrfToken = '{{ csrf_token() }}';
+            const detail_page_1_is_loading = ref(false);
+
+            const tags        = ref([]);
+            const totalTags   = ref(0);
+            const totalPages  = ref(1);
+            const currentPage = ref(1);
+            const loading     = ref(false);
+            const selected    = ref([]);
+
+            const search           = ref('');
+            const sortOrder        = ref('desc');
+            const filterVisibility = ref('all');
+            const filterFamily     = ref('all');
+            const perPage          = ref(20);
+            const showAdvanced     = ref(false);
+
+            const activeFilterCount = computed(() => {
+                let n = 0;
+                if (filterVisibility.value !== 'all') n++;
+                if (filterFamily.value !== 'all') n++;
+                if (sortOrder.value !== 'desc') n++;
+                return n;
+            });
+
+            // table columns that can be hidden (v2 page: Columns menu), remembered in this browser
+            const TAG_COLS = [
+                { key: 'namespace',   label: 'Namespace' },
+                { key: 'description', label: 'Description' },
+                { key: 'visibility',  label: 'Visibility' },
+                { key: 'created',     label: 'Created' },
+                { key: 'usage',       label: 'Used by' },
+            ];
+            const COLS_KEY = 'rz_v2_mytags_cols';
+            const COLS_DEFAULT_HIDDEN = ['description', 'created'];
+            let savedCols = null;
+            try { savedCols = JSON.parse(localStorage.getItem(COLS_KEY) || 'null'); } catch (e) { savedCols = null; }
+            const colVisible = Vue.reactive(Object.fromEntries(TAG_COLS.map(c => [c.key,
+                Array.isArray(savedCols) ? savedCols.includes(c.key) : !COLS_DEFAULT_HIDDEN.includes(c.key)])));
+            function toggleCol(key) {
+                colVisible[key] = !colVisible[key];
+                try { localStorage.setItem(COLS_KEY, JSON.stringify(TAG_COLS.filter(c => colVisible[c.key]).map(c => c.key))); } catch (e) {}
+            }
+            function resetCols() {
+                TAG_COLS.forEach(c => { colVisible[c.key] = !COLS_DEFAULT_HIDDEN.includes(c.key); });
+                try { localStorage.removeItem(COLS_KEY); } catch (e) {}
+            }
+
+            const selectedTag = ref(null);
+            const detailTag   = ref(null);
+
+            const drawerOpen   = ref(false);
+            const drawerFamily = ref(null);
+            const drawerSource = ref('Manual');
+
+            function openDrawer(tag) {
+                drawerFamily.value = familyOf(tag);
+                drawerSource.value = tag.source || 'Manual';
+                drawerOpen.value   = true;
+            }
+
+            function familyOf(tag) {
+                if (!tag || !tag.name || !tag.name.includes(':')) return null;
+                if (tag.name.startsWith('misp-galaxy:') && tag.name.includes('='))
+                    return tag.name.split('=')[0];
+                return tag.name.split(':')[0];
+            }
+
+            const visiblePages = computed(() => {
+                const pages = [], total = totalPages.value, cur = currentPage.value;
+                if (total <= 7) { for (let i = 1; i <= total; i++) pages.push(i); }
+                else {
+                    pages.push(1);
+                    if (cur > 3) pages.push('…');
+                    for (let i = Math.max(2, cur - 1); i <= Math.min(total - 1, cur + 1); i++) pages.push(i);
+                    if (cur < total - 2) pages.push('…');
+                    pages.push(total);
+                }
+                return pages;
+            });
+
+            async function fetchTags(page = 1) {
+                loading.value = true;
+                try {
+                    const params = new URLSearchParams({
+                        page,
+                        search:     search.value,
+                        sort_order: sortOrder.value,
+                        visibility: filterVisibility.value,
+                        per_page:   perPage.value,
+                    });
+                    const res  = await fetch('/tags/get_my_tags_paged?' + params);
+                    const data = await res.json();
+                    if (res.ok) {
+                        let list = data.tags;
+                        if (filterFamily.value === 'yes') list = list.filter(t => t.name.includes(':'));
+                        if (filterFamily.value === 'no')  list = list.filter(t => !t.name.includes(':'));
+                        tags.value        = list;
+                        totalTags.value   = data.total_tags;
+                        totalPages.value  = data.total_pages;
+                        currentPage.value = page;
+                    }
+                } finally {
+                    loading.value = false;
+                }
+            }
+
+            function onSearchInput() { if (!search.value.trim()) fetchTags(1); }
+
+            function toggleSelect(id) {
+                const i = selected.value.indexOf(id);
+                if (i >= 0) selected.value.splice(i, 1);
+                else selected.value.push(id);
+            }
+            function toggleAll(checked) {
+                selected.value = checked ? tags.value.map(t => t.id) : [];
+            }
+
+            function openEdit(tag) {
+                selectedTag.value = { ...tag };
+                nextTick(() => {
+                    const el = document.getElementById('edit_tag_modal_');
+                    if (el) bootstrap.Modal.getOrCreateInstance(el).show();
+                });
+            }
+
+            function openDetail(tag) { detailTag.value = { ...tag }; }
+
+            async function confirmDelete(tag) {
+                if (!(await window.rzConfirm(`Are you sure you want to delete "${tag.name}"? This cannot be undone.`))) return;
+                const res  = await fetch('/tags/delete_tag/' + tag.id, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrfToken },
+                });
+                const data = await res.json();
+                create_message(data.message, res.ok ? 'success-subtle' : 'danger-subtle');
+                if (res.ok) fetchTags(currentPage.value);
+            }
+
+            async function bulkDelete() {
+                if (!selected.value.length) return;
+                if (!(await window.rzConfirm(`Are you sure you want to permanently delete ${selected.value.length} tag(s)? This cannot be undone.`))) return;
+                const res = await fetch('/tags/remove_tags_bulk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                    body: JSON.stringify({ ids: selected.value }),
+                });
+                const data = await res.json();
+                create_message(data.message, res.ok ? 'success-subtle' : 'danger-subtle');
+                if (res.ok) { selected.value = []; fetchTags(currentPage.value); }
+            }
+
+            function doExport(list) {
+                const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json' });
+                const url  = URL.createObjectURL(blob);
+                const a    = Object.assign(document.createElement('a'), {
+                    href: url, download: `my_tags_${Date.now()}.json`,
+                });
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+            async function exportSelected() {
+                if (!(await window.rzConfirm(`Export ${selected.value.length} selected tag(s)?`))) return;
+                doExport(tags.value.filter(t => selected.value.includes(t.id)));
+            }
+            async function exportAll() {
+                if (!(await window.rzConfirm(`Export all ${tags.value.length} visible tag(s)?`))) return;
+                doExport(tags.value);
+            }
+
+            function handleTagCreated() {
+                create_message('Tag created!', 'success-subtle');
+                fetchTags(1);
+            }
+            function handleTagUpdated(data) {
+                create_message(data.message || 'Tag updated!', data.type || 'success-subtle');
+                selectedTag.value = null;
+                fetchTags(currentPage.value);
+            }
+            function handleServerMessage(data) {
+                create_message(data.message, data.type || 'warning-subtle');
+            }
+
+            onMounted(async () => {
+                await fetchTags(1);
+                setTimeout(() => detail_page_1_is_loading.value = true, 300);
+            });
+
+            return {
+                csrfToken, detail_page_1_is_loading, message_list, create_message,
+                tags, totalTags, totalPages, currentPage, loading,
+                selected, search, sortOrder, filterVisibility, filterFamily,
+                perPage, showAdvanced, activeFilterCount,
+                visiblePages, selectedTag, detailTag,
+                drawerOpen, drawerFamily, drawerSource,
+                familyOf, openDrawer,
+                fetchTags, onSearchInput,
+                toggleSelect, toggleAll,
+                openEdit, openDetail, confirmDelete, bulkDelete,
+                exportSelected, exportAll,
+                handleTagCreated, handleTagUpdated, handleServerMessage,
+                getTextColor, mapIcon,
+                TAG_COLS, colVisible, toggleCol, resetCols,
+            };
+        }
+    }).mount('#main-container');
+</script>

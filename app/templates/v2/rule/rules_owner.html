@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — My rules (/rule/owner_rules). Shown instead of rule/rules_owner.html in v2 mode (features/ui):
+   same four tabs (My rules, Favorites, Likes, Folders), same lists and actions, the tabs in the page header,
+   the rule lists in the rule index's v2 look (css/v2/rule/rule_list.css), script shared with the classic page. #}
+{% block title %}My Rules — Rulezet{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/notification/notification.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/report-modal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/collection-picker.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/collection/collection.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rules_owner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/collection/collection.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="v2-page v2-page--wide v2-rules v2-owner" id="main-container" v-cloak>
+<div class="v2-ph">
+    <nav aria-label="breadcrumb" class="v2-ph-crumb">
+        <ol class="breadcrumb mb-0" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
+            <li class="breadcrumb-item text-muted">My work</li>
+            <li class="breadcrumb-item active text-muted" aria-current="page">My rules</li>
+        </ol>
+    </nav>
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-user-shield"></i></span>
+        <div>
+            <h1 class="v2-ph-title">My rules</h1>
+            <p class="v2-ph-desc">Your rules, favorites and likes — edit, delete, download or bundle them in bulk, and sort them into your own folders.</p>
+        </div>
+    </div>
+    <nav class="v2-ph-tabs" aria-label="My rules">
+        <a href="?tab=rules" :class="{ 'is-active': activeTab === 'rules' }" @click.prevent="activeTab = 'rules'"><i class="fa-solid fa-user"></i>My rules</a>
+        <a href="?tab=favorites" :class="{ 'is-active': activeTab === 'favorites' }" @click.prevent="activeTab = 'favorites'; favOpened = true"><i class="fa-solid fa-star"></i>Favorites</a>
+        <a href="?tab=likes" :class="{ 'is-active': activeTab === 'likes' }" @click.prevent="activeTab = 'likes'; likesOpened = true"><i class="fa-solid fa-thumbs-up"></i>Likes</a>
+        <a href="?tab=folders" :class="{ 'is-active': activeTab === 'folders' }" @click.prevent="activeTab = 'folders'; foldersOpened = true"><i class="fa-solid fa-folder-tree"></i>Folders</a>
+    </nav>
+</div>
+
+    <!-- My Rules tab -->
+    <div v-show="activeTab === 'rules'">
+        <rule-list
+            :card-chips-max="999" :table-chips-max="6" :chips-add-to-filter="true" :markdown-descriptions="true"
+            :default-hidden-columns="['description', 'editor']"
+                        mode="manage"
+            default-view="card"
+            fetch-url="/rule/data_table"
+            :user-id="currentUserId"
+            :show-status="true"
+            :current-user-id="currentUserId"
+            :current-user-is-admin="isAdmin"
+            :show-create="true"
+            :can-vote="true"
+            :can-favorite="true"
+            :current-user-is-authenticated="true"
+            :csrf-token="csrfToken"
+            @bulk-action="onBulk"
+            :bulk-actions="[
+                { key: 'folder',   label: 'Add to folder', icon: 'fa-folder-plus' },
+                { key: 'workspace', label: 'Add to workspace', icon: 'fa-briefcase' },
+                { key: 'download', label: 'Download',       icon: 'fa-download' },
+                { key: 'bundle',   label: 'Add to bundle',  icon: 'fa-layer-group' },
+                { key: 'delete',   label: 'Delete',         icon: 'fa-trash', variant: 'danger' },
+                { key: 'actions',  label: 'More actions…',  icon: 'fa-list-check' },
+            ]"
+            @create="goToAddRule"
+            @delete="handleDelete">
+        </rule-list>
+    </div>
+
+    <!-- My Favorites tab — lazy: only mounted after first click -->
+    <div v-if="favOpened" v-show="activeTab === 'favorites'">
+        <rule-list
+            :card-chips-max="999" :table-chips-max="6" :chips-add-to-filter="true" :markdown-descriptions="true"
+            :default-hidden-columns="['description', 'editor']"
+                        mode="manage"
+            default-view="card"
+            fetch-url="/rule/data_table_favorites"
+            :current-user-id="currentUserId"
+            :current-user-is-admin="isAdmin"
+            :can-vote="true"
+            :can-favorite="true"
+            :current-user-is-authenticated="true"
+            :csrf-token="csrfToken"
+            @bulk-action="onBulk"
+            :bulk-actions="[
+                { key: 'folder',   label: 'Add to folder', icon: 'fa-folder-plus' },
+                { key: 'workspace', label: 'Add to workspace', icon: 'fa-briefcase' },
+                { key: 'download', label: 'Download',      icon: 'fa-download' },
+                { key: 'bundle',   label: 'Add to bundle', icon: 'fa-layer-group' },
+            ]">
+        </rule-list>
+    </div>
+
+    <!-- My Likes tab — lazy: only mounted after first click -->
+    <div v-if="likesOpened" v-show="activeTab === 'likes'">
+        <rule-list
+            :card-chips-max="999" :table-chips-max="6" :chips-add-to-filter="true" :markdown-descriptions="true"
+            :default-hidden-columns="['description', 'editor']"
+                        :key="'votes-' + voteFilter"
+            :vote-filter="voteFilter" @vote-filter="v => voteFilter = v"
+            mode="manage"
+            default-view="table"
+            :fetch-url="votesFetchUrl"
+            :current-user-id="currentUserId"
+            :current-user-is-admin="isAdmin"
+            :can-vote="true"
+            :can-favorite="true"
+            :current-user-is-authenticated="true"
+            :csrf-token="csrfToken"
+            @bulk-action="onBulk"
+            :bulk-actions="[
+                { key: 'folder',   label: 'Add to folder', icon: 'fa-folder-plus' },
+                { key: 'workspace', label: 'Add to workspace', icon: 'fa-briefcase' },
+                { key: 'download', label: 'Download',      icon: 'fa-download' },
+                { key: 'bundle',   label: 'Add to bundle', icon: 'fa-layer-group' },
+            ]">
+        </rule-list>
+    </div>
+
+    <!-- My Folders tab — lazy -->
+    <div v-if="foldersOpened" v-show="activeTab === 'folders'">
+        <collection-browser :csrf-token="csrfToken"
+                            :initial-folder="{{ (request.args.get('folder') | int(0)) or 'null' }}"
+                            :initial-item="{{ (request.args.get('item') | int(0)) or 'null' }}"
+                            :initial-view="{{ request.args.get('view') | tojson }}"></collection-browser>
+    </div>
+
+    <!-- "Add to folder" bulk action of the lists above -->
+    <collection-picker ref="picker" kind="rule" :object-ids="pickerIds" :csrf-token="csrfToken" :show-button="false"></collection-picker>
+
+</div>
+{% endblock %}
+
+{% block script %}
+{% include 'rule/_rules_owner_script.html' %}
+{% endblock %}

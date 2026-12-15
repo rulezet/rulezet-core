@@ -22,6 +22,9 @@
             <h1 class="v2-ph-title">Formats</h1>
             <p class="v2-ph-desc">Every detection-rule format on Rulezet: what it is for, who maintains it, where its documentation is.</p>
         </div>
+        {# a new format is one class in rulezet-core: its README explains how ("Adding a New Rule Format") #}
+        <a class="v2-ph-new" href="https://github.com/rulezet/rulezet-core#adding-a-new-rule-format" target="_blank" rel="noopener noreferrer"
+           title="How to add a format to Rulezet (rulezet-core on GitHub)"><i class="fa-solid fa-plus"></i>New format</a>
     </div>
 </div>
 
@@ -31,9 +34,6 @@
         <input type="search" id="fmt-search-input" placeholder="Search a format, a category, a maintainer, an extension…" autocomplete="off">
     </div>
     <span class="vf-count"><b>{{ formats|length }}</b> formats</span>
-    {# a new format is one class in rulezet-core: its README explains how ("Adding a New Rule Format") #}
-    <a class="vf-btn vf-btn--primary vf-new" href="https://github.com/rulezet/rulezet-core#adding-a-new-rule-format" target="_blank" rel="noopener noreferrer"
-       title="How to add a format to Rulezet (rulezet-core on GitHub)"><i class="fa-solid fa-plus"></i> New format</a>
 </div>
 
 <div class="vf-list" id="fmt-grid" data-tour="formats-grid">

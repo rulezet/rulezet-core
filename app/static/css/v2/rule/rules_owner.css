@@ -1,0 +1,4 @@
+/* Rulezet v2 — My rules (templates/v2/rule/rules_owner.html). The lists use css/v2/rule/rule_list.css;
+   here only the tabs in the header (the Likes switch is in RuleList, prop voteFilter). */
+.v2-owner .v2-ph-inner { padding-bottom: .4rem; }
+.v2-owner .v2-ph-tabs { margin-top: .4rem; }

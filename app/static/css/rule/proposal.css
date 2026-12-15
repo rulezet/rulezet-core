@@ -369,3 +369,19 @@ mark.prp-highlight {
 .prp-thread-state--accepted { background: rgba(25, 135, 84, .12);  color: #198754; }
 .prp-thread-state--closed   { background: rgba(108, 117, 125, .12); color: var(--subtle-text-color); }
 .prp-graph-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+
+/* row checkboxes: shown on every proposal, greyed out (with a hint on hover) when it cannot be selected */
+.prp-check { display: inline-flex; align-items: center; }
+.prp-check.is-off { cursor: not-allowed; }
+.prp-check .dt-checkbox {
+    appearance: none; -webkit-appearance: none; flex-shrink: 0; margin: 0; width: 18px; height: 18px; display: inline-grid; place-content: center;
+    border: 2px solid #64748b; border-radius: 5px; background: var(--card-bg-color); cursor: pointer; transition: border-color .12s, background .12s;
+}
+.prp-check .dt-checkbox::before { content: ""; width: 10px; height: 10px; transform: scale(0); transition: transform .1s;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); background: #fff; }
+.prp-check .dt-checkbox:checked { background: #1d4ed8; border-color: #1d4ed8; }
+.prp-check .dt-checkbox:checked::before { transform: scale(1); }
+.prp-check .dt-checkbox:hover { border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, .12); }
+.prp-check.is-off .dt-checkbox { pointer-events: none; border: 2px dashed #a3adbd; background: var(--light-bg-color); }
+html[data-bs-theme="dark"] .prp-check .dt-checkbox { border-color: #94a3b8; }
+html[data-bs-theme="dark"] .prp-check.is-off .dt-checkbox { border-color: #475569; }

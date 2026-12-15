@@ -29,6 +29,7 @@
  *   initialPerPage      Number                                 default:12
  *   hiddenFilters       Array    field keys to hide            default:[]
  *   initialFilters      Object   pre-filled filter values      default:{}
+ *   voteFilter          String   'up' | 'down' | 'both': Liked / Disliked / Both switch in the toolbar (emits vote-filter)   default:null
  *   ids                 String|Array  pin listing to an explicit, fixed set of rule ids  default:null
  *   hasCveOnly          Boolean  pin listing to rules with a CVE (also read from ?has_cve=true)  default:false
  *   initialSort         String   default sort column when no ?sort in URL    default:''
@@ -73,7 +74,9 @@ import { mapIcon, getTextColor } from '/static/js/tags/utils/galaxie.js'
 import AttackDisplayList        from '/static/js/attack/attackDisplayList.js'
 import YaraMatchDetail           from '/static/js/rule_tester/YaraMatchDetail.js'
 import { repoTreeUrl as gitTreeUrl, repoBlobUrl as gitBlobUrl } from '/static/js/components/git-links.js'
-import FormatChip                from '/static/js/rule/formatChip.js'
+import FormatChip, { formatLook } from '/static/js/rule/formatChip.js'
+import CollectionPicker          from '/static/js/components/CollectionPicker.js'
+import WorkspacePicker           from '/static/js/components/WorkspacePicker.js'
 import { MASCOT_ENABLED }       from '/static/js/components/mascot.js'
 
 // Organisation badge (CIRCL by default): its repositories and members, fetched once per page
@@ -115,6 +118,8 @@ export default {
         AttackDisplayList,
         YaraMatchDetail,
         FormatChip,
+        CollectionPicker,
+        WorkspacePicker,
     },
 
     props: {
@@ -162,6 +167,8 @@ export default {
         initialPerPage:     { type: Number,           default: 12 },
         hiddenFilters:      { type: Array,            default: () => [] },
         initialFilters:     { type: Object,           default: () => ({}) },
+        // 'up' | 'down' | 'both': shows the Liked / Disliked / Both switch in the toolbar (emits vote-filter)
+        voteFilter:         { type: String,           default: null },
         csrfToken:          { type: String,           default: '' },
         currentUserIsAuthenticated: { type: Boolean,  default: false },
         // "Alert me for this search" link under the filters (read mode, logged in).
@@ -266,7 +273,7 @@ export default {
         showConfirmButton:  { type: Boolean,             default: true },
     },
 
-    emits: ['create', 'edit', 'delete', 'vote', 'favorite', 'bulk-action', 'send', 'toggle-select', 'rule-drag-start', 'rule-drag-end', 'status-change', 'row-action'],
+    emits: ['create', 'edit', 'delete', 'vote', 'favorite', 'bulk-action', 'send', 'toggle-select', 'rule-drag-start', 'rule-drag-end', 'status-change', 'row-action', 'vote-filter'],
 
     // 'ruleType'/'onFilterChange' let a parent page drive the format filter
     // from outside (e.g. clicking a "12 YARA rules" stat elsewhere on the
@@ -360,6 +367,19 @@ export default {
                         </button>
                     </div>
                 </template>
+
+                <!-- opt-in (prop voteFilter): Liked / Disliked / Both switch, for a list of the user's votes (My rules → Likes) -->
+                <div v-if="voteFilter" class="rl-seg" role="group" aria-label="Which votes">
+                    <button type="button" :class="{ on: voteFilter === 'up' }" @click="voteFilter !== 'up' && $emit('vote-filter', 'up')">
+                        <i class="fa-solid fa-thumbs-up"></i> Liked
+                    </button>
+                    <button type="button" :class="{ on: voteFilter === 'down' }" @click="voteFilter !== 'down' && $emit('vote-filter', 'down')">
+                        <i class="fa-solid fa-thumbs-down"></i> Disliked
+                    </button>
+                    <button type="button" :class="{ on: voteFilter === 'both' }" @click="voteFilter !== 'both' && $emit('vote-filter', 'both')">
+                        <i class="fa-solid fa-list"></i> Both
+                    </button>
+                </div>
 
                 <span class="rl-qcount" :style="{ visibility: loading ? 'hidden' : null }"><!-- always there, hidden while loading: the controls never jump -->
                     <strong>{{ Number(total || 0).toLocaleString("en-US") }}</strong> rule<span v-if="total !== 1">s</span>
@@ -495,6 +515,14 @@ export default {
             <button type="button" class="rl-fchips__clear" @click="resetFilters">
                 <i class="fa-solid fa-rotate-left"></i> Clear all
             </button>
+            <!-- select / manage modes: the selection = every rule these filters match (follows them while set) -->
+            <button v-if="isSelectable && selectableTotal > 0" type="button" class="rl-fchips__select"
+                    :class="{ 'is-on': allPagesSelected }" @click="allPagesSelected ? clearSelection() : selectAllPages()"
+                    :title="allPagesSelected ? 'Clear the selection' : 'Select every rule these filters match, on every page'">
+                <i :class="allPagesSelected ? 'fa-solid fa-square-check' : 'fa-regular fa-square-check'"></i>
+                <template v-if="allPagesSelected">{{ Number(selectableTotal).toLocaleString('en-US') }} matching rules selected</template>
+                <template v-else>Select the {{ Number(selectableTotal).toLocaleString('en-US') }} matching rules</template>
+            </button>
         </div>
         </div>
 
@@ -532,6 +560,17 @@ export default {
                 </rule-export-action>
             </div>
         </template>
+        <!-- the same Export / Bundle window, without its button, for the bulk "Download" / "Add to bundle" of
+             picked rules when the filter row above is not shown (no filter active, or no filter panel) -->
+        <rule-export-action v-if="!(showFilters && showExport && hasActiveFilters) && (selectedIds.size || allPagesSelected)"
+            :show-button="false"
+            :search-query="search" :sort-by="sortKey" :rule-type="ruleType"
+            :selected-sources="selectedSources" :selected-vulnerabilities="selectedVulns"
+            :selected-licenses="selectedLicenses" :selected-tags="selectedTags"
+            :total-rules="exportTotalRules" :rule-ids="exportRuleIds" :filter-query="exportFilterQuery"
+            :csrf-token="csrfToken" :current-user-is-authenticated="currentUserIsAuthenticated ? 'True' : 'False'"
+            :start-view="exportActionView" modal-id="rl-export-modal">
+        </rule-export-action>
 
         <!-- ── "Alert me" — turn the current filters into a saved alert ── -->
         <div v-if="showAlertButton && currentUserIsAuthenticated && mode === 'read' && alertUrl
@@ -558,34 +597,82 @@ export default {
         </div>
 
         <!-- ── Selected rules panel ── -->
-        <div v-if="!allPagesSelected && selectedRulesList.length" class="rl-picked-panel">
+        <!-- (rl-picked-panel--all: every page selected, manage mode — hidden in the classic interface, where the
+             bottom bar carries the actions; the v2 one keeps this panel stuck at the top with the actions in it) -->
+        <div v-if="(!allPagesSelected && selectedRulesList.length) || (isSelectable && allPagesSelected)" class="rl-picked-panel"
+             :class="{ 'rl-picked-panel--all': allPagesSelected, 'rl-picked-panel--manage': mode === 'manage' }">
             <div class="rl-picked-header">
                 <span class="rl-picked-title">
                     <i class="fas fa-check-square me-1"></i>
-                    {{ selectedRulesList.length }} rule{{ selectedRulesList.length !== 1 ? 's' : '' }} selected
+                    {{ allPagesSelected ? selectionCount : selectedRulesList.length }} rule{{ (allPagesSelected ? selectionCount : selectedRulesList.length) !== 1 ? 's' : '' }} selected
                 </span>
+                <!-- v2 interface only (hidden in the classic one, shown by css/v2/rule/rule_list.css instead of the
+                     bottom bar): the bulk actions of manage mode, at the top -->
+                <div v-if="showBulkBar" class="rl-picked-bulk d-none">
+                    <button v-if="!allPagesSelected && selectableTotal > selectionCount" type="button" class="rl-picked-selall" @click="selectAllPages">
+                        Select all {{ selectableTotal }}
+                    </button>
+                    <button v-for="action in bulkActions" :key="action.key" type="button" class="rl-picked-act"
+                            :class="{ 'rl-picked-act--danger': action.variant === 'danger' }" @click="emitBulkAction(action.key)">
+                        <i :class="'fa-solid ' + action.icon"></i>{{ action.label }}
+                    </button>
+                </div>
+                <!-- mode="select": what can be done with the picked rules, right here -->
+                <div v-if="mode === 'select' && currentUserIsAuthenticated" class="rl-picked-actions">
+                    <button type="button" class="rl-picked-act" @click="emitBulkAction('download')"><i class="fa-solid fa-download"></i>Download</button>
+                    <button type="button" class="rl-picked-act" @click="emitBulkAction('bundle')"><i class="fa-solid fa-layer-group"></i>Add to bundle</button>
+                    <template v-if="currentUserIsAuthenticated">
+                        <button type="button" class="rl-picked-act" @click="openPickerFor(Array.from(selectedIds), 'folder')"><i class="fa-solid fa-folder-plus"></i>Add to folder</button>
+                        <button type="button" class="rl-picked-act" @click="openPickerFor(Array.from(selectedIds), 'workspace')"><i class="fa-solid fa-briefcase"></i>Add to workspace</button>
+                    </template>
+                </div>
                 <button class="rl-picked-clear" @click="clearSelection">
                     <i class="fas fa-xmark me-1"></i>Clear all
                 </button>
             </div>
-            <div class="rl-picked-chips">
-                <span v-for="rule in showAllPicked ? selectedRulesList : selectedRulesList.slice(0, 8)"
-                      :key="rule.id" class="rl-picked-chip">
-                    <span v-if="rule.format" class="rl-picked-chip-fmt">{{ rule.format.toUpperCase() }}</span>
-                    <span class="rl-picked-chip-title">{{ rule.title }}</span>
-                    <button class="rl-picked-chip-rm" @click="removeFromSelection(rule.id)" title="Remove">
-                        <i class="fas fa-xmark"></i>
-                    </button>
+            <!-- more than 50: one line per format (logo, name, count) instead of every chip; the full list
+                 only on demand, in a box that scrolls -->
+            <!-- "all matching" selection: which filters it is made of (it follows them) -->
+            <div v-if="allPagesSelected" class="rl-picked-filters">
+                <span class="rl-picked-filters__label">Every rule matching</span>
+                <template v-if="filterSummary.length">
+                    <span v-for="c in filterSummary" :key="c.key" class="rl-picked-filter">
+                        <b>{{ c.label }}</b> {{ c.values.length ? c.values.map(v => v.label).join(', ') : 'set' }}
+                    </span>
+                </template>
+                <span v-else-if="search && search.trim()" class="rl-picked-filter"><b>Search</b> {{ search.trim() }}</span>
+                <span v-else class="rl-picked-filter rl-picked-filter--none">no filter — the whole list</span>
+                <span v-if="filterSummary.length && search && search.trim()" class="rl-picked-filter"><b>Search</b> {{ search.trim() }}</span>
+            </div>
+            <div v-else-if="selectedRulesList.length > 50 && !showAllPicked" class="rl-picked-chips">
+                <span v-for="g in pickedByFormat" :key="g.format" class="rl-picked-chip rl-picked-chip--group" :style="{ '--fmt': fmtLook(g.format).color }">
+                    <img v-if="fmtLook(g.format).logo" :src="fmtLook(g.format).logo" alt="" class="rl-picked-chip-logo">
+                    <span class="rl-picked-chip-fmt">{{ fmtLook(g.format).title }}</span>
+                    <span class="rl-picked-chip-n">{{ g.count }}</span>
                 </span>
-                <button v-if="selectedRulesList.length > 8 && !showAllPicked"
+                <button class="rl-picked-more" @click="showAllPicked = true">Show the {{ selectedRulesList.length }} rules</button>
+            </div>
+            <template v-else-if="!allPagesSelected">
+                <div class="rl-picked-chips" :class="{ 'rl-picked-chips--all': showAllPicked && selectedRulesList.length > 12 }">
+                    <span v-for="rule in showAllPicked ? selectedRulesList : selectedRulesList.slice(0, 12)"
+                          :key="rule.id" class="rl-picked-chip" :style="{ '--fmt': fmtLook(rule.format).color }" :title="rule.title">
+                        <img v-if="rule.format && fmtLook(rule.format).logo" :src="fmtLook(rule.format).logo" alt="" class="rl-picked-chip-logo">
+                        <span v-if="rule.format" class="rl-picked-chip-fmt">{{ fmtLook(rule.format).title }}</span>
+                        <span class="rl-picked-chip-title">{{ rule.title }}</span>
+                        <button class="rl-picked-chip-rm" @click="removeFromSelection(rule.id)" title="Remove">
+                            <i class="fas fa-xmark"></i>
+                        </button>
+                    </span>
+                </div>
+                <button v-if="selectedRulesList.length > 12 && !showAllPicked"
                         class="rl-picked-more" @click="showAllPicked = true">
-                    +{{ selectedRulesList.length - 8 }} more
+                    +{{ selectedRulesList.length - 12 }} more
                 </button>
-                <button v-if="showAllPicked && selectedRulesList.length > 8"
+                <button v-if="showAllPicked && selectedRulesList.length > 12"
                         class="rl-picked-more" @click="showAllPicked = false">
                     Show less
                 </button>
-            </div>
+            </template>
         </div>
 
         <!-- ── Loading ── -->
@@ -1122,6 +1209,10 @@ export default {
                                             <i class="fa-star me-2" :class="rule.is_favorited ? 'fas text-warning' : 'far text-muted'"></i>{{ rule.is_favorited ? 'Remove from favorites' : 'Add to favorites' }}
                                         </button>
                                     </li>
+                                    <template v-if="currentUserIsAuthenticated">
+                                        <li><button class="dropdown-item rounded-2" @click="openFolderPicker(rule)"><i class="fa-solid fa-folder-plus me-2 text-muted"></i>Add to folder</button></li>
+                                        <li><button class="dropdown-item rounded-2" @click="openWorkspacePicker(rule)"><i class="fa-solid fa-briefcase me-2 text-muted"></i>Add to workspace</button></li>
+                                    </template>
                                     <li v-for="act in extraRowActions" :key="act.key">
                                         <button class="dropdown-item rounded-2" @click="$emit('row-action', { action: act.key, rule })">
                                             <i :class="act.icon + ' me-2 text-primary'"></i>{{ act.label }}
@@ -1557,6 +1648,10 @@ export default {
                                                class="rl-action-item">
                                                 <i class="fas fa-eye"></i> View
                                             </a>
+                                            <template v-if="currentUserIsAuthenticated">
+                                                <button class="rl-action-item" @click.stop="openFolderPicker(rule)"><i class="fa-solid fa-folder-plus"></i> Add to folder</button>
+                                                <button class="rl-action-item" @click.stop="openWorkspacePicker(rule)"><i class="fa-solid fa-briefcase"></i> Add to workspace</button>
+                                            </template>
                                             <button v-if="currentUserIsAdmin" class="rl-action-item" @click.stop="createIssue(rule)"
                                                     title="A Markdown report of this rule (evaluation, errors) to post as an issue on its repository">
                                                 <i class="fa-solid fa-file-lines"></i> Create a report
@@ -1837,6 +1932,37 @@ export default {
                 <span class="rl-bulk-count">
                     {{ selectionCount }} {{ selectionCount === 1 ? 'rule' : 'rules' }} selected
                 </span>
+                <!-- v2 interface only (hidden in the classic one, shown by css/v2/rule/rule_list.css): the selected
+                     rules, compact — the count with the formats' logos; a click opens the list just above the bar -->
+                <div class="rl-bulk-picked d-none">
+                    <button type="button" class="rl-bulk-picked__btn" @click="bulkListOpen = !bulkListOpen" :aria-expanded="bulkListOpen"
+                            title="Show the selected rules">
+                        <span class="rl-bulk-picked__logos">
+                            <template v-for="g in pickedByFormat.slice(0, 4)" :key="g.format">
+                                <img v-if="fmtLook(g.format).logo" :src="fmtLook(g.format).logo" alt="" :title="fmtLook(g.format).title + ' ' + g.count">
+                                <i v-else class="fa-solid fa-file-code" :style="{ color: fmtLook(g.format).color }"></i>
+                            </template>
+                        </span>
+                        <b>{{ Number(selectionCount).toLocaleString('en-US') }}</b> selected
+                        <i class="fa-solid fa-chevron-up rl-bulk-picked__chev" :class="{ 'is-open': bulkListOpen }"></i>
+                    </button>
+                    <div v-if="bulkListOpen" class="rl-bulk-pop">
+                        <div v-if="allPagesSelected" class="rl-bulk-pop__all">
+                            Every rule matching
+                            <span v-for="c in filterSummary" :key="c.key" class="rl-bulk-pop__f"><b>{{ c.label }}</b> {{ c.values.map(v => v.label).join(', ') }}</span>
+                            <span v-if="search && search.trim()" class="rl-bulk-pop__f"><b>Search</b> {{ search.trim() }}</span>
+                            <span v-if="!filterSummary.length && !(search && search.trim())" class="rl-bulk-pop__f">the whole list</span>
+                        </div>
+                        <template v-else>
+                            <div v-for="rule in selectedRulesList.slice(0, 200)" :key="rule.id" class="rl-bulk-pop__row">
+                                <img v-if="rule.format && fmtLook(rule.format).logo" :src="fmtLook(rule.format).logo" alt="" class="rl-bulk-pop__logo">
+                                <span class="rl-bulk-pop__title" :title="rule.title">{{ rule.title }}</span>
+                                <button type="button" class="rl-bulk-pop__x" @click="removeFromSelection(rule.id)" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                            <div v-if="selectedRulesList.length > 200" class="rl-bulk-pop__more">+{{ selectedRulesList.length - 200 }} more</div>
+                        </template>
+                    </div>
+                </div>
                 <!-- Only what's checked on THIS page is selected until this is
                      clicked — right here, next to the action buttons, so it's
                      impossible to miss and act on "25 selected" while meaning
@@ -1854,11 +1980,16 @@ export default {
                         {{ action.label }}
                     </button>
                 </div>
-                <button class="rl-bulk-clear" @click="clearSelection">
+                <button class="rl-bulk-clear" @click="clearSelection" title="Clear the selection" aria-label="Clear the selection">
                     <i class="fas fa-xmark"></i> Clear
                 </button>
             </div>
         </transition>
+
+        <!-- "Add to folder" / "Add to workspace" of a rule's ⋮ menu: one dialog of each for the whole list,
+             mounted on first use (they fetch only when opened) -->
+        <collection-picker v-if="pickersUsed" ref="folderPicker" kind="rule" :object-ids="pickRuleIds" :csrf-token="csrfToken" :show-button="false"></collection-picker>
+        <workspace-picker v-if="pickersUsed" ref="workspacePicker" :rule-ids="pickRuleIds" :csrf-token="csrfToken" :show-button="false"></workspace-picker>
 
     </div>
     `,
@@ -2104,6 +2235,9 @@ export default {
 
         // ── Selection ─────────────────────────────────────────────────────
         const selectedIds       = reactive(new Set())
+        const bulkListOpen      = ref(false)   // v2 bottom bar: the compact list of the selected rules
+        // ids of an 'all matching' selection, resolved when an action is run on it
+        const resolvedAllIds = ref(null)
         const selectedRulesMap  = reactive(new Map()) // id → {id, title, format}
         const showAllPicked     = ref(false)
         const allPagesSelected = ref(false)
@@ -2499,6 +2633,22 @@ export default {
 
         const exportFilterQuery = computed(() => buildFilterParams().toString())
 
+        // every rule id the current filters match (?ids_only=1 of the list endpoint) — turns an "all matching"
+        // selection into ids for actions that need them (More actions…, Add to folder / workspace)
+        async function allMatchingIds() {
+            const params = buildFilterParams()
+            params.set('ids_only', '1')
+            const sep = props.fetchUrl.includes('?') ? '&' : '?'
+            try {
+                const res = await fetch(`${props.fetchUrl}${sep}${params}`)
+                if (!res.ok) return null
+                const d = await res.json()
+                if (!Array.isArray(d.ids)) return null
+                if (d.truncated) create_message(`Only the first ${d.ids.length.toLocaleString('en-US')} rules are taken.`, 'warning')
+                return d.ids
+            } catch (e) { return null }
+        }
+
         async function fetchData() {
             const mySeq = ++fetchSeq
             loading.value = true
@@ -2659,6 +2809,37 @@ export default {
             })
         }
 
+        // ⋮ menu → "Add to folder" / "Add to workspace" (CollectionPicker / WorkspacePicker, opened through a ref)
+        const pickersUsed     = ref(false)
+        const pickRuleIds     = ref([])
+        const folderPicker    = ref(null)
+        const workspacePicker = ref(null)
+        function _pickerCss() {
+            // their dialog chrome (.cp-*), loaded only when first needed — most pages of the list never use it
+            if (document.querySelector('link[data-cp-css]') || [...document.styleSheets].some(x => (x.href || '').includes('collection-picker.css'))) return
+            const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.cpCss = '1'
+            l.href = '/static/css/components/collection-picker.css'; document.head.appendChild(l)
+        }
+        async function openPickerFor(ids, which) {
+            if (!ids.length) return
+            _pickerCss()
+            pickRuleIds.value = ids
+            pickersUsed.value = true
+            await nextTick()
+            const p = which === 'folder' ? folderPicker.value : workspacePicker.value
+            if (p) p.open()
+        }
+        async function _openPicker(rule, which) {
+            _pickerCss()
+            pickRuleIds.value = [rule.id]
+            pickersUsed.value = true
+            await nextTick()
+            const p = which === 'folder' ? folderPicker.value : workspacePicker.value
+            if (p) p.open()
+        }
+        const openFolderPicker    = rule => _openPicker(rule, 'folder')
+        const openWorkspacePicker = rule => _openPicker(rule, 'workspace')
+
         function filterByFormat(fmt) {
             if (!fmt || ruleType.value === fmt) return
             ruleType.value = fmt
@@ -2669,6 +2850,7 @@ export default {
             page.value = 1
             // only reset "select all pages" — individual picks survive the filter change
             allPagesSelected.value = false
+            resolvedAllIds.value = null
             fetchData()
         }
 
@@ -2830,9 +3012,18 @@ export default {
             selectedRulesMap.clear()
             allPagesSelected.value = false
             showAllPicked.value = false
+            resolvedAllIds.value = null
+            bulkListOpen.value = false
         }
 
         const selectedRulesList = computed(() => [...selectedRulesMap.values()])
+        // the picked rules counted per format (shown instead of the chips past 50)
+        const pickedByFormat = computed(() => {
+            const n = new Map()
+            for (const r of selectedRulesList.value) { const f = r.format || '?'; n.set(f, (n.get(f) || 0) + 1) }
+            return [...n].map(([format, count]) => ({ format, count })).sort((x, y) => y.count - x.count)
+        })
+        const fmtLook = f => formatLook(f)
 
         // What "select all" actually means — every OTHER RuleList consumer
         // has nothing to exclude, so this is just `total` there.
@@ -2953,6 +3144,8 @@ export default {
                 create_message('Select specific rules to delete (ALL not supported here).', 'warning')
                 return
             }
+            if (ids.length > 1 && window.rzConfirm
+                && !(await window.rzConfirm(`Delete ${ids.length.toLocaleString('en-US')} rules? They go to the trash.`))) return
             try {
                 const res  = await fetch('/rule/delete_rule_list', {
                     method:  'POST',
@@ -2967,14 +3160,28 @@ export default {
             }
         }
 
-        function emitBulkAction(action) {
-            const ids   = allPagesSelected.value ? 'ALL' : Array.from(selectedIds)
+        async function emitBulkAction(action) {
+            let ids   = allPagesSelected.value ? 'ALL' : Array.from(selectedIds)
+            // these need the rules themselves: an "all matching" selection is resolved to its ids first
+            // (download / bundle too: the export window would otherwise rebuild the set from the generic
+            // rule filters, wrong for a favorites / votes list; delete: only ever on explicit ids)
+            if (ids === 'ALL' && ['actions', 'folder', 'workspace', 'download', 'bundle', 'export', 'delete'].includes(action)) {
+                const all = await allMatchingIds()
+                if (!all) { create_message('Could not read the matching rules.', 'danger'); return }
+                if (!all.length) { create_message('No rule matches these filters.', 'warning'); return }
+                ids = all
+                resolvedAllIds.value = all
+            }
             const count = selectionCount.value
 
             if (action === 'delete') {
                 _bulkDelete(ids)
             } else if (action === 'download') {
                 _openExportModal('download')
+            } else if (action === 'workspace') {
+                // "Add to workspace": WorkspacePicker on the picked rules (needs explicit ids)
+                if (ids === 'ALL') { create_message('Select the rules to put in a workspace.', 'warning'); return }
+                openPickerFor(ids, 'workspace')
             } else if (action === 'bundle' || action === 'export') {
                 _openExportModal(action === 'bundle' ? 'bundle' : 'main')
             } else {
@@ -3246,7 +3453,7 @@ export default {
         //   - null → filter-based export (all pages selected, or filters active but no manual pick)
         //   - array → export exactly those IDs
         const exportRuleIds = computed(() => {
-            if (allPagesSelected.value) return null
+            if (allPagesSelected.value) return resolvedAllIds.value
             if (selectedIds.size > 0) return [...selectedIds]
             return null
         })
@@ -3324,12 +3531,13 @@ export default {
             selectedIds, allPagesSelected, isSelectable, pageSelectableItems, selectableTotal,
             allOnPageSelected, someOnPageSelected,
             selectionCount, showSelectBanner, showBulkBar,
-            selectedRulesList, showAllPicked, removeFromSelection,
+            selectedRulesList, pickedByFormat, fmtLook, bulkListOpen, showAllPicked, removeFromSelection,
             // Computed
             numericUserId, numericCurrentUserId, tableColspan, footerInfo,
             // Methods
             isOwner, isFilterHidden, rlRiskTextColor, rlRiskTitle, binaryBadgeStyle, isResolved,
             riskFilter, selectedBinaries, toggleBinary, pendingOnly, resolvedOnly, setPendingOnly, setResolvedOnly,
+            pickersUsed, pickRuleIds, folderPicker, workspacePicker, openFolderPicker, openWorkspacePicker, openPickerFor,
             fetchData, onFilterChange, filterByFormat, resetFilters, addToFilter, onCardChipClick, chipMenu, runChipMenuItem,
             filterBrowser, browserKinds, browserValue, browserCount, onBrowserApply, openFilterBrowser, filterSummary, removeFilter,
             removeFilterValue, stickyTop, mapIcon, getTextColor,

@@ -1,0 +1,87 @@
+{# The Vue app of the workspaces page — shared by workspace/my_rules.html and v2/workspace/my_rules.html. #}
+<script type="module">
+    const { createApp, ref, computed, watch, onMounted } = Vue
+    import WorkspaceCreateModal from '/static/js/components/WorkspaceCreateModal.js'
+    import { create_message } from '/static/js/toaster.js'
+{% if ui_mode == 'v2' %}
+    import WorkspaceCard from '/static/js/workspace/WorkspaceCard.js'   // v2 interface only
+    const V2_COMPONENTS = { WorkspaceCard }
+{% else %}
+    const V2_COMPONENTS = {}
+{% endif %}
+
+    const csrfToken = '{{ csrf_token() }}'
+
+    createApp({
+        delimiters: ['[[', ']]'],
+        components: { 'workspace-create-modal': WorkspaceCreateModal, ...V2_COMPONENTS },
+        setup() {
+            const workspaces = ref([])
+            const showAll    = ref(false)
+            const createModal = ref(null)
+            const loaded      = ref(false)
+
+            // search + sort (the v2 page's toolbar)
+            const search = ref('')
+            const sortBy = ref('updated')
+            const SORTS  = {
+                updated: (a, b) => (b.updated_at || b.created_at || '').localeCompare(a.updated_at || a.created_at || ''),
+                name:    (a, b) => (a.name || '').localeCompare(b.name || ''),
+                rules:   (a, b) => (b.rule_count || 0) - (a.rule_count || 0),
+            }
+            const filteredWorkspaces = computed(() => {
+                const q = search.value.trim().toLowerCase()
+                return workspaces.value
+                    .filter(w => !q || (w.name || '').toLowerCase().includes(q) || (w.description || '').toLowerCase().includes(q)
+                                    || (w.owner_name || '').toLowerCase().includes(q))
+                    .slice().sort(SORTS[sortBy.value] || SORTS.updated)
+            })
+
+            async function loadWorkspaces() {
+                try {
+                    const url = showAll.value ? '/workspace/list?scope=all' : '/workspace/list'
+                    const res = await fetch(url)
+                    workspaces.value = await res.json()
+                } catch {
+                    create_message('Failed to load workspaces', 'danger')
+                } finally {
+                    loaded.value = true
+                }
+            }
+
+            watch(showAll, loadWorkspaces)
+
+            function goToWorkspace(ws) {
+                window.location.href = `/workspace/${ws.uuid}`
+            }
+
+            function openCreateModal() { createModal.value?.open() }
+
+            async function deleteWorkspace(ws) {
+                if (!(await window.rzConfirm(`Delete workspace "${ws.name}"?\n\nRules will not be deleted.`))) return
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const res = await fetch(`/workspace/${ws.uuid}`, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRFToken': csrf },
+                    })
+                    if ((await res.json()).success) {
+                        workspaces.value = workspaces.value.filter(w => w.uuid !== ws.uuid)
+                        create_message('Workspace deleted', 'success')
+                    }
+                } catch {
+                    create_message('Failed to delete workspace', 'danger')
+                }
+            }
+
+            onMounted(async () => {
+                await loadWorkspaces()
+            })
+
+            return {
+                workspaces, showAll, createModal, loaded, search, sortBy, filteredWorkspaces,
+                goToWorkspace, openCreateModal, deleteWorkspace,
+            }
+        }
+    }).mount('#ws-app')
+</script>

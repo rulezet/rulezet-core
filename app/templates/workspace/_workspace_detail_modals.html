@@ -1,0 +1,430 @@
+{# The windows of a workspace page (edit metadata, add bundles, export as bundle, file name, edit workspace,
+   quick edit, add rules) — shared by workspace/workspace_detail.html and v2/workspace/workspace_detail.html,
+   inside #ws-detail-app (state from _workspace_detail_script.html). #}
+    <!-- ── Meta Edit Modal ─────────────────────────────── -->
+    <div class="modal fade" id="metaEditModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:16px;background:var(--card-bg-color);overflow:visible;">
+                <div class="modal-header border-0 px-4 pt-4 pb-2">
+                    <h5 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0">
+                        <i class="fa-solid fa-pen-to-square text-primary"></i>
+                        Edit Workspace Metadata
+                    </h5>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4 py-3 d-flex flex-column gap-4" style="overflow:visible;">
+                    <!-- Tags -->
+                    <div>
+                        <tag-input v-model="metaForm.tags" label="Tags" :user-id="currentUserId"></tag-input>
+                    </div>
+                    <!-- CVEs via VulnerabilityInput -->
+                    <div>
+                        <vulnerability-input v-model="metaForm.vulns" target-type="workspace"
+                            label="Vulnerabilities (CVE, GHSA…)">
+                        </vulnerability-input>
+                    </div>
+                    <!-- ATT&CK — last so dropdown opens downward with room -->
+                    <div style="min-height:300px;">
+                        <attack-input v-model="metaForm.attacks" label="ATT&CK Techniques" :csrf-token="csrfToken"></attack-input>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+                    <button class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button class="btn btn-primary rounded-pill px-5 fw-semibold" @click="saveMetaEdit">
+                        <i class="fa-solid fa-floppy-disk me-2"></i>Save
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── ADD BUNDLES MODAL ────────────────────────────── -->
+    <!-- Collect existing bundles (own or community) into the workspace —
+         independent of the workspace's rules. -->
+    <div class="modal fade" id="addBundlesModal" tabindex="-1" aria-hidden="true" style="z-index:2000;">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:20px;">
+                <div class="modal-header border-0 pb-0 pt-4 px-4">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm bg-primary"
+                             style="width:52px;height:52px;color:white;flex-shrink:0;">
+                            <i class="fa-solid fa-boxes-stacked" style="font-size:1.3rem;"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0">Add Bundles</h5>
+                            <p class="text-muted small mb-0">Collect bundles into “[[ wsNameShort ]]”</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <div class="wd-bundle-search flex-grow-1">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="search" v-model="bundlePicker.search" placeholder="Search bundles by name or description…">
+                        </div>
+                        <div class="wd-bundle-filter">
+                            <button type="button" :class="{ active: bundlePicker.scope === 'all' }" @click="bundlePicker.scope = 'all'">All</button>
+                            <button type="button" :class="{ active: bundlePicker.scope === 'mine' }" @click="bundlePicker.scope = 'mine'">Mine</button>
+                        </div>
+                    </div>
+
+                    <div v-if="bundlePicker.loading" class="text-center py-5 text-muted">
+                        <i class="fa-solid fa-circle-notch fa-spin me-2"></i>Loading bundles…
+                    </div>
+                    <div v-else-if="bundlePicker.items.length === 0" class="wd-empty-state">
+                        <i class="fa-solid fa-box-open"></i>
+                        <p>No bundle found.</p>
+                    </div>
+                    <div v-else class="d-flex flex-column gap-2">
+                        <label v-for="b in bundlePicker.items" :key="b.id" class="wd-bundle-pick"
+                               :class="{ 'is-selected': bundlePicker.selected.has(b.id), 'is-added': associatedBundleIds.has(b.id) }">
+                            <input type="checkbox" class="form-check-input mt-0"
+                                   :disabled="associatedBundleIds.has(b.id)"
+                                   :checked="associatedBundleIds.has(b.id) || bundlePicker.selected.has(b.id)"
+                                   @change="toggleBundlePick(b.id)">
+                            <div class="wd-bundle-card__icon wd-bundle-card__icon--sm"><i class="fa-solid fa-layer-group"></i></div>
+                            <div class="wd-bundle-pick__body">
+                                <div class="d-flex align-items-center gap-2" style="min-width:0;">
+                                    <span class="fw-semibold text-truncate" style="color:var(--text-color);">[[ b.name ]]</span>
+                                    <i v-if="!b.access" class="fa-solid fa-lock small" style="color:var(--subtle-text-color);" title="Private"></i>
+                                    <i v-if="b.is_verified" class="fa-solid fa-circle-check small text-primary" title="Verified"></i>
+                                </div>
+                                <div class="small text-truncate" style="color:var(--subtle-text-color);">
+                                    [[ b.user_id === currentUserId ? 'You' : (b.user_name || b.author) ]] · [[ b.number_of_rules ]] rules
+                                </div>
+                                <div v-if="b.description" class="wd-bundle-pick__desc" :title="b.description">[[ b.description ]]</div>
+                            </div>
+                            <span v-if="associatedBundleIds.has(b.id)" class="wd-bundle-chip wd-bundle-chip--export flex-shrink-0">
+                                <i class="fa-solid fa-check"></i>In workspace
+                            </span>
+                        </label>
+                    </div>
+
+                    <pagination-component v-if="bundlePicker.totalPages > 1"
+                        :current-page="bundlePicker.page"
+                        :total-pages="bundlePicker.totalPages"
+                        @change-page="p => bundlePicker.page = p">
+                    </pagination-component>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-0">
+                    <span class="small text-muted me-auto">[[ bundlePicker.selected.size ]] selected</span>
+                    <button class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary rounded-pill px-4"
+                            :disabled="bundlePicker.selected.size === 0 || bundlePicker.saving" @click="submitAddBundles">
+                        <span v-if="bundlePicker.saving" class="spinner-border spinner-border-sm me-2"></span>
+                        <i v-else class="fa-solid fa-plus me-1"></i>Add [[ bundlePicker.selected.size || '' ]] bundle[[ bundlePicker.selected.size !== 1 ? 's' : '' ]]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── EXPORT AS BUNDLE MODAL ───────────────────────── -->
+    <!-- Same two-step flow as the rule list's own Export/Bundle action:
+         1) <rule-bundle-manager> picks a new-or-existing bundle
+         2) the same in-modal Bundle Structure Editor + BundleRuleSelector
+            drag/organize view, pinned to this workspace's rules — the modal
+            grows into the same big movable/resizable window for that step. -->
+    <div class="modal fade" id="exportBundleModal" tabindex="-1" aria-hidden="true" style="z-index:2000;">
+        <div :class="exportView === 'structure' ? 'modal-dialog' : 'modal-dialog modal-dialog-centered'"
+             :style="exportView === 'structure'
+                ? ('position:fixed;margin:0;max-width:none;top:' + exportWin.top + 'px;left:' + exportWin.left + 'px;width:' + exportWin.width + 'px;height:' + exportWin.height + 'px;')
+                : ''">
+            <div class="modal-content border-0 shadow-lg d-flex flex-column"
+                 :style="exportView === 'structure' ? 'border-radius:16px;height:100%;overflow:hidden;' : 'border-radius: 20px;'">
+                <div class="modal-header border-0 pb-0 pt-4 px-4"
+                     :style="exportView === 'structure' ? 'cursor:move;user-select:none;' : ''"
+                     @mousedown="exportView === 'structure' && startExportDrag($event)">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm bg-primary"
+                             style="width:52px; height:52px; color:white; flex-shrink:0;">
+                            <i class="fa-solid fa-layer-group" style="font-size:1.4rem;"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0">
+                                [[ exportView === 'structure' ? 'Organize Bundle' : 'Export as Bundle' ]]
+                            </h5>
+                            <p class="text-muted small mb-0">
+                                <span v-if="exportView !== 'structure'">[[ kpiCounts.total ]] rule[[ kpiCounts.total !== 1 ? 's' : '' ]] from this workspace</span>
+                                <span v-else>Drag rules from the library into folders</span>
+                            </p>
+                        </div>
+                        <i v-if="exportView === 'structure'" class="fa-solid fa-up-down-left-right text-muted ms-2 opacity-50" title="Drag to move" style="font-size:.75rem;"></i>
+                    </div>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div :class="exportView === 'structure' ? 'modal-body p-3 flex-grow-1' : 'modal-body p-4'"
+                     :style="exportView === 'structure' ? 'overflow:auto;' : ''">
+                    <rule-bundle-manager
+                        v-if="exportView === 'picker'"
+                        :total-rules="kpiCounts.total"
+                        :is-over-limit="kpiCounts.total > 200"
+                        :max-limit="200"
+                        :rule-ids="workspaceRuleIds"
+                        :csrf="csrfToken"
+                        @processing="val => linkingBundle = val"
+                        @bundle-id="id => pendingBundleId = id"
+                        @completed="onBundleManagerCompleted"
+                        @error="msg => create_message(msg, 'danger')">
+                    </rule-bundle-manager>
+                    <div v-if="linkingBundle" class="text-center mt-3">
+                        <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                        <span class="small text-muted fw-bold">PREPARING BUNDLE…</span>
+                    </div>
+
+                    <div v-if="exportView === 'structure' && pendingBundleId">
+                        <bundle-structure-editor
+                            ref="exportStructureEditor"
+                            :bundle-id="pendingBundleId"
+                            :csrf-token="csrfToken"
+                            @tree-ready="onExportTreeReady"
+                            @tree-saved="onExportTreeSaved">
+                            <template #rule-selector>
+                                <bundle-rule-selector v-if="exportStructureReady"
+                                    fetch-url="/rule/data_table"
+                                    :initial-per-page="12"
+                                    :exclude-ids="exportBundleRuleIds"
+                                    :pinned-ids="workspaceRuleIds"
+                                    @add-rules="onExportAddRules"
+                                    @preview-rule="onExportPreviewRule">
+                                </bundle-rule-selector>
+                                <div v-else class="text-center text-muted small py-5">
+                                    <div class="spinner-border spinner-border-sm me-2"></div>
+                                    Loading bundle contents…
+                                </div>
+                            </template>
+                        </bundle-structure-editor>
+                    </div>
+                </div>
+                <div v-if="exportView === 'structure'"
+                     class="position-absolute"
+                     style="right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;z-index:5;"
+                     title="Drag to resize" @mousedown="startExportResize">
+                    <i class="fa-solid fa-up-right-and-down-left-from-center text-muted opacity-50" style="font-size:.7rem;transform:rotate(90deg);"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── FILE NAME MODAL (new / import / rename) ─────── -->
+    <div class="modal fade" id="fileNameModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width:440px;">
+            <div class="modal-content border-0 shadow-lg rounded-4" style="background:var(--card-bg-color);">
+                <div class="modal-header border-0 pb-0 pt-4 px-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="bg-primary-subtle p-2 rounded-3">
+                            <i class="fa-solid fa-file-signature text-primary fs-5"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0">[[ fileNameModal.mode === 'rename' ? 'Rename File' : 'Name your File' ]]</h5>
+                            <p class="text-muted small mb-0">[[ fileNameModal.mode === 'import' ? 'You can rename it before saving' : 'Choose a filename and extension' ]]</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <label class="form-label fw-bold small text-muted text-uppercase mb-2">Filename</label>
+                    <div class="input-group shadow-sm rounded-3">
+                        <input type="text" class="form-control border-0 bg-light rounded-start-3"
+                               v-model="fileNameModal.basename"
+                               placeholder="e.g. runbook, notes, playbook…"
+                               @keyup.enter="confirmFileName"
+                               ref="fileNameInput"
+                               style="height:45px;">
+                        <select class="form-select border-0 bg-light rounded-end-3 fw-mono"
+                                v-model="fileNameModal.ext"
+                                style="max-width:110px;height:45px;">
+                            <option>.md</option>
+                            <option>.markdown</option>
+                            <option>.txt</option>
+                            <option>.yaml</option>
+                            <option>.yml</option>
+                            <option>.json</option>
+                            <option>.log</option>
+                            <option>.csv</option>
+                            <option>.sh</option>
+                            <option value="">no ext</option>
+                        </select>
+                    </div>
+                    <div class="mt-2 small text-muted font-monospace">
+                        <i class="fa-solid fa-file me-1"></i>
+                        <span v-if="fileNameModal.basename.trim()">[[ fileNameModal.basename.trim() ]][[ fileNameModal.ext ]]</span>
+                        <span v-else class="fst-italic">filename preview…</span>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button class="btn btn-link text-decoration-none fw-bold text-muted px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary rounded-pill px-5 fw-bold shadow"
+                            @click="confirmFileName"
+                            :disabled="!fileNameModal.basename.trim()">
+                        <i class="fa-solid fa-circle-check me-2"></i>[[ fileNameModal.mode === 'rename' ? 'Rename' : 'Create' ]]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── EDIT WORKSPACE MODAL ───────────────────────── -->
+    <div class="modal fade" id="wsEditModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4" style="background:var(--card-bg-color);">
+                <div class="modal-header border-0 pb-0 pt-4 px-4">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm"
+                             :style="{ backgroundColor: wsEditForm.color, width:'52px', height:'52px', color:'white', transition:'all .3s' }">
+                            <i :class="['fa-solid', wsEditForm.icon || 'fa-folder']" style="font-size:1.4rem;"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0">Edit Workspace</h5>
+                            <p class="text-muted small mb-0">Update this workspace's settings</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted text-uppercase mb-1">Name <span class="text-danger">*</span></label>
+                            <div class="input-group shadow-sm rounded-3">
+                                <span class="input-group-text border-0 bg-light"><i class="fa-solid fa-signature text-muted"></i></span>
+                                <input type="text" class="form-control border-0 bg-light" v-model="wsEditForm.name" maxlength="100" style="height:45px;">
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted text-uppercase mb-1">Description</label>
+                            <textarea class="form-control border-0 bg-light rounded-3 p-3 shadow-sm"
+                                      v-model="wsEditForm.description" rows="2" placeholder="Optional description…"></textarea>
+                        </div>
+                        <div class="col-md-7"><icon-picker v-model="wsEditForm.icon"></icon-picker></div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-bold small text-muted text-uppercase mb-1">Color</label>
+                            <div class="d-flex align-items-center bg-light rounded-3 p-1 shadow-sm">
+                                <input type="color" class="form-control form-control-color border-0 bg-transparent" v-model="wsEditForm.color" style="width:45px;height:35px;">
+                                <input type="text" class="form-control border-0 bg-transparent py-0 small text-muted font-monospace" v-model="wsEditForm.color">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button class="btn btn-link text-decoration-none fw-bold text-muted px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary rounded-pill px-5 fw-bold shadow" @click="saveEditWorkspace" :disabled="!wsEditForm.name.trim()">
+                        <i class="fa-solid fa-circle-check me-2"></i>Save
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── QUICK EDIT RULE MODAL (Tags / CVE / ATT&CK) ───── -->
+    <div class="modal fade" id="quickEditModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4" style="background:var(--card-bg-color);">
+                <div class="modal-header border-0 pb-0 pt-4 px-4">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0">
+                            <i class="fa-solid fa-tags me-2 text-primary"></i>
+                            <span v-if="quickEdit.ruleId">Quick Edit — [[ quickEdit.ruleTitle ]]</span>
+                            <span v-else>Bulk Tag — [[ quickEdit.bulkCount ]] rules selected</span>
+                        </h5>
+                        <p class="text-muted small mb-0 mt-1">Add or remove tags, CVEs, and ATT&amp;CK techniques</p>
+                    </div>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <!-- Tags -->
+                    <div class="mb-4">
+                        <tag-input v-model="quickEdit.tags" label="Tags" :user-id="currentUserId"></tag-input>
+                    </div>
+                    <!-- CVEs -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold small text-muted text-uppercase mb-2">
+                            <i class="fa-solid fa-shield-virus text-danger me-1"></i>CVEs
+                        </label>
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <span v-for="cve in quickEdit.cves" :key="cve"
+                                  class="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-3 py-2"
+                                  style="font-size:.78rem;cursor:pointer;"
+                                  @click="removeCve(cve)">
+                                [[ cve ]] <i class="fa-solid fa-xmark ms-1"></i>
+                            </span>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control rounded-start-3"
+                                   v-model="quickEdit.cveInput"
+                                   placeholder="CVE-2024-1234"
+                                   @keyup.enter="addCve">
+                            <button class="btn btn-outline-danger rounded-end-3" @click="addCve">Add</button>
+                        </div>
+                    </div>
+                    <!-- ATT&CK -->
+                    <div class="mb-2">
+                        <attack-input
+                            v-model="quickEdit.attacks"
+                            label="ATT&CK Techniques"
+                            :csrf-token="csrfToken">
+                        </attack-input>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button class="btn btn-link text-decoration-none fw-bold text-muted px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary rounded-pill px-5 fw-bold shadow" @click="saveQuickEdit">
+                        <i class="fa-solid fa-floppy-disk me-2"></i>Apply
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── ADD RULES MODAL ───────────────────────────────
+         Big, movable, resizable window (same drag-header / resize-handle
+         pattern as the rule list's own "Export/Bundle" action's in-modal
+         structure editor) — hosts a plain <rule-list mode="select"> rule
+         picker (checkbox multi-select + "Confirm" bar), scoped to exclude
+         rules already in this workspace. ─────────────────────── -->
+    <div class="modal fade" id="addRulesModal" tabindex="-1" aria-hidden="true" style="z-index:2000;">
+        <div class="modal-dialog"
+             :style="'position:fixed;margin:0;max-width:none;top:' + addRulesWin.top + 'px;left:' + addRulesWin.left + 'px;width:' + addRulesWin.width + 'px;height:' + addRulesWin.height + 'px;'">
+            <div class="modal-content border-0 shadow-lg d-flex flex-column" style="border-radius:16px;height:100%;overflow:hidden;">
+                <div class="modal-header border-0 pb-0" style="cursor:move;user-select:none;"
+                     @mousedown="startAddRulesDrag($event)">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="bg-primary-subtle p-2 rounded-3">
+                            <i class="fa-solid fa-plus text-primary fs-5"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold mb-0">Add Rules to Workspace</h5>
+                            <p class="text-muted mb-0" style="font-size:.8rem;">Select from your rules, then click Confirm — rules already in this workspace aren't shown</p>
+                        </div>
+                        <i class="fa-solid fa-up-down-left-right text-muted ms-2 opacity-50" title="Drag to move" style="font-size:.75rem;"></i>
+                    </div>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-3 flex-grow-1" style="overflow:auto;">
+                    <rule-list
+                        v-if="showAddRules"
+                        ref="addRulesListRef"
+                        mode="select"
+                        :sync-url="false"
+                        :fetch-url="`/rule/data_table?exclude_workspace_uuid=${wsUuid}`"
+                        :user-id="currentUserId"
+                        :current-user-id="currentUserId"
+                        :current-user-is-admin="isAdmin"
+                        :current-user-is-authenticated="true"
+                        :csrf-token="csrfToken"
+                        :hidden-columns="['editor', 'votes']"
+                        default-view="table"
+                        :initial-per-page="15"
+                        @send="onRulesPicked">
+                    </rule-list>
+                </div>
+                <div class="position-absolute" style="right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;z-index:5;"
+                     title="Drag to resize" @mousedown="startAddRulesResize">
+                    <i class="fa-solid fa-up-right-and-down-left-from-center text-muted opacity-50" style="font-size:.7rem;transform:rotate(90deg);"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+

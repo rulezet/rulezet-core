@@ -1,0 +1,84 @@
+/* FilterMenu (js/components/FilterMenu.js) — GitHub-style filter dropdowns and the active filter chips,
+   with the site's own variables. The admin log pages style the same lt-* classes in css/admin/logs.css
+   (they do not load this file). */
+.lt-menus { display: flex; align-items: center; flex-wrap: wrap; gap: .1rem; }
+.lt-menu { position: relative; }
+.lt-menu-btn {
+    background: none; border: 0; border-radius: 7px; padding: .3rem .55rem; font-size: .8rem;
+    color: var(--subtle-text-color); cursor: pointer; white-space: nowrap;
+}
+.lt-menu-btn i { font-size: .65rem; margin-left: .15rem; opacity: .7; }
+.lt-menu-btn:hover, .lt-menu-btn.is-open { color: var(--text-color); background: var(--light-bg-color); }
+.lt-menu-btn.is-set { color: #1d4ed8; font-weight: 600; }
+html[data-bs-theme="dark"] .lt-menu-btn.is-set { color: #79b8ff; }
+.lt-menu-pop {
+    position: absolute; top: calc(100% + 4px); z-index: 1060; width: 290px; max-width: calc(100vw - 32px);
+    background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 10px;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, .16); overflow: hidden; text-align: left;
+    text-transform: none; letter-spacing: normal;
+}
+.lt-menu-pop--end { right: 0; }
+.lt-menu-pop--start { left: 0; }
+.lt-menu-head { padding: .55rem .8rem; font-size: .76rem; font-weight: 700; color: var(--text-color); border-bottom: 1px solid var(--border-color); }
+.lt-menu-search { padding: .5rem .6rem; border-bottom: 1px solid var(--border-color); }
+.lt-menu-search input {
+    width: 100%; height: 30px; padding: 0 .6rem; font-size: .8rem; border: 1px solid var(--border-color);
+    border-radius: 7px; background: var(--light-bg-color); color: var(--text-color); outline: none;
+}
+.lt-menu-search input:focus { border-color: #1d4ed8; }
+.lt-menu-list { max-height: 300px; overflow-y: auto; }
+.lt-menu-item {
+    display: flex; align-items: center; gap: .5rem; width: 100%; padding: .45rem .8rem; background: none; border: 0;
+    border-bottom: 1px solid var(--border-color); font-size: .8rem; font-weight: 400; color: var(--text-color); text-align: left; cursor: pointer;
+}
+.lt-menu-item:last-child { border-bottom: 0; }
+.lt-menu-item:hover { background: var(--light-bg-color); }
+.lt-menu-check { width: 12px; font-size: .68rem; color: #1d4ed8; visibility: hidden; flex-shrink: 0; }
+.lt-menu-item.is-selected .lt-menu-check { visibility: visible; }
+.lt-menu-item.is-selected { font-weight: 600; }
+.lt-menu-icon { width: 14px; font-size: .72rem; color: var(--subtle-text-color); text-align: center; flex-shrink: 0; }
+.lt-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-menu-count { font: 600 .68rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); background: var(--light-bg-color); border-radius: 999px; padding: .05rem .45rem; }
+.lt-menu-divider { height: 1px; background: var(--border-color); }
+.lt-menu-empty { padding: .9rem; text-align: center; font-size: .78rem; color: var(--subtle-text-color); }
+.lt-menu-more { display: block; width: 100%; padding: .45rem; border: 0; background: none; font-size: .76rem; color: #1d4ed8; }
+.lt-menu-clear {
+    display: block; width: 100%; padding: .5rem .8rem; background: var(--light-bg-color); border: 0; border-top: 1px solid var(--border-color);
+    font-size: .76rem; color: var(--subtle-text-color); text-align: left; cursor: pointer;
+}
+.lt-menu-clear:hover { color: #dc2626; }
+.lt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.lt-chip {
+    display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .25rem .15rem .6rem; max-width: 320px;
+    font-size: .74rem; color: #1d4ed8; background: rgba(29, 78, 216, .07); border: 1px solid rgba(29, 78, 216, .25); border-radius: 999px;
+}
+html[data-bs-theme="dark"] .lt-chip { color: #79b8ff; border-color: rgba(121, 184, 255, .3); }
+.lt-chip-key { color: var(--subtle-text-color); }
+.lt-chip button { background: none; border: 0; color: inherit; cursor: pointer; font-size: .68rem; padding: .05rem .3rem; border-radius: 50%; opacity: .7; }
+.lt-chip button:hover { opacity: 1; }
+.lt-chips-clear { background: none; border: 0; color: var(--subtle-text-color); font-size: .76rem; cursor: pointer; padding: .15rem .3rem; }
+.lt-chips-clear:hover { color: #1d4ed8; }
+@media (max-width: 640px) {
+    .lt-menus { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+    .lt-menu { position: static; }
+    .lt-menu-pop { left: 8px !important; right: 8px !important; width: auto; }
+}
+
+/* Rulezet look (not GitHub's): each menu is a rounded pill with a border; a set filter is filled pale blue with a
+   dot; the popup has a blue title band. Count / bar styles live with each page (proposals.css, bad_rules.css). */
+.lt-menus { gap: .35rem; }
+.lt-menu-btn {
+    display: inline-flex; align-items: center; gap: .35rem; height: 30px; padding: 0 .75rem; border: 1px solid var(--border-color);
+    border-radius: 999px; background: var(--card-bg-color); font-size: .78rem; font-weight: 600;
+}
+.lt-menu-btn i { font-size: .6rem; margin-left: 0; }
+.lt-menu-btn:hover, .lt-menu-btn.is-open { border-color: #1d4ed8; color: #1d4ed8; background: var(--card-bg-color); }
+.lt-menu-btn.is-set { border-color: rgba(29, 78, 216, .35); background: rgba(29, 78, 216, .08); color: #1d4ed8; }
+.lt-menu-btn.is-set::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+html[data-bs-theme="dark"] .lt-menu-btn.is-set { background: rgba(121, 184, 255, .12); border-color: rgba(121, 184, 255, .35); }
+.lt-menu-pop { border-radius: 12px; top: calc(100% + 6px); }
+.lt-menu-head { font-family: 'Space Mono', ui-monospace, monospace; font-size: .74rem; color: #1d4ed8; background: rgba(29, 78, 216, .05); }
+html[data-bs-theme="dark"] .lt-menu-head { color: #79b8ff; }
+.lt-menu-item.is-selected { background: rgba(29, 78, 216, .06); color: #1d4ed8; }
+.lt-chip { border-radius: 7px; padding: .2rem .25rem .2rem .55rem; background: var(--card-bg-color); border-color: var(--border-color); color: var(--text-color); }
+.lt-chip-key { font-family: 'Space Mono', ui-monospace, monospace; font-size: .68rem; text-transform: uppercase; letter-spacing: .03em; }

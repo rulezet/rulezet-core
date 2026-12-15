@@ -913,7 +913,7 @@ def delete_selected_rules() -> jsonify:
 @login_required
 def owner_rules() -> render_template:
     """Redirect to the rules_owner"""
-    return render_template("rule/rules_owner.html")
+    return render_ui("rule/rules_owner.html")
 
 ###########################
 #   Detail rule section   #
@@ -2334,7 +2334,7 @@ def change_to_check() -> jsonify:
 @login_required
 def rule_propose_edit() -> render_template:
     """Redirect to propose an edit"""
-    return render_template("rule/rule_propose_edit.html")
+    return render_ui("rule/rule_propose_edit.html")
 
 @rule_blueprint.route('/get_rules_propose_edit_page', methods=['GET'])
 @login_required
@@ -2355,6 +2355,9 @@ def _proposal_list_args():
         edit_type=(request.args.get('edit_type') or '').strip()[:50],
         sort=request.args.get('sort', 'recent', type=str),
         per_page=request.args.get('per_page', 10, type=int),
+        author_id=request.args.get('author_id', None, type=int),
+        reviewer_id=request.args.get('reviewer_id', None, type=int),
+        rule_id=request.args.get('rule_id', None, type=int),
     )
 
 def _proposal_threads_response(page, **scope):
@@ -2398,6 +2401,27 @@ def get_rules_propose_edit_history_page() -> jsonify:
         "total_items": result.total,
         "total_count": total_pending
     })
+
+@rule_blueprint.route('/get_proposal_facets', methods=['GET'])
+@login_required
+def get_proposal_facets() -> jsonify:
+    """Options + counts of a column filter menu of the Proposals page
+    (?facet=author|reviewer|rule|type|status, ?scope=review|mine, the list's
+    other filters, ?q= &offset= &limit=). Same scope as the two lists."""
+    facet = request.args.get('facet', '')
+    if facet not in RuleModel.PROPOSAL_FACETS:
+        return jsonify({"message": "Unknown facet"}), 400
+    if request.args.get('scope') == 'mine':
+        scope = dict(user_id=current_user.id)
+    else:
+        scope = dict(owned_by=None if current_user.is_admin() else current_user.id)
+    filters = _proposal_list_args()
+    filters.pop('per_page', None)
+    items, has_more = RuleModel.get_proposal_facet(
+        facet, q=(request.args.get('q') or '')[:100],
+        offset=max(request.args.get('offset', 0, type=int), 0),
+        limit=min(max(request.args.get('limit', 50, type=int), 1), 100), **scope, **filters)
+    return jsonify({"items": items, "has_more": has_more})
 
 @rule_blueprint.route('/get_proposal_stats', methods=['GET'])
 @login_required
@@ -2679,6 +2703,8 @@ def manage_proposals() -> jsonify:
         is_admin=current_user.is_admin(),
         search=str(data.get("search") or "").strip()[:200],
         edit_type=str(data.get("edit_type") or "").strip()[:50],
+        **{k: int(data[k]) for k in ("author_id", "reviewer_id", "rule_id")
+           if str(data.get(k) or "").isdigit()},
     )
 
     if result["success"]:
@@ -3386,7 +3412,7 @@ def how_validation_works() -> render_template:
 @login_required
 def bad_rules_summary() -> render_template:
     """Get the bad rules page"""
-    return render_template("rule/bad_rules_summary.html")
+    return render_ui("rule/bad_rules_summary.html")
 
 @rule_blueprint.route("/get_bad_rule")
 @login_required
@@ -5751,6 +5777,18 @@ def _data_table_filter_kwargs(args):
     )
 
 
+# ?ids_only=1 on the RuleList endpoints: every matching rule id (no paging, capped), for a selection
+# "all matching" handed to another page (My rules → More actions…)
+IDS_ONLY_MAX = 20000
+
+
+def _ids_only_response(fetch):
+    """fetch(page, per_page) -> pagination; returns {ids, total} for the first IDS_ONLY_MAX matches."""
+    pagination = fetch(1, IDS_ONLY_MAX)
+    return jsonify({"ids": [r.id for r in pagination.items], "total": pagination.total,
+                    "truncated": pagination.total > IDS_ONLY_MAX}), 200
+
+
 @rule_blueprint.route("/data_table", methods=['GET'])
 def rules_data_table():
     """Generic rule listing for the rule-data-table component.
@@ -5758,6 +5796,12 @@ def rules_data_table():
     rule_type, author, sources, vulnerabilities, licenses, tags) on top of
     page / per_page / search / sort / dir.
     Response shape: { items, total, total_pages }."""
+    if request.args.get('ids_only'):
+        # the unpaginated query (get_rules_data_table caps a page at 100)
+        q = RuleModel.build_rules_data_table_query(**_data_table_filter_kwargs(request.args))
+        total = q.order_by(None).count()
+        ids = [r.id for r in q.limit(IDS_ONLY_MAX).all()]
+        return jsonify({"ids": ids, "total": total, "truncated": total > IDS_ONLY_MAX}), 200
     pagination = RuleModel.get_rules_data_table(
         page=request.args.get('page', 1, type=int),
         per_page=request.args.get('per_page', 10, type=int),
@@ -5889,6 +5933,9 @@ def rules_data_table_favorites():
     per_page   = request.args.get('per_page', 12, type=int)
     page       = request.args.get('page', 1, type=int)
     search     = request.args.get('search', None, type=str)
+    if request.args.get('ids_only'):
+        return _ids_only_response(lambda pg, pp: RuleModel.get_rules_page_favorite(
+            pg, current_user.id, search=search, per_page=pp))
     pagination = RuleModel.get_rules_page_favorite(
         page, current_user.id,
         search=search,
@@ -5922,6 +5969,9 @@ def rules_data_table_votes():
     page       = request.args.get('page', 1, type=int)
     search     = request.args.get('search', None, type=str)
     vote_type  = request.args.get('vote_type', None, type=str)  # 'up' | 'down' | None (both)
+    if request.args.get('ids_only'):
+        return _ids_only_response(lambda pg, pp: RuleModel.get_rules_page_voted(
+            pg, current_user.id, vote_type=vote_type, search=search, per_page=pp))
     pagination = RuleModel.get_rules_page_voted(
         page, current_user.id,
         vote_type=vote_type,

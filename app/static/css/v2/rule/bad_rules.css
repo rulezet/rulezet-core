@@ -1,0 +1,134 @@
+/* Rulezet v2 — Invalid rules (templates/v2/rule/bad_rules_summary.html). The list (BadRuleList, rl-* classes)
+   already takes the rule list's v2 look through .v2-rules; here: the header and what BadRuleList adds. */
+.v2-badrules .v2-ph-inner { flex-wrap: wrap; }
+.v2-badrules .vb-head { flex: 1 1 260px; min-width: 0; }
+.vb-count { font: 700 .8rem 'Space Mono', ui-monospace, monospace; vertical-align: middle; margin-left: .4rem; padding: .1rem .55rem;
+            border-radius: 999px; background: rgba(220, 38, 38, .1); color: #b91c1c; }
+.vb-btn { display: inline-flex; align-items: center; gap: .45rem; height: 38px; padding: 0 .95rem; margin-left: auto; border: 1px solid var(--border-color);
+          border-radius: 9px; background: var(--card-bg-color); color: var(--text-color); font-size: .86rem; font-weight: 600; text-decoration: none; }
+.vb-btn:hover { border-color: #1d4ed8; color: #1d4ed8; }
+.v2-badrules .premium-accent-line, .v2-badrules .card-watermark-detail { display: none !important; }
+.v2-badrules .rl-card { box-shadow: none !important; transform: none !important; }
+.v2-badrules .badge.bg-danger, .v2-badrules .badge.bg-danger-subtle { background: rgba(220, 38, 38, .08) !important; color: #b91c1c !important; border: 0; font-weight: 600; }
+@media (max-width: 640px) { .vb-btn { margin-left: 0; } .v2-badrules .vb-head { flex-basis: calc(100% - 70px); } }
+
+/* toolbar and table, as on the rule index */
+.v2-badrules .dt-search { flex: 1 1 360px; max-width: 560px; }
+.v2-badrules .dt-search-input { width: 100% !important; height: 42px !important; border-radius: 10px !important; border: 1px solid var(--border-color) !important; box-shadow: none !important; }
+.v2-badrules .dt-search-input:focus { border-color: #1d4ed8 !important; box-shadow: 0 0 0 3px rgba(29, 78, 216, .12) !important; }
+.v2-badrules td.text-danger { font-family: 'Space Mono', ui-monospace, monospace; font-size: .74rem !important; color: #b91c1c !important; }
+html[data-bs-theme="dark"] .v2-badrules td.text-danger { color: #f87171 !important; }
+/* ── table: file name in Space Mono blue, the error on two lines, path quiet ── */
+.v2-badrules .dt-row td.brl-file { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700; font-size: .84rem; color: var(--v2-title, #1f6feb); }
+html[data-bs-theme="dark"] .v2-badrules .dt-row td.brl-file { color: #79b8ff; }
+.v2-badrules td.brl-error { white-space: normal !important; min-width: 300px; max-width: 420px; }
+.v2-badrules .brl-error-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.v2-badrules td.brl-file { min-width: 220px; }
+.v2-badrules .dt-row td:nth-last-child(3) { max-width: 260px; word-break: break-all; font-size: .78rem; color: var(--subtle-text-color); }
+.v2-badrules .dt-row td { vertical-align: middle; }
+
+/* ── cards (v2Look): a rail on the left (format logo + colour, Invalid, date), the name, then grey labelled blocks ── */
+.brc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 1rem; }
+.brc {
+    position: relative; display: flex; min-height: 190px; border: 1px solid var(--border-color); border-radius: 12px;
+    background: var(--card-bg-color); overflow: hidden; transition: border-color .15s;
+}
+.brc:hover { border-color: rgba(29, 78, 216, .4); }
+.brc.is-selected { border-color: #1d4ed8; box-shadow: 0 0 0 2px rgba(29, 78, 216, .15); }
+.brc-rail {
+    flex: 0 0 150px; display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; padding: .95rem .8rem;
+    background: var(--light-bg-color); border-right: 1px solid var(--border-color);
+}
+.brc-invalid { display: inline-flex; align-items: center; gap: .35rem; font-size: .74rem; font-weight: 600; color: #b91c1c; }
+html[data-bs-theme="dark"] .brc-invalid { color: #f87171; }
+.brc-select { display: inline-flex; align-items: center; gap: .4rem; font-size: .76rem; color: var(--subtle-text-color); cursor: pointer; }
+.brc-date { margin-top: auto; font: .72rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); }
+.brc-body { flex: 1; min-width: 0; padding: .95rem 1rem 1rem; }
+.brc-actions { position: absolute; top: .75rem; right: .75rem; display: flex; gap: .3rem; }
+.brc-sq {
+    width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-color);
+    border-radius: 7px; background: var(--card-bg-color); color: var(--subtle-text-color); font-size: .76rem;
+}
+.brc-sq:hover, .brc-sq.is-on { border-color: #1d4ed8; color: #1d4ed8; }
+.brc-sq--del:hover { border-color: #dc2626; color: #dc2626; }
+.brc-title {
+    margin: 0 6.5rem .3rem 0; font: 700 1.05rem/1.35 'Space Mono', ui-monospace, monospace; color: var(--v2-title, #1f6feb); word-break: break-word;
+}
+html[data-bs-theme="dark"] .brc-title { color: #79b8ff; }
+.brc-by { min-height: 1.2rem; margin-bottom: .7rem; font-size: .8rem; }
+.brc-blocks { display: flex; flex-wrap: wrap; gap: .45rem; }
+.brc-block { flex: 1 1 100%; min-width: 0; padding: .45rem .65rem .5rem; border-radius: 8px; background: var(--light-bg-color); font-size: .78rem; color: var(--text-color); }
+.brc-block::before { display: block; margin-bottom: .2rem; font: 700 .6rem 'Space Mono', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--subtle-text-color); }
+.brc-block--error::before  { content: "Error"; }
+.brc-block--path::before   { content: "Path"; }
+.brc-block--source::before { content: "Source"; }
+.brc-block--path, .brc-block--source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--subtle-text-color); }
+.brc-block--path i { margin-right: .35rem; }
+.brc-error { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font: .76rem/1.45 'Space Mono', ui-monospace, monospace; color: #b91c1c; }
+html[data-bs-theme="dark"] .brc-error { color: #f87171; }
+@media (max-width: 640px) {
+    .brc-grid { grid-template-columns: 1fr; }
+    .brc { flex-direction: column; min-height: 0; }
+    .brc-rail { flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--border-color); padding: .6rem .8rem; }
+    .brc-date { margin: 0 0 0 auto; }
+    .brc-actions { top: auto; position: static; justify-content: flex-end; margin-bottom: .3rem; }
+    .brc-title { margin-right: 0; }
+}
+
+/* header actions: How validation works + Delete all (moved from the list's toolbar) */
+.vb-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: auto; }
+.vb-actions .vb-btn { margin-left: 0; }
+.vb-btn--danger { color: #b91c1c; border-color: rgba(220, 38, 38, .35); }
+.vb-btn--danger:hover { color: #fff; background: #dc2626; border-color: #dc2626; }
+.v2-badrules .brl-delete-all { display: none !important; }
+
+/* a click anywhere on a card selects it (buttons excepted) */
+.brc.is-selectable { cursor: pointer; }
+.brc.is-selectable .brc-sq, .brc.is-selectable code, .brc.is-selectable pre { cursor: auto; }
+.brc.is-selected { background: rgba(29, 78, 216, .03); }
+.brc.is-selected .brc-rail { background: rgba(29, 78, 216, .07); }
+
+/* filters (v2Look): search on its own row, then the count + menus header, then chips — as on Edit proposals */
+.v2-badrules .rl-toolbar-left { flex: 1 1 420px; }
+.v2-badrules .rl-toolbar-left .dt-search { max-width: none; }
+.brl-boxhead {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1rem; padding: .45rem .5rem .45rem .9rem; margin: .25rem 0 .75rem;
+    border: 1px solid var(--border-color); border-radius: 10px; background: var(--light-bg-color);
+}
+.brl-boxhead-count { font-size: .84rem; color: var(--subtle-text-color); }
+.brl-boxhead-count b { font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+.brl-boxhead .lt-menus { margin-left: auto; }
+.brl-chips { margin: -.25rem 0 .85rem; }
+@media (max-width: 640px) { .brl-boxhead .lt-menus { margin-left: 0; } }
+
+/* table view: the menus row is the table's own top bar (GitHub style) — one sheet */
+.v2-badrules .brl-chips { margin: 0 0 .6rem; }
+.v2-badrules:has(.dt-table-wrap) .brl-boxhead { margin-bottom: 0; border-radius: 12px 12px 0 0; border-bottom: 0; }
+.v2-badrules .brl-boxhead + .dt-table-wrap, .v2-badrules:has(.brl-boxhead) .dt-table-wrap { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+
+/* filter bar: white, the count in Space Mono with a short blue mark under it (Rulezet section-title look) */
+.brl-boxhead { background: var(--card-bg-color); padding: .55rem .6rem .55rem 1rem; }
+.brl-boxhead-count { position: relative; font-family: 'Space Mono', ui-monospace, monospace; font-size: .8rem; padding-bottom: .15rem; }
+.brl-boxhead-count::after { content: ""; position: absolute; left: 0; bottom: -.2rem; width: 1.6rem; height: 2px; border-radius: 2px; background: #1d4ed8; }
+
+/* selection bar (v2Look): fixed at the bottom, centred, frosted, one row */
+.brl-bar {
+    position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 1040;
+    display: flex; align-items: center; gap: .6rem; padding: .5rem .55rem .5rem 1rem; white-space: nowrap;
+    background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid #d3ddf0; border-radius: 14px; box-shadow: 0 18px 44px rgba(15, 23, 42, .22);
+}
+html[data-bs-theme="dark"] .brl-bar { background: rgba(22, 29, 42, .94); border-color: #2a3550; }
+.brl-bar-count { font: .84rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); padding-right: .4rem; }
+.brl-bar-count b { color: #1d4ed8; }
+html[data-bs-theme="dark"] .brl-bar-count b { color: #79b8ff; }
+.brl-bar-btn, .brl-bar-clear {
+    display: inline-flex; align-items: center; gap: .4rem; height: 34px; padding: 0 .85rem; border-radius: 9px;
+    font-size: .82rem; font-weight: 600; font-family: var(--bs-body-font-family); cursor: pointer;
+}
+.brl-bar-btn { border: 1px solid var(--border-color); background: var(--card-bg-color); color: var(--text-color); }
+.brl-bar-btn--danger { border-color: #dc2626; background: #dc2626; color: #fff; }
+.brl-bar-btn--danger:hover { background: #b91c1c; border-color: #b91c1c; }
+.brl-bar-clear { border: 0; background: none; color: var(--subtle-text-color); }
+.brl-bar-clear:hover { background: var(--light-bg-color); color: var(--text-color); }
+@media (max-width: 640px) { .brl-bar { left: .75rem; right: .75rem; transform: none; justify-content: space-between; } .brl-bar-count { display: none; } }

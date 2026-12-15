@@ -1,0 +1,84 @@
+{# The windows of the Edit proposals page (diff, How it works) — shared by rule/rule_propose_edit.html and
+   v2/rule/rule_propose_edit.html, inside #main-container. #}
+    <!-- ── Diff modal ── -->
+    <div class="modal fade" id="fullscreenDiffModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-truncate">
+                        <i class="fas fa-code-compare me-2 text-primary"></i>
+                        Proposal #[[ diff.id ]] — [[ diff.ruleName ]]
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-0">
+                    <diff-viewer :key="diff.key" :initial-left="diff.old" :initial-right="diff.new"
+                        left-label="Rule at submission" right-label="Proposed change" mode="read">
+                    </diff-viewer>
+                </div>
+                <div class="modal-footer">
+                    <a :href="'/rule/detail_rule/' + diff.ruleId" class="btn btn-outline-secondary rounded-pill px-3">
+                        <i class="fas fa-arrow-up-right-from-square me-1"></i>Open rule
+                    </a>
+                    <a :href="'/rule/proposal_content_discuss?id=' + diff.id" class="btn btn-primary rounded-pill px-4">
+                        <i class="fas fa-comments me-1"></i>Open discussion
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── How it works modal ── -->
+    <div class="modal fade" id="howItWorksModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fa-solid fa-code-pull-request me-2 text-primary"></i>How edit proposals work</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="prp-steps mb-4">
+                        <div class="prp-step">
+                            <div class="prp-step-num">1</div>
+                            <div class="prp-step-title">Find a rule</div>
+                            <p class="prp-step-text">Open any rule and go to its <strong>Suggest an edit</strong> tab.</p>
+                        </div>
+                        <div class="prp-step">
+                            <div class="prp-step-num">2</div>
+                            <div class="prp-step-title">Propose your change</div>
+                            <p class="prp-step-text">Edit the content, pick a type (typo, security fix…) and explain why. The syntax is checked before it is sent.</p>
+                        </div>
+                        <div class="prp-step">
+                            <div class="prp-step-num">3</div>
+                            <div class="prp-step-title">Discuss &amp; revise</div>
+                            <p class="prp-step-text">The owner is notified. Everyone can comment on the diff; a proposal can be revised into a new version (v2, v3…).</p>
+                        </div>
+                        <div class="prp-step">
+                            <div class="prp-step-num">4</div>
+                            <div class="prp-step-title">Merge</div>
+                            <p class="prp-step-text">The owner (or an admin) accepts: the rule gets a new version, credited to you in its history.</p>
+                        </div>
+                    </div>
+
+                    <div class="rounded-3 border p-3" style="background:var(--light-bg-color);">
+                        <div class="fw-bold small text-uppercase text-muted mb-2">Statuses</div>
+                        <div class="prp-status-legend">
+                            <div><span class="prp-status prp-status--pending">pending</span>Waiting for the rule owner's review.</div>
+                            <div><span class="prp-status prp-status--accepted">accepted</span>Merged into the rule as a new version.</div>
+                            <div><span class="prp-status prp-status--rejected">rejected</span>Declined — the reason, if any, is shown in the details. It can still be revised.</div>
+                            <div><span class="prp-status prp-status--superseded">superseded</span>Closed automatically: another version of the same thread was accepted.</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <a href="/docs/full#ch9" class="btn btn-outline-primary rounded-pill px-3">
+                        <i class="fa-solid fa-book me-1"></i>Documentation
+                    </a>
+                    <a href="/rule/rules_list" class="btn btn-primary rounded-pill px-4">
+                        <i class="fa-solid fa-pen-to-square me-1"></i>Suggest an edit
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+

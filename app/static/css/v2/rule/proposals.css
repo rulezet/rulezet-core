@@ -1,0 +1,178 @@
+/* Rulezet v2 — Edit proposals (templates/v2/rule/rule_propose_edit.html) and its ProposalHistoryTable
+   (js/rule/proposal/ProposalHistoryTable.js, classic look in css/rule/proposal.css + components/dataTable.css).
+   Scoped .v2-proposals: header actions, one line of figures, the status filter as the rule list's segmented
+   control, the toolbar as quiet controls, threads / cards / table as flat v2 sheets (no left stripes). */
+.v2-proposals { --vp-blue: #1d4ed8; --vp-mono: 'Space Mono', ui-monospace, monospace;
+                --st-pending: #d97706; --st-accepted: #16a34a; --st-rejected: #dc2626; --st-superseded: #64748b; }
+html[data-bs-theme="dark"] .v2-proposals { --vp-blue: #79b8ff; --st-superseded: #94a3b8; }
+
+/* ── header ── */
+.v2-proposals .v2-ph-inner { flex-wrap: wrap; }
+.v2-proposals .vp-head { flex: 1; min-width: 0; }
+.v2-proposals .vp-head .v2-ph-desc { max-width: 720px; }
+.v2-proposals .vp-actions { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
+.v2-proposals .vp-actions .v2-ph-new { margin-left: 0; }
+.vp-btn {
+    display: inline-flex; align-items: center; gap: .45rem; height: 38px; padding: 0 .95rem; border: 1px solid var(--border-color);
+    border-radius: 9px; background: var(--card-bg-color); color: var(--text-color); font-size: .86rem; font-weight: 600;
+}
+.vp-btn:hover { border-color: var(--vp-blue); color: var(--vp-blue); }
+.vp-tabn { font: 700 .68rem var(--vp-mono); padding: .05rem .45rem; border-radius: 999px; background: var(--light-bg-color); color: var(--subtle-text-color); }
+.vp-tabn.is-alert { background: rgba(217, 119, 6, .14); color: #b45309; }
+.v2-ph-tabs a.is-active .vp-tabn:not(.is-alert) { background: rgba(29, 78, 216, .1); color: var(--vp-blue); }
+
+/* ── figures on one line ── */
+.vp-stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 2rem; margin: -.3rem 0 1.4rem; }
+.vp-stat { display: inline-flex; align-items: baseline; gap: .45rem; padding: 0; border: 0; background: none; color: var(--subtle-text-color); font-size: .86rem; text-align: left; }
+button.vp-stat:hover span { color: var(--text-color); text-decoration: underline; text-underline-offset: 3px; }
+.vp-stat b { font: 700 1.3rem var(--vp-mono); color: var(--text-color); }
+.vp-stat b small { font-size: .8rem; color: var(--subtle-text-color); font-weight: 400; }
+.vp-stat.is-alert b { color: #b45309; }
+
+/* ── status filter: the rule list's segmented control ── */
+.v2-proposals .prp-status-chips {
+    display: inline-flex; gap: 2px; padding: 3px; margin-bottom: .75rem !important;
+    border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg-color);
+}
+.v2-proposals .prp-chip {
+    height: 30px; padding: 0 .75rem; border: 0; border-radius: 7px; background: none; color: var(--subtle-text-color); font-size: .8rem; font-weight: 600;
+}
+.v2-proposals .prp-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--st, transparent); display: none; }
+.v2-proposals .prp-chip--pending    { --st: var(--st-pending); }
+.v2-proposals .prp-chip--accepted   { --st: var(--st-accepted); }
+.v2-proposals .prp-chip--rejected   { --st: var(--st-rejected); }
+.v2-proposals .prp-chip--superseded { --st: var(--st-superseded); }
+.v2-proposals .prp-chip:not(.prp-chip--all)::before { display: inline-block; }
+.v2-proposals .prp-chip:hover { color: var(--text-color); background: var(--light-bg-color); }
+.v2-proposals .prp-chip.is-active { background: #1d4ed8; color: #fff; }
+.v2-proposals .prp-chip.is-active::before { background: #fff; }
+.v2-proposals .prp-chip-count { font: 700 .66rem var(--vp-mono); opacity: .8; background: none !important; padding: 0 !important; color: inherit !important; }
+
+/* ── toolbar: search first, quiet selects / view toggle ── */
+.v2-proposals .dt-toolbar { gap: .6rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.v2-proposals .dt-toolbar-left { flex: 1 1 520px; gap: .5rem; flex-wrap: wrap; }
+.v2-proposals .dt-search { flex: 1 1 320px; max-width: 640px; }
+.v2-proposals .dt-search-input { height: 42px !important; border-radius: 10px !important; border: 1px solid var(--border-color) !important; background: var(--card-bg-color) !important; box-shadow: none !important; font-size: .9rem; }
+.v2-proposals .dt-search-input:focus { border-color: var(--vp-blue) !important; box-shadow: 0 0 0 3px rgba(29, 78, 216, .12) !important; }
+.v2-proposals .dt-toolbar-btn, .v2-proposals .prp-select {
+    height: 34px; border: 0 !important; background-color: transparent !important; box-shadow: none !important;
+    color: var(--subtle-text-color) !important; font-size: .82rem !important; font-weight: 500 !important; border-radius: 8px !important;
+}
+.v2-proposals .dt-toolbar-btn:hover, .v2-proposals .prp-select:hover { background-color: var(--light-bg-color) !important; color: var(--text-color) !important; }
+.v2-proposals .dt-view-toggle { border: 0 !important; background: none !important; box-shadow: none !important; }
+.v2-proposals .dt-view-btn { border-radius: 7px !important; color: var(--subtle-text-color) !important; background: none !important; }
+.v2-proposals .dt-view-btn--active { background: rgba(29, 78, 216, .1) !important; color: var(--vp-blue) !important; }
+.v2-proposals .dt-col-picker-dropdown { border-radius: 10px; border: 1px solid var(--border-color); box-shadow: 0 12px 30px rgba(15, 23, 42, .14); }
+
+/* ── statuses: a dot and the word ── */
+.v2-proposals .prp-status {
+    display: inline-flex; align-items: center; gap: .35rem; padding: 0 !important; border: 0 !important; background: none !important;
+    font-size: .76rem !important; font-weight: 600; text-transform: capitalize; color: var(--st, var(--subtle-text-color)) !important;
+}
+.v2-proposals .prp-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.v2-proposals .prp-status--pending    { --st: var(--st-pending); }
+.v2-proposals .prp-status--accepted   { --st: var(--st-accepted); }
+.v2-proposals .prp-status--rejected   { --st: var(--st-rejected); }
+.v2-proposals .prp-status--superseded { --st: var(--st-superseded); }
+
+/* ── rule names, ids, types ── */
+.v2-proposals .prp-rule-link { font-family: var(--vp-mono); font-weight: 700; color: var(--v2-title, #1f6feb) !important; text-decoration: none; }
+html[data-bs-theme="dark"] .v2-proposals .prp-rule-link { color: #79b8ff !important; }
+.v2-proposals .prp-rule-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.v2-proposals .prp-id, .v2-proposals .prp-version { font: 700 .7rem var(--vp-mono); }
+.v2-proposals .prp-type { font-size: .76rem; border-radius: 6px; background: var(--light-bg-color) !important; border: 0 !important; }
+.v2-proposals .prp-date { font: .74rem var(--vp-mono); color: var(--subtle-text-color); }
+
+/* ── thread view: flat sheets, the state as a dot (no stripe on the left) ── */
+.v2-proposals .prp-thread { border: 1px solid var(--border-color) !important; border-left-width: 1px !important; border-radius: 12px; box-shadow: none; }
+.v2-proposals .prp-thread:hover { border-color: rgba(29, 78, 216, .4) !important; }
+.v2-proposals .prp-thread-head { border-bottom-style: dashed; }
+.v2-proposals .prp-thread-sub { font-size: .74rem; }
+.v2-proposals .prp-thread-state { background: none !important; padding: 0 !important; font-size: .76rem; }
+.v2-proposals .prp-thread-state--open     { color: var(--vp-blue); }
+.v2-proposals .prp-thread-state--accepted { color: var(--st-accepted); }
+.v2-proposals .prp-thread-state--closed   { color: var(--subtle-text-color); }
+
+/* ── card view ── */
+.v2-proposals .prp-card { border: 1px solid var(--border-color) !important; border-left-width: 1px !important; border-radius: 12px !important; box-shadow: none !important; transform: none !important; }
+.v2-proposals .prp-card:hover { border-color: rgba(29, 78, 216, .4) !important; }
+
+/* ── table view: one sheet, quiet header, lines between the columns ── */
+.v2-proposals .dt-table-wrap { border: 1px solid var(--border-color) !important; border-radius: 12px !important; box-shadow: none !important; overflow-x: auto; background: var(--card-bg-color); }
+.v2-proposals .dt-th { background: var(--light-bg-color) !important; font-size: .68rem !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: .05em; color: var(--subtle-text-color) !important; }
+.v2-proposals .dt-th + .dt-th, .v2-proposals .dt-td + .dt-td { border-left: 1px solid var(--border-color); }
+.v2-proposals .prp-row--pending { background: none !important; box-shadow: none !important; }
+.v2-proposals .prp-score-bar { height: 4px; border-radius: 4px; }
+.v2-proposals .prp-score-bar > div { background: var(--vp-blue) !important; }
+
+/* action buttons: small bordered squares */
+.v2-proposals .dt-action-btn { width: 28px; height: 28px; border: 1px solid var(--border-color) !important; border-radius: 7px !important; background: var(--card-bg-color) !important; color: var(--subtle-text-color) !important; }
+.v2-proposals .dt-action-btn:hover { border-color: var(--vp-blue) !important; color: var(--vp-blue) !important; }
+.v2-proposals .prp-btn-accept:hover { border-color: var(--st-accepted) !important; color: var(--st-accepted) !important; }
+.v2-proposals .dt-action-btn--danger:hover { border-color: var(--st-rejected) !important; color: var(--st-rejected) !important; }
+
+/* empty state, footer */
+.v2-proposals .dt-empty { border: 1px dashed var(--border-color); border-radius: 12px; padding: 2.2rem 1rem; background: none; }
+.v2-proposals .dt-empty-icon { color: var(--vp-blue); opacity: .45; }
+.v2-proposals .dt-footer-info { font: .76rem var(--vp-mono); }
+
+/* bulk bar: frosted, like the rule list's */
+.v2-proposals .dt-bulk-bar {
+    background: rgba(255, 255, 255, .72) !important; backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    border: 1px solid #d3ddf0 !important; border-radius: 14px !important; color: var(--text-color) !important; box-shadow: 0 16px 40px rgba(15, 23, 42, .16) !important;
+}
+html[data-bs-theme="dark"] .v2-proposals .dt-bulk-bar { background: rgba(22, 29, 42, .78) !important; border-color: #2a3550 !important; }
+.v2-proposals .dt-bulk-count { font-family: var(--vp-mono); font-weight: 700; color: var(--text-color) !important; }
+.v2-proposals .dt-bulk-btn { border: 1px solid var(--border-color) !important; border-radius: 8px !important; background: var(--card-bg-color) !important; color: var(--text-color) !important; }
+.v2-proposals .prp-bulk-accept { border-color: var(--st-accepted) !important; color: var(--st-accepted) !important; }
+.v2-proposals .dt-bulk-btn--danger { border-color: var(--st-rejected) !important; color: var(--st-rejected) !important; }
+.v2-proposals .dt-bulk-clear { color: var(--subtle-text-color) !important; background: none !important; }
+
+/* the windows (diff, How it works) and the decision dialog (teleported to body: not scoped) */
+.v2-proposals .modal-content { border-radius: 14px !important; border: 1px solid var(--border-color) !important; box-shadow: 0 24px 60px rgba(15, 23, 42, .18) !important; }
+.v2-proposals .modal-title { font-family: var(--vp-mono); font-size: 1rem; }
+.v2-proposals .modal .btn { border-radius: 9px !important; font-weight: 600; }
+.v2-proposals .prp-step { border-radius: 10px; box-shadow: none; }
+.v2-proposals .prp-step-num { font-family: var(--vp-mono); }
+
+@media (max-width: 640px) {
+    .v2-proposals .vp-actions { margin-left: 0; width: 100%; }
+    .vp-stats { gap: .4rem 1.2rem; }
+    .v2-proposals .prp-status-chips { display: flex; overflow-x: auto; }
+}
+
+/* fixes after the screenshots */
+.v2-proposals .dt-search { width: auto !important; min-width: 0; }
+.v2-proposals .dt-search-input { width: 100% !important; }
+.v2-proposals .prp-select { width: auto !important; min-width: 0; padding: 0 1.8rem 0 .6rem !important; background-position: right .5rem center !important; }
+.v2-proposals .dt-table-wrap .dt-empty { border: 0; }
+@media (max-width: 640px) {
+    .v2-proposals .v2-sec { flex-wrap: wrap; }
+    .v2-proposals .v2-sec__note { white-space: normal; margin-left: 0; padding-bottom: .4rem; }
+}
+
+/* ── filters, as on the rule list: search + view controls on one row, then a header row with the count and
+      one GitHub-style menu per column (Rule, Author, Type, Status, Reviewer, Sort), then the active filters ── */
+.v2-proposals .dt-toolbar { margin-bottom: .75rem; }
+.v2-proposals .dt-search { max-width: none; }
+.prp-boxhead {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1rem; padding: .45rem .5rem .45rem .9rem; margin-bottom: .75rem;
+    border: 1px solid var(--border-color); border-radius: 10px; background: var(--light-bg-color);
+}
+.prp-boxhead-count { font-size: .84rem; color: var(--subtle-text-color); }
+.prp-boxhead-count b { font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+.prp-boxhead-pending { color: #b45309; font-weight: 600; }
+.prp-boxhead .lt-menus { margin-left: auto; }
+.prp-boxhead .lt-menu-btn { font-weight: 500; }
+.prp-chips { margin: -.25rem 0 .85rem; }
+@media (max-width: 640px) { .prp-boxhead .lt-menus { margin-left: 0; } }
+
+/* table view: the menus row is the table's own top bar (GitHub style) — one sheet */
+.prp-table:has(.dt-table-wrap) .prp-chips { margin: 0 0 .6rem; }
+.prp-table:has(.dt-table-wrap) .prp-boxhead { margin-bottom: 0; border-radius: 12px 12px 0 0; border-bottom: 0; }
+.prp-table:has(.dt-table-wrap) .dt-table-wrap { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+
+/* filter bar: white, the count in Space Mono with a short blue mark under it (Rulezet section-title look) */
+.prp-boxhead { background: var(--card-bg-color); padding: .55rem .6rem .55rem 1rem; }
+.prp-boxhead-count { position: relative; font-family: 'Space Mono', ui-monospace, monospace; font-size: .8rem; padding-bottom: .15rem; }
+.prp-boxhead-count::after { content: ""; position: absolute; left: 0; bottom: -.2rem; width: 1.6rem; height: 2px; border-radius: 2px; background: #1d4ed8; }

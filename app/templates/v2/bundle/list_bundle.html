@@ -30,6 +30,9 @@
             <h1 class="v2-ph-title">Bundles</h1>
             <p class="v2-ph-desc">Collections of rules, organised in folders, shared and released.</p>
         </div>
+        {% if current_user.is_authenticated %}
+        <a href="/bundle/create" class="v2-ph-new"><i class="fa-solid fa-plus"></i>New bundle</a>
+        {% endif %}
     </div>
 </div>
 
@@ -44,7 +47,6 @@
         :current-user-is-admin="isAdmin"
         :current-user-is-authenticated="isAuthenticated"
         :csrf-token="csrfToken"
-        :show-create="isAuthenticated"
         :show-filters="true"
         :favorites-filter="isAuthenticated"
         :card-chips-max="999"

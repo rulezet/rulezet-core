@@ -6,10 +6,11 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/theme-bridge.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/table/data-table.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/jobs/jobs.css') }}">
+{% if ui_mode == 'v2' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/jobs/jobs.css') }}">{% endif %}
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid mt-3 px-4" id="jobs-app" v-cloak>
+<div class="container-fluid mt-3 px-4{{ ' v2-jobs' if ui_mode == 'v2' }}" id="jobs-app" v-cloak>
 
     <loading-bar :active="!page_is_loading"></loading-bar>
 
@@ -48,16 +49,21 @@
         {% endif %}
 
         <!-- ── Status filter chips + refresh ── -->
-        <div class="d-flex gap-2 flex-wrap mb-3 align-items-center">
+        <div class="jobs-tabs d-flex gap-2 flex-wrap mb-3 align-items-center">
             <button
                 v-for="s in status_filters"
                 :key="s.key"
-                class="btn btn-sm"
-                :class="active_status === s.key ? 'btn-primary' : 'btn-outline-secondary'"
+                class="jobs-tab{{ '' if ui_mode == 'v2' else ' btn btn-sm' }}"
+                :class="[active_status === s.key ? 'is-active' + (V2 ? '' : ' btn-primary') : (V2 ? '' : 'btn-outline-secondary'), s.key ? 'jobs-tab--' + s.key : '']"
                 @click="setStatusFilter(s.key)">
                 [[ s.label ]]
             </button>
-            <button class="btn btn-sm btn-outline-secondary ms-auto" @click="manualRefresh" title="Refresh">
+            <!-- v2 interface only (hidden in the classic one): the jobs with a problem, as a filter instead of the panel below -->
+            <button class="jobs-tab jobs-tab--issues d-none" :class="{ 'is-active': active_status === 'issues', 'has-issues': alerts_errors.length + alerts_warnings.length }"
+                    @click="setStatusFilter('issues')">
+                Issues <span class="jobs-tab__n">[[ alerts_errors.length + alerts_warnings.length ]]</span>
+            </button>
+            <button class="btn btn-sm btn-outline-secondary ms-auto jobs-refresh" @click="manualRefresh" title="Refresh">
                 <i class="fas fa-rotate-right"></i>
             </button>
         </div>
@@ -106,6 +112,7 @@
                         <a :href="'/jobs/detail/' + job.uuid" class="jobs-alert-view">
                             <i class="fas fa-arrow-right"></i> View
                         </a>
+                        <button type="button" class="jobs-alert-del" @click="handleDelete(job)" title="Delete this job"><i class="fas fa-trash"></i></button>
                     </div>
                 </template>
 
@@ -123,6 +130,7 @@
                         <a :href="'/jobs/detail/' + job.uuid" class="jobs-alert-view">
                             <i class="fas fa-arrow-right"></i> View
                         </a>
+                        <button type="button" class="jobs-alert-del" @click="handleDelete(job)" title="Delete this job"><i class="fas fa-trash"></i></button>
                     </div>
                 </template>
 
@@ -134,7 +142,7 @@
             ref="table_ref"
             :fetch-url="fetch_url"
             :columns="columns"
-            :can-delete="can_manage"
+            :can-delete="true"
             :can-view="true"
             :bulk-actions="bulk_actions"
             initial-sort="created_at"
@@ -232,6 +240,11 @@
                                 @click="actionJob('resume', item)">
                                 <i class="fas fa-play me-1"></i> Resume
                             </button>
+                            <button v-if="item.status === 'failed' || item.error || item.status === 'cancelled'"
+                                class="btn btn-sm btn-outline-danger"
+                                @click="handleDelete(item)">
+                                <i class="fas fa-trash me-1"></i> Delete
+                            </button>
                             <button v-if="can_manage && ['pending','running','paused'].includes(item.status)"
                                 class="btn btn-sm btn-outline-danger"
                                 @click="actionJob('cancel', item)">
@@ -258,6 +271,7 @@
 
     const CAN_MANAGE  = {{ current_user.is_admin() | tojson }}
     const ADMIN_VIEW  = {{ admin_view | tojson }}
+    const V2          = {{ (ui_mode == 'v2') | tojson }}
 
     createApp({
         delimiters: ['[[', ']]'],
@@ -382,6 +396,7 @@
                 if (res.ok) {
                     create_message('Job deleted', TOAST.SUCCESS)
                     table_ref.value?.fetchData()
+                    fetchAlerts()
                 } else {
                     const d = await res.json()
                     create_message(d.message || 'Failed to delete job', TOAST.ERROR, true)
@@ -418,7 +433,7 @@
             }
 
             return {
-                message_list, page_is_loading,
+                message_list, page_is_loading, V2,
                 table_ref, can_manage, active_status,
                 status_filters, fetch_url, columns, bulk_actions,
                 alerts_errors, alerts_warnings, alerts_open,

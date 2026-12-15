@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{# Rulezet v2 — Invalid rules (/rule/bad_rules_summary). Shown instead of rule/bad_rules_summary.html in v2 mode
+   (features/ui): same BadRuleList (js/rule/badRuleList.js, rl-* classes) inside .v2-rules so it takes the rule
+   list's v2 look (css/v2/rule/rule_list.css), plus css/v2/rule/bad_rules.css. #}
+{% block title %}Invalid Rules — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/filter-menu.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/bad_rules.css') }}">
+{% endblock %}
+
+{% block content %}
+<div id="main-container" class="v2-page v2-page--wide v2-rules v2-badrules" v-cloak>
+<div class="v2-ph">
+    <nav aria-label="breadcrumb" class="v2-ph-crumb">
+        <ol class="breadcrumb mb-0" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
+            <li class="breadcrumb-item"><a href="/rule/rules_list" class="text-decoration-none text-muted">Rules</a></li>
+            <li class="breadcrumb-item active text-muted" aria-current="page">Invalid rules</li>
+        </ol>
+    </nav>
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
+        <div class="vb-head">
+            <h1 class="v2-ph-title">Invalid rules <span class="vb-count" v-if="totalRules">[[ totalRules ]]</span></h1>
+            <p class="v2-ph-desc">Syntax validation failed for these rules. Fix or remove them to keep the rule base clean.</p>
+        </div>
+        <div class="vb-actions">
+            <a href="/rule/how_validation_works" class="vb-btn"><i class="fa-solid fa-circle-question"></i>How validation works</a>
+            <!-- the list's own Delete all (hidden in its toolbar in v2): deletes what the list's filters select -->
+            <button v-if="totalRules > 0" type="button" class="vb-btn vb-btn--danger" @click="$refs.list.deleteAll()"
+                title="Delete every invalid rule matching the list's filters"><i class="fa-solid fa-trash-can"></i>Delete all</button>
+        </div>
+    </div>
+</div>
+
+<bad-rule-list ref="list"
+    mode="manage"
+    :sync-url="true"
+    :csrf-token="csrfToken"
+    :current-user-id="{{ current_user.id if current_user.is_authenticated else 'null' }}"
+    :current-user-is-admin="{{ current_user.is_admin() | tojson }}"
+    v2-look
+    @count-loaded="totalRules = $event">
+</bad-rule-list>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+    const { createApp, ref } = Vue
+    import BadRuleList from '/static/js/rule/badRuleList.js'
+    const csrfToken = '{{ csrf_token() }}'
+    createApp({
+        delimiters: ['[[', ']]'],
+        components: { 'bad-rule-list': BadRuleList },
+        setup() { const totalRules = ref(0); return { csrfToken, totalRules } }
+    }).mount('#main-container')
+</script>
+{% endblock %}

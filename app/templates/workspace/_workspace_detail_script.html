@@ -1,0 +1,1151 @@
+{# The Vue app of a workspace page — shared by workspace/workspace_detail.html and v2/workspace/workspace_detail.html. #}
+<script type="module">
+    const { createApp, ref, computed, watch, onMounted, nextTick } = Vue
+    import RuleList     from '/static/js/rule/ruleList.js'
+    import SmartEditor  from '/static/js/components/smart-editor.js'
+    import IconPicker   from '/static/js/tags/utils/iconPicker.js'
+    import TagInput              from '/static/js/tags/tagInput.js'
+    import AttackInput           from '/static/js/attack/attackInput.js'
+    import TagDisplay            from '/static/js/tags/tagDisplay.js'
+    import UserChip               from '/static/js/components/UserChip.js'
+    import VulnerabilityInput     from '/static/js/vulnerability/vulnerabilityInput.js'
+    import VulnerabilityDisplay   from '/static/js/vulnerability/vulnerabilityDisplay.js'
+    import AttackDisplay          from '/static/js/attack/attackDisplay.js'
+    import RuleBundleManager      from '/static/js/rule/ruleBundleManager.js'
+    import PaginationComponent    from '/static/js/rule/paginationComponent.js'
+    import BundleRuleSelector     from '/static/js/bundle/BundleRuleSelector.js'
+    import { create_message } from '/static/js/toaster.js'
+{% if ui_mode == 'v2' %}
+    // v2 interface only: the pieces of templates/v2/workspace/workspace_detail.html
+    import WorkspaceStatusBar        from '/static/js/workspace/WorkspaceStatusBar.js'
+    import WorkspaceDocList          from '/static/js/workspace/WorkspaceDocList.js'
+    import WorkspaceLinks            from '/static/js/workspace/WorkspaceLinks.js'
+    import KitBundleList             from '/static/js/components/KitBundleList.js'
+    import TagsDisplaysList          from '/static/js/tags/tagsDisplaysList.js'
+    import VulnerabilityDisplaysList from '/static/js/vulnerability/vulnerabilityDisplayList.js'
+    import AttackDisplayList         from '/static/js/attack/attackDisplayList.js'
+    const V2_COMPONENTS = { WorkspaceStatusBar, WorkspaceDocList, WorkspaceLinks, KitBundleList, TagsDisplaysList, VulnerabilityDisplaysList, AttackDisplayList }
+{% else %}
+    const V2_COMPONENTS = {}
+{% endif %}
+
+    // BundleStructureEditor reads window.vuedraggable / window.Sortable at
+    // import time — load those UMD libs first, lazily, only once the export
+    // modal actually reaches the structure-organizing step (same pattern as
+    // ruleExportAction.js's own "Organize Bundle" step).
+    let _draggableLibsPromise = null
+    function _loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+            const existing = document.querySelector(`script[src="${src}"]`)
+            if (existing) {
+                if (existing.dataset.loaded === 'true') return resolve()
+                existing.addEventListener('load', () => resolve())
+                existing.addEventListener('error', reject)
+                return
+            }
+            const s = document.createElement('script')
+            s.src = src
+            s.onload = () => { s.dataset.loaded = 'true'; resolve() }
+            s.onerror = reject
+            document.head.appendChild(s)
+        })
+    }
+    function loadDraggableLibs() {
+        if (window.vuedraggable) return Promise.resolve()
+        if (!_draggableLibsPromise) {
+            _draggableLibsPromise = _loadScriptOnce('/static/js/bundle/jsdelivr_sortablejs.js')
+                .then(() => _loadScriptOnce('/static/js/bundle/jsdelivr_vuedraggable.js'))
+        }
+        return _draggableLibsPromise
+    }
+    const BundleStructureEditor = Vue.defineAsyncComponent(async () => {
+        await loadDraggableLibs()
+        const mod = await import('/static/js/bundle/BundleStructureEditor.js')
+        return mod.default
+    })
+
+    const wsUuid        = '{{ workspace.uuid }}'
+    const wsName        = '{{ workspace.name | e }}'
+    const wsNameShort   = wsName.length > 40 ? wsName.slice(0, 40) + '…' : wsName
+    const wsNameMedium  = wsName.length > 60 ? wsName.slice(0, 60) + '…' : wsName
+    const wsColor       = '{{ workspace.color }}'
+    const wsIcon        = '{{ workspace.icon }}'
+    const wsDesc        = '{{ (workspace.description or "") | e }}'
+    const currentUserId = {{ current_user.id if current_user.is_authenticated else 'null' }}
+    const isAdmin       = {{ current_user.is_admin() | tojson }}
+    const csrfToken     = '{{ csrf_token() }}'
+    // Document import limits — enforced server-side (workspace_core.validate_document_fields).
+    const DOC_ALLOWED_EXTENSIONS = {{ doc_allowed_extensions | list | tojson }}
+    const DOC_MAX_BYTES          = {{ doc_max_bytes }}
+    // Binary attachments (images / PDF / office) — workspace_core.validate_upload().
+    const UPLOAD_ALLOWED_EXTENSIONS = {{ upload_allowed_extensions | tojson }}
+    const UPLOAD_MAX_BYTES          = {{ upload_max_bytes }}
+
+    createApp({
+        delimiters: ['[[', ']]'],
+        components: { RuleList, SmartEditor, IconPicker, TagInput, AttackInput, TagDisplay, UserChip, VulnerabilityInput, VulnerabilityDisplay, AttackDisplay, RuleBundleManager, BundleRuleSelector, BundleStructureEditor, PaginationComponent, ...V2_COMPONENTS },
+        setup() {
+            const wsColorRef = ref(wsColor)
+            const wsIconRef  = ref(wsIcon)
+            const wsDescRef  = ref(wsDesc)
+
+            // ── Tabs & filters ─────────────────────────────────────────────
+            // the open tab is kept in the address (#notes, #links…) so a reload or a shared link reopens it
+            const TABS        = ['rules', 'notes', 'links', 'bundles', 'roadmap']
+            const activeTab   = ref(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'rules')
+            watch(activeTab, t => history.replaceState(null, '', t === 'rules' ? location.pathname + location.search : '#' + t))
+            const activeStatus = ref(null)
+            const ruleListRef  = ref(null)
+            const ruleListKey  = computed(() => `ws-${wsUuid}-${activeStatus.value || 'all'}`)
+            const fetchUrl     = computed(() => {
+                const p = new URLSearchParams({ workspace_uuid: wsUuid })
+                if (activeStatus.value) p.set('status', activeStatus.value)
+                return `/rule/data_table?${p}`
+            })
+
+            // ── Workspace metadata (tags / attacks / CVEs / URL) ───────────
+            const wsMeta    = ref({
+                url:  '{{ (workspace.url or "") | e }}',
+                cves: {{ workspace.cves_list | tojson }},
+            })
+            const wsTags    = ref([])
+            const wsAttacks = ref([])
+            const tagsLoading    = ref(false)
+            const attacksLoading = ref(false)
+
+            async function loadWorkspaceMeta() {
+                tagsLoading.value = true
+                attacksLoading.value = true
+                try {
+                    const [tagsRes, attacksRes] = await Promise.all([
+                        fetch(`/workspace/${wsUuid}/tags`),
+                        fetch(`/workspace/${wsUuid}/attacks`),
+                    ])
+                    wsTags.value    = await tagsRes.json()
+                    wsAttacks.value = await attacksRes.json()
+                } catch {} finally {
+                    tagsLoading.value = false
+                    attacksLoading.value = false
+                }
+            }
+
+            // ── URL inline edit ────────────────────────────────────────────
+            const urlEditing = ref(false)
+            const urlDraft   = ref('')
+
+            function startUrlEdit() {
+                urlDraft.value = wsMeta.value.url || ''
+                urlEditing.value = true
+            }
+
+            async function saveUrl() {
+                const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                const url  = urlDraft.value.trim()
+                await fetch(`/workspace/${wsUuid}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                    body: JSON.stringify({ url }),
+                })
+                wsMeta.value.url = url
+                urlEditing.value = false
+            }
+
+            // Meta edit modal
+            const metaForm = ref({ vulns: [], tags: [], attacks: [] })
+            let _metaEditModal = null
+
+            function openMetaEdit() {
+                metaForm.value = {
+                    vulns:   [...(wsMeta.value.cves || [])],
+                    tags:    [...wsTags.value],
+                    attacks: [...wsAttacks.value],
+                }
+                _metaEditModal.show()
+            }
+
+            async function saveMetaEdit() {
+                const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                const form = metaForm.value
+
+                // Save cves via PATCH workspace
+                const cveStrings = form.vulns.map(v => typeof v === 'string' ? v : String(v))
+                await fetch(`/workspace/${wsUuid}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                    body: JSON.stringify({ cves: cveStrings }),
+                })
+                wsMeta.value.cves = [...cveStrings]
+
+                // Sync tags: add new, remove deleted
+                const oldTagIds = new Set(wsTags.value.map(t => t.id))
+                const newTagIds = new Set(form.tags.map(t => t.id))
+                await Promise.all([
+                    ...[...newTagIds].filter(id => !oldTagIds.has(id)).map(id =>
+                        fetch(`/workspace/${wsUuid}/tags`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                            body: JSON.stringify({ tag_id: id }),
+                        })
+                    ),
+                    ...[...oldTagIds].filter(id => !newTagIds.has(id)).map(id =>
+                        fetch(`/workspace/${wsUuid}/tags/${id}`, { method: 'DELETE', headers: { 'X-CSRFToken': csrf } })
+                    ),
+                ])
+                wsTags.value = [...form.tags]
+
+                // Sync attacks
+                const oldAtks = new Set(wsAttacks.value.map(a => a.technique_id))
+                const newAtks = new Set(form.attacks.map(a => a.technique_id))
+                await Promise.all([
+                    ...[...newAtks].filter(id => !oldAtks.has(id)).map(id =>
+                        fetch(`/workspace/${wsUuid}/attacks`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                            body: JSON.stringify({ technique_id: id }),
+                        })
+                    ),
+                    ...[...oldAtks].filter(id => !newAtks.has(id)).map(id =>
+                        fetch(`/workspace/${wsUuid}/attacks/${id}`, { method: 'DELETE', headers: { 'X-CSRFToken': csrf } })
+                    ),
+                ])
+                wsAttacks.value = [...form.attacks]
+
+                _metaEditModal.hide()
+                create_message('Metadata saved', 'success')
+            }
+
+            // ── KPIs ───────────────────────────────────────────────────────
+            const kpiCounts = ref({ total: 0, draft: 0, testing: 0, production: 0, deprecated: 0 })
+
+            async function loadKpis() {
+                try {
+                    const res = await fetch(`/workspace/${wsUuid}/kpis`)
+                    kpiCounts.value = await res.json()
+                } catch {}
+            }
+
+            function setStatus(status) {
+                activeStatus.value = activeStatus.value === status ? null : status
+            }
+
+            // ── Bulk actions ───────────────────────────────────────────────
+            const bulkActions = [
+                { key: 'status:draft',      label: 'Draft',      icon: 'fa-pencil' },
+                { key: 'status:testing',    label: 'Testing',    icon: 'fa-flask' },
+                { key: 'status:production', label: 'Production', icon: 'fa-circle-check' },
+                { key: 'status:deprecated', label: 'Deprecated', icon: 'fa-ban',          variant: 'danger' },
+                { key: 'workspace:tag',     label: 'Tags',       icon: 'fa-tags' },
+                { key: 'workspace:remove',  label: 'Remove',     icon: 'fa-folder-minus', variant: 'danger' },
+            ]
+
+            async function onBulkAction({ action, ids }) {
+                if (!Array.isArray(ids) || ids.length === 0) return
+                const csrf = document.getElementById('csrf_token')?.value || csrfToken
+
+                if (action.startsWith('status:')) {
+                    const status = action.split(':')[1]
+                    let ok = 0
+                    await Promise.all(ids.map(async id => {
+                        try {
+                            const r = await fetch(`/rule/${id}/status`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                                body: JSON.stringify({ status }),
+                            })
+                            if ((await r.json()).success) ok++
+                        } catch {}
+                    }))
+                    create_message(`${ok} rule${ok !== 1 ? 's' : ''} set to ${status}`, 'success')
+                    ruleListRef.value?.fetchData()
+                    loadKpis()
+
+                } else if (action === 'workspace:tag') {
+                    openQuickEditModal(null, ids)
+
+                } else if (action === 'workspace:remove') {
+                    try {
+                        const r = await fetch(`/workspace/${wsUuid}/rules/bulk`, {
+                            method: 'DELETE',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                            body: JSON.stringify({ rule_ids: ids }),
+                        })
+                        const data = await r.json()
+                        if (data.success) {
+                            create_message(`${data.removed} rule${data.removed !== 1 ? 's' : ''} removed`, 'success')
+                            ruleListRef.value?.fetchData()
+                            loadKpis()
+                        }
+                    } catch { create_message('Failed to remove rules', 'danger') }
+                }
+            }
+
+            async function onStatusChange({ ruleId, status }) {
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    await fetch(`/rule/${ruleId}/status`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                        body: JSON.stringify({ status }),
+                    })
+                    loadKpis()
+                } catch {}
+            }
+
+            // ── Quick Edit (tags / CVE / ATT&CK) ──────────────────────────
+            const quickEdit = ref({
+                ruleId: null, ruleTitle: '', bulkIds: [],
+                bulkCount: 0, tags: [], cves: [], attacks: [], cveInput: '',
+            })
+            let _quickEditModal = null
+
+            function openQuickEditModal(rule, bulkIds = []) {
+                quickEdit.value = {
+                    ruleId:     rule ? rule.id : null,
+                    ruleTitle:  rule ? rule.title : '',
+                    bulkIds:    bulkIds,
+                    bulkCount:  bulkIds.length,
+                    tags:       rule ? (rule.tags || []) : [],
+                    cves:       rule ? (rule.cves || []) : [],
+                    attacks:    rule ? (rule.attacks || []) : [],
+                    cveInput:   '',
+                }
+                _quickEditModal.show()
+            }
+
+            function addCve() {
+                const v = quickEdit.value.cveInput.trim().toUpperCase()
+                if (v && !quickEdit.value.cves.includes(v)) quickEdit.value.cves.push(v)
+                quickEdit.value.cveInput = ''
+            }
+
+            function removeCve(cve) {
+                quickEdit.value.cves = quickEdit.value.cves.filter(c => c !== cve)
+            }
+
+            async function saveQuickEdit() {
+                const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                const ids = quickEdit.value.ruleId ? [quickEdit.value.ruleId] : quickEdit.value.bulkIds
+                if (!ids.length) { _quickEditModal.hide(); return }
+
+                let saved = 0
+                await Promise.all(ids.map(async ruleId => {
+                    try {
+                        // Save tags
+                        const tagIds = quickEdit.value.tags.map(t => t.id).filter(Boolean)
+                        // Save attacks
+                        const techniqueIds = (quickEdit.value.attacks || []).map(a => a.technique_id).filter(Boolean)
+                        // Save CVEs
+                        const cveJson = JSON.stringify(quickEdit.value.cves)
+
+                        // Use the rule edit endpoint for metadata patch
+                        const r = await fetch(`/rule/${ruleId}/quick_meta`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                            body: JSON.stringify({ tag_ids: tagIds, technique_ids: techniqueIds, cve_ids: quickEdit.value.cves }),
+                        })
+                        if (r.ok) saved++
+                    } catch {}
+                }))
+
+                if (saved > 0) {
+                    create_message(`Metadata applied to ${saved} rule${saved !== 1 ? 's' : ''}`, 'success')
+                    ruleListRef.value?.fetchData()
+                }
+                _quickEditModal.hide()
+            }
+
+            // ── Add Rules modal (big, movable, resizable window; plain rule-list
+            //    checkbox picker inside — same modal shell as "Add to Bundle") ──
+            const showAddRules   = ref(false)
+            const addRulesListRef = ref(null)
+            let _addRulesModal = null
+
+            const winMargin  = 40
+            const addRulesWin = ref({ top: 0, left: 0, width: 0, height: 0 })
+
+            function resetAddRulesWindowGeometry() {
+                const vw = window.innerWidth, vh = window.innerHeight
+                addRulesWin.value = {
+                    width:  Math.max(600, vw - winMargin * 2),
+                    height: Math.max(400, vh - winMargin * 2),
+                    left:   0, top: 0,
+                }
+                addRulesWin.value.left = (vw - addRulesWin.value.width) / 2
+                addRulesWin.value.top  = (vh - addRulesWin.value.height) / 2
+            }
+
+            let _addRulesDragState = null
+            function startAddRulesDrag(ev) {
+                if (ev.target.closest('button, a, input, select, textarea')) return
+                _addRulesDragState = { startX: ev.clientX, startY: ev.clientY, top: addRulesWin.value.top, left: addRulesWin.value.left }
+                document.addEventListener('mousemove', onAddRulesDrag)
+                document.addEventListener('mouseup', stopAddRulesDrag)
+                ev.preventDefault()
+            }
+            function onAddRulesDrag(ev) {
+                if (!_addRulesDragState) return
+                const vw = window.innerWidth, vh = window.innerHeight
+                addRulesWin.value = {
+                    ...addRulesWin.value,
+                    left: Math.min(Math.max(0, _addRulesDragState.left + (ev.clientX - _addRulesDragState.startX)), vw - 80),
+                    top:  Math.min(Math.max(0, _addRulesDragState.top  + (ev.clientY - _addRulesDragState.startY)), vh - 40),
+                }
+            }
+            function stopAddRulesDrag() {
+                _addRulesDragState = null
+                document.removeEventListener('mousemove', onAddRulesDrag)
+                document.removeEventListener('mouseup', stopAddRulesDrag)
+            }
+
+            let _addRulesResizeState = null
+            function startAddRulesResize(ev) {
+                _addRulesResizeState = { startX: ev.clientX, startY: ev.clientY, width: addRulesWin.value.width, height: addRulesWin.value.height }
+                document.addEventListener('mousemove', onAddRulesResize)
+                document.addEventListener('mouseup', stopAddRulesResize)
+                ev.preventDefault()
+                ev.stopPropagation()
+            }
+            function onAddRulesResize(ev) {
+                if (!_addRulesResizeState) return
+                const maxW = window.innerWidth - addRulesWin.value.left
+                const maxH = window.innerHeight - addRulesWin.value.top
+                addRulesWin.value = {
+                    ...addRulesWin.value,
+                    width:  Math.min(Math.max(480, _addRulesResizeState.width  + (ev.clientX - _addRulesResizeState.startX)), maxW),
+                    height: Math.min(Math.max(360, _addRulesResizeState.height + (ev.clientY - _addRulesResizeState.startY)), maxH),
+                }
+            }
+            function stopAddRulesResize() {
+                _addRulesResizeState = null
+                document.removeEventListener('mousemove', onAddRulesResize)
+                document.removeEventListener('mouseup', stopAddRulesResize)
+            }
+
+            function openAddRules() {
+                resetAddRulesWindowGeometry()
+                showAddRules.value = true
+                _addRulesModal.show()
+                // If the modal was just closed and reopened before its close
+                // transition finished, `showAddRules` never toggled back to
+                // false in between — the picker's <rule-list> stays mounted
+                // with its pre-add data instead of remounting fresh. Forcing
+                // a fetch here covers both cases (fresh mount or stale one).
+                nextTick(() => addRulesListRef.value?.fetchData())
+            }
+
+            async function onRulesPicked(ids) {
+                if (!ids || !ids.length) return
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/rules`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                        body: JSON.stringify({ rule_ids: ids }),
+                    })
+                    const data = await r.json()
+                    if (data.success) {
+                        create_message(`${data.added} rule${data.added !== 1 ? 's' : ''} added`, 'success')
+                        ruleListRef.value?.fetchData()
+                        loadKpis()
+                        // Unmount the picker right now, synchronously — don't wait for
+                        // Bootstrap's hidden.bs.modal event (only fires once the close
+                        // animation finishes). Otherwise a fast reopen can land before
+                        // that event fires, showAddRules never toggles back to false,
+                        // <rule-list> never remounts, and it keeps showing the rules
+                        // that were just added instead of a fresh, correctly-excluding fetch.
+                        showAddRules.value = false
+                        _addRulesModal.hide()
+                    }
+                } catch { create_message('Failed to add rules', 'danger') }
+            }
+
+            // ── Edit workspace modal ───────────────────────────────────────
+            const wsEditForm = ref({ name: wsName, description: wsDesc, icon: wsIcon, color: wsColor })
+            let _editModal = null
+
+            function openEditModal() {
+                wsEditForm.value = { name: wsName, description: wsDescRef.value, icon: wsIconRef.value, color: wsColorRef.value }
+                _editModal.show()
+            }
+
+            async function saveEditWorkspace() {
+                if (!wsEditForm.value.name.trim()) return
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                        body: JSON.stringify(wsEditForm.value),
+                    })
+                    const data = await r.json()
+                    if (data.success) {
+                        wsColorRef.value = data.workspace.color
+                        wsIconRef.value  = data.workspace.icon
+                        wsDescRef.value  = data.workspace.description || ''
+                        _editModal.hide()
+                        create_message('Workspace updated', 'success')
+                        document.title = `${data.workspace.name} — Rulezet`
+                    }
+                } catch { create_message('Failed to update workspace', 'danger') }
+            }
+
+            async function deleteWorkspace() {
+                if (!(await window.rzConfirm(`Delete workspace "${wsName}"?\n\nRules will not be deleted.`))) return
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}`, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRFToken': csrf },
+                    })
+                    if ((await r.json()).success) {
+                        create_message('Workspace deleted', 'success')
+                        window.location.href = '/workspace'
+                    }
+                } catch { create_message('Failed to delete workspace', 'danger') }
+            }
+
+            // ── Documents ─────────────────────────────────────────────────
+            const documents    = ref([])
+            const docsLoading  = ref(false)
+            const editingDoc   = ref(null)
+            const fileNameInput = ref(null)
+            let _docsLoaded    = false
+
+            async function loadDocuments() {
+                if (_docsLoaded) return
+                docsLoading.value = true
+                try {
+                    const r = await fetch(`/workspace/${wsUuid}/documents`)
+                    documents.value = await r.json()
+                    _docsLoaded = true
+                } catch {} finally { docsLoading.value = false }
+            }
+
+            // File name modal state
+            const fileNameModal = ref({
+                mode: 'new',       // 'new' | 'import' | 'rename'
+                basename: '',
+                ext: '.md',
+                pendingContent: '', // used in 'import' mode
+                doc: null,          // used in 'rename' mode
+            })
+            let _fileNameModal = null
+
+            function _splitFilename(name) {
+                for (const ext of DOC_ALLOWED_EXTENSIONS) {
+                    if (name.toLowerCase().endsWith(ext)) {
+                        return { basename: name.slice(0, -ext.length), ext }
+                    }
+                }
+                const dot = name.lastIndexOf('.')
+                if (dot > 0) return { basename: name.slice(0, dot), ext: name.slice(dot) }
+                return { basename: name, ext: '.md' }
+            }
+
+            function createDocument() {
+                fileNameModal.value = { mode: 'new', basename: '', ext: '.md', pendingContent: '', doc: null }
+                _fileNameModal.show()
+                Vue.nextTick(() => fileNameInput.value?.focus())
+            }
+
+            // The picker's `accept` is only a hint ("All files" bypasses it): check
+            // extension, size and that the bytes really are UTF-8 text before
+            // reading. The server re-checks all of this.
+            async function importFile(event) {
+                const file = event.target.files[0]
+                event.target.value = ''
+                if (!file) return
+                const dot = file.name.lastIndexOf('.')
+                const ext = dot > 0 ? file.name.slice(dot).toLowerCase() : ''
+                if (UPLOAD_ALLOWED_EXTENSIONS.includes(ext)) return uploadFile(file)
+                if (!DOC_ALLOWED_EXTENSIONS.includes(ext)) {
+                    create_message(`"${file.name}" can't be imported: "${ext || 'no extension'}" is not an allowed file type.`, 'danger')
+                    return
+                }
+                if (file.size > DOC_MAX_BYTES) {
+                    create_message(`"${file.name}" is too large (max ${docMaxKb} KB).`, 'danger')
+                    return
+                }
+                let text
+                try {
+                    const bytes = new Uint8Array(await file.arrayBuffer())
+                    if (bytes.includes(0)) throw new Error('binary')
+                    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+                } catch {
+                    create_message(`"${file.name}" is not a text file (binary content) and can't be imported.`, 'danger')
+                    return
+                }
+                const { basename, ext: knownExt } = _splitFilename(file.name)
+                fileNameModal.value = { mode: 'import', basename, ext: knownExt, pendingContent: text, doc: null }
+                _fileNameModal.show()
+                Vue.nextTick(() => fileNameInput.value?.focus())
+            }
+
+            function openRenameModal(doc) {
+                const { basename, ext } = _splitFilename(doc.title)
+                fileNameModal.value = { mode: 'rename', basename, ext, pendingContent: '', doc }
+                _fileNameModal.show()
+                Vue.nextTick(() => fileNameInput.value?.focus())
+            }
+
+            async function confirmFileName() {
+                const { mode, basename, ext, pendingContent, doc } = fileNameModal.value
+                const title = basename.trim() + ext
+                if (!title.trim()) return
+                const csrf = document.getElementById('csrf_token')?.value || csrfToken
+
+                if (mode === 'rename') {
+                    try {
+                        const r = await fetch(`/workspace/${wsUuid}/documents/${doc.id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                            body: JSON.stringify({ title }),
+                        })
+                        const data = await r.json()
+                        if (data.success) {
+                            const idx = documents.value.findIndex(d => d.id === data.document.id)
+                            if (idx !== -1) documents.value[idx] = data.document
+                            if (editingDoc.value?.id === data.document.id) editingDoc.value = { ...data.document }
+                            _fileNameModal.hide()
+                            create_message('File renamed', 'success')
+                        } else {
+                            create_message(data.message || 'Failed to rename file', 'danger')
+                        }
+                    } catch { create_message('Failed to rename file', 'danger') }
+                } else {
+                    try {
+                        const r = await fetch(`/workspace/${wsUuid}/documents`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                            body: JSON.stringify({ title, content: pendingContent }),
+                        })
+                        const data = await r.json()
+                        if (data.success) {
+                            documents.value.unshift(data.document)
+                            _fileNameModal.hide()
+                            openDocument(data.document)
+                        } else {
+                            create_message(data.message || 'Failed to create file', 'danger')
+                        }
+                    } catch { create_message('Failed to create file', 'danger') }
+                }
+            }
+
+            const saveStatus = Vue.computed(() => {
+                if (_saving) return { label: 'Saving…', icon: 'fa-solid fa-circle-notch fa-spin', cls: 'wd-save-status--saving' }
+                if (!_lastSavedAt.value) return { label: '', icon: '', cls: '' }
+                const t = _lastSavedAt.value
+                const h = String(t.getHours()).padStart(2, '0')
+                const m = String(t.getMinutes()).padStart(2, '0')
+                return { label: `Last saved ${h}:${m}`, icon: 'fa-solid fa-circle-check', cls: 'wd-save-status--ok' }
+            })
+
+            let _saving = false
+            const _lastSavedAt = ref(null)
+            let _autoSaveTimer = null
+
+            function scheduleSave() {
+                clearTimeout(_autoSaveTimer)
+                _autoSaveTimer = setTimeout(() => saveDocument(), 1500)
+            }
+
+            function openDocument(doc) {
+                editingDoc.value = { ...doc }
+                _lastSavedAt.value = null
+                clearTimeout(_autoSaveTimer)
+            }
+
+            async function saveDocument() {
+                if (!editingDoc.value) return
+                clearTimeout(_autoSaveTimer)
+                _saving = true
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/documents/${editingDoc.value.id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                        body: JSON.stringify({ title: editingDoc.value.title, content: editingDoc.value.content }),
+                    })
+                    const data = await r.json()
+                    if (data.success) {
+                        const idx = documents.value.findIndex(d => d.id === data.document.id)
+                        if (idx !== -1) documents.value[idx] = data.document
+                        editingDoc.value = { ...data.document }
+                        _lastSavedAt.value = new Date()
+                    } else {
+                        create_message(data.message || 'Failed to save document', 'danger')
+                    }
+                } catch { create_message('Failed to save document', 'danger') }
+                finally { _saving = false }
+            }
+
+            function closeDocument() {
+                clearTimeout(_autoSaveTimer)
+                editingDoc.value = null
+                _lastSavedAt.value = null
+            }
+
+            async function deleteDocument(doc) {
+                if (!(await window.rzConfirm(`Delete "${doc.title}"?`))) return
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/documents/${doc.id}`, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRFToken': csrf },
+                    })
+                    if ((await r.json()).success) {
+                        documents.value = documents.value.filter(d => d.id !== doc.id)
+                        if (editingDoc.value?.id === doc.id) editingDoc.value = null
+                        create_message('Document deleted', 'success')
+                    }
+                } catch { create_message('Failed to delete document', 'danger') }
+            }
+
+            // ── Files (images / PDF / office, stored server-side) ────────
+            const files     = ref([])
+            const uploading = ref(false)
+
+            async function loadFiles() {
+                try {
+                    const r = await fetch(`/workspace/${wsUuid}/files`)
+                    files.value = await r.json()
+                } catch {}
+            }
+
+            async function uploadFile(file) {
+                if (file.size > UPLOAD_MAX_BYTES) {
+                    create_message(`"${file.name}" is too large (max ${Math.round(UPLOAD_MAX_BYTES / 1048576)} MB).`, 'danger')
+                    return
+                }
+                const body = new FormData()
+                body.append('file', file)
+                uploading.value = true
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/files`, {
+                        method: 'POST', headers: { 'X-CSRFToken': csrf }, body,
+                    })
+                    const data = await r.json()
+                    if (data.success) {
+                        files.value.unshift(data.file)
+                        create_message(`"${data.file.original_name}" uploaded`, 'success')
+                    } else {
+                        create_message(data.message || 'Upload failed', 'danger')
+                    }
+                } catch { create_message('Upload failed', 'danger') }
+                finally { uploading.value = false }
+            }
+
+            function openFile(f) { window.open(f.url, '_blank', 'noopener') }
+
+            async function deleteFile(f) {
+                if (!(await window.rzConfirm(`Delete "${f.original_name}"?`))) return
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/files/${f.uuid}`, {
+                        method: 'DELETE', headers: { 'X-CSRFToken': csrf },
+                    })
+                    if ((await r.json()).success) {
+                        files.value = files.value.filter(x => x.uuid !== f.uuid)
+                        create_message('File deleted', 'success')
+                    }
+                } catch { create_message('Failed to delete file', 'danger') }
+            }
+
+            function fileIcon(f) {
+                const m = f.mime_type
+                if (m === 'application/pdf') return 'fa-file-pdf'
+                if (m.includes('wordprocessing') || m.includes('opendocument.text')) return 'fa-file-word'
+                if (m.includes('spreadsheet')) return 'fa-file-excel'
+                if (m.includes('presentation')) return 'fa-file-powerpoint'
+                return 'fa-file'
+            }
+
+            function formatSize(n) {
+                if (n < 1024) return `${n} B`
+                if (n < 1048576) return `${(n / 1024).toFixed(0)} KB`
+                return `${(n / 1048576).toFixed(1)} MB`
+            }
+
+            // ── Links ─────────────────────────────────────────────────────
+            const links       = ref([])
+            const linksLoading = ref(false)
+            const newLink     = ref({ title: '', url: '', description: '' })
+            let _linksLoaded  = false
+
+            async function loadLinks() {
+                if (_linksLoaded) return
+                linksLoading.value = true
+                try {
+                    const r = await fetch(`/workspace/${wsUuid}/links`)
+                    links.value = await r.json()
+                    _linksLoaded = true
+                } catch {} finally { linksLoading.value = false }
+            }
+
+            async function addLink() {
+                if (!newLink.value.title.trim() || !newLink.value.url.trim()) return
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/links`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                        body: JSON.stringify(newLink.value),
+                    })
+                    const data = await r.json()
+                    if (data.success) {
+                        links.value.unshift(data.link)
+                        newLink.value = { title: '', url: '', description: '' }
+                        create_message('Link added', 'success')
+                    } else {
+                        create_message(data.message || 'Failed to add link', 'danger')
+                    }
+                } catch { create_message('Failed to add link', 'danger') }
+            }
+
+            async function deleteLink(link) {
+                if (!(await window.rzConfirm(`Delete link "${link.title}"?`))) return
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/links/${link.id}`, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRFToken': csrf },
+                    })
+                    if ((await r.json()).success) {
+                        links.value = links.value.filter(l => l.id !== link.id)
+                        create_message('Link deleted', 'success')
+                    }
+                } catch { create_message('Failed to delete link', 'danger') }
+            }
+
+            // ── Bundles (export workspace rules as a bundle) ────────────────
+            // Step 1, bundle pick/create, is delegated to <rule-bundle-manager>
+            // (same component the rule list's own "Export/Bundle" action uses).
+            // Step 2, placing rules into folders, is the same in-modal Bundle
+            // Structure Editor + BundleRuleSelector drag/organize flow, pinned
+            // to this workspace's rule ids so the library never shows rules
+            // outside the workspace.
+            const associatedBundles = ref([])
+            const bundlesLoading    = ref(false)
+            const workspaceRuleIds  = ref([])
+            const exportView       = ref('picker')   // 'picker' | 'structure'
+            const pendingBundleId  = ref(null)
+            const linkingBundle    = ref(false)
+            let _exportBundleModal  = null
+
+            async function fetchAssociatedBundles() {
+                bundlesLoading.value = true
+                try {
+                    const r = await fetch(`/workspace/${wsUuid}/bundles`)
+                    associatedBundles.value = await r.json()
+                } catch {} finally { bundlesLoading.value = false }
+            }
+
+            async function unlinkBundle(bundle) {
+                if (!(await window.rzConfirm(`Remove "${bundle.name || 'this bundle'}" from this workspace? The bundle itself won't be deleted.`))) return
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/bundles/${bundle.id}`, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRFToken': csrf },
+                    })
+                    if ((await r.json()).success) {
+                        associatedBundles.value = associatedBundles.value.filter(b => b.id !== bundle.id)
+                        create_message('Bundle removed from workspace', 'success')
+                    }
+                } catch { create_message('Failed to remove bundle', 'danger') }
+            }
+
+            // ── Bundle collection: filter/search within the tab ────────────
+            const bundleFilter = ref('all')
+            const bundleSearch = ref('')
+            const bundleFilterOptions = [
+                { key: 'all',       label: 'All' },
+                { key: 'mine',      label: 'Mine' },
+                { key: 'community', label: 'Community' },
+                { key: 'exported',  label: 'Exported here' },
+            ]
+            function _bundleMatchesFilter(b, key) {
+                if (key === 'mine')      return !b.restricted && b.is_own
+                if (key === 'community') return b.restricted || !b.is_own
+                if (key === 'exported')  return !b.restricted && b.exported_from_here
+                return true
+            }
+            function bundleFilterCount(key) {
+                return associatedBundles.value.filter(b => _bundleMatchesFilter(b, key)).length
+            }
+            const filteredBundles = computed(() => {
+                const q = bundleSearch.value.trim().toLowerCase()
+                return associatedBundles.value.filter(b =>
+                    _bundleMatchesFilter(b, bundleFilter.value) &&
+                    (!q || (!b.restricted && ((b.name || '').toLowerCase().includes(q) ||
+                                              (b.description || '').toLowerCase().includes(q))))
+                )
+            })
+            const associatedBundleIds = computed(() => new Set(associatedBundles.value.map(b => b.id)))
+
+            // ── Add existing bundles (picker modal) ────────────────────────
+            let _addBundlesModal = null
+            const bundlePicker = Vue.reactive({
+                search: '', scope: 'all', page: 1, totalPages: 1,
+                items: [], loading: false, saving: false, selected: new Set(),
+            })
+            let _pickerSeq = 0, _pickerDebounce = null
+            async function loadBundlePicker() {
+                const mySeq = ++_pickerSeq
+                bundlePicker.loading = true
+                try {
+                    const p = new URLSearchParams({ page: bundlePicker.page, per_page: 8, sort: 'updated_at', dir: 'desc' })
+                    if (bundlePicker.search.trim()) p.set('search', bundlePicker.search.trim())
+                    if (bundlePicker.scope === 'mine' && currentUserId) p.set('user_id', currentUserId)
+                    const r = await fetch(`/bundle/data_table?${p}`)
+                    const data = await r.json()
+                    if (mySeq !== _pickerSeq) return
+                    bundlePicker.items = data.items || []
+                    bundlePicker.totalPages = data.total_pages || 1
+                } catch {
+                    if (mySeq === _pickerSeq) bundlePicker.items = []
+                } finally {
+                    if (mySeq === _pickerSeq) bundlePicker.loading = false
+                }
+            }
+            watch(() => [bundlePicker.search, bundlePicker.scope], () => {
+                clearTimeout(_pickerDebounce)
+                _pickerDebounce = setTimeout(() => {
+                    if (bundlePicker.page !== 1) bundlePicker.page = 1   // page watcher reloads
+                    else loadBundlePicker()
+                }, 250)
+            })
+            watch(() => bundlePicker.page, loadBundlePicker)
+
+            function openAddBundles() {
+                bundlePicker.selected = new Set()
+                bundlePicker.search = ''
+                bundlePicker.scope = 'all'
+                bundlePicker.page = 1
+                loadBundlePicker()
+                _addBundlesModal.show()
+            }
+            function toggleBundlePick(id) {
+                const next = new Set(bundlePicker.selected)
+                next.has(id) ? next.delete(id) : next.add(id)
+                bundlePicker.selected = next
+            }
+            async function submitAddBundles() {
+                if (!bundlePicker.selected.size) return
+                bundlePicker.saving = true
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/bundles`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                        body: JSON.stringify({ bundle_ids: [...bundlePicker.selected] }),
+                    })
+                    const data = await r.json()
+                    if (r.ok && data.success) {
+                        create_message(`${data.added} bundle${data.added !== 1 ? 's' : ''} added to workspace`, 'success')
+                        _addBundlesModal.hide()
+                        fetchAssociatedBundles()
+                    } else {
+                        create_message(data.message || 'Failed to add bundles', 'danger')
+                    }
+                } catch { create_message('Failed to add bundles', 'danger') } finally {
+                    bundlePicker.saving = false
+                }
+            }
+
+            function resetExportView() {
+                exportView.value = 'picker'
+                pendingBundleId.value = null
+                exportBundleRuleIds.value = new Set()
+                exportStructureReady.value = false
+            }
+
+            async function openExportBundleModal() {
+                resetExportView()
+                try {
+                    const r = await fetch(`/workspace/${wsUuid}/rule_ids`)
+                    workspaceRuleIds.value = (await r.json()).rule_ids || []
+                } catch { workspaceRuleIds.value = [] }
+                _exportBundleModal.show()
+            }
+
+            async function onBundleManagerCompleted() {
+                if (!pendingBundleId.value) return
+                linkingBundle.value = true
+                try {
+                    const csrf = document.getElementById('csrf_token')?.value || csrfToken
+                    const r = await fetch(`/workspace/${wsUuid}/link_bundle`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                        body: JSON.stringify({ bundle_id: pendingBundleId.value }),
+                    })
+                    const data = await r.json()
+                    if (data.success) {
+                        fetchAssociatedBundles()
+                        exportView.value = 'structure'
+                    } else {
+                        create_message(data.message || 'Failed to export bundle', 'danger')
+                    }
+                } catch { create_message('Failed to export bundle', 'danger') } finally {
+                    linkingBundle.value = false
+                }
+            }
+
+            // ── Export modal: structure editor (same drag/organize flow as
+            // rule list's own "Organize Bundle" step) ──────────────────────
+            const exportStructureEditor = ref(null)
+            const exportBundleRuleIds   = ref(new Set())
+            const exportStructureReady  = ref(false)
+
+            function _setsEqual(a, b) {
+                if (a.size !== b.size) return false
+                for (const x of a) if (!b.has(x)) return false
+                return true
+            }
+            function _updateExportBundleRuleIds(ids) {
+                const next = new Set(ids)
+                if (!_setsEqual(next, exportBundleRuleIds.value)) exportBundleRuleIds.value = next
+            }
+            function onExportTreeReady(ids) {
+                _updateExportBundleRuleIds(ids)
+                exportStructureReady.value = true
+            }
+            function onExportTreeSaved(ids) { if (ids) _updateExportBundleRuleIds(ids) }
+            function onExportAddRules(rules) {
+                if (exportStructureEditor.value) exportStructureEditor.value.addRules(rules)
+                const updated = new Set(exportBundleRuleIds.value)
+                rules.forEach(r => updated.add(r.id))
+                exportBundleRuleIds.value = updated
+            }
+            function onExportPreviewRule(rule) {
+                if (exportStructureEditor.value) exportStructureEditor.value.setPreview(rule)
+            }
+
+            // ── Export modal: floating window (structure view only) ────────
+            const exportWinMargin = 40
+            const exportWin = ref({ top: 0, left: 0, width: 0, height: 0 })
+
+            function resetExportWindowGeometry() {
+                const vw = window.innerWidth, vh = window.innerHeight
+                const width  = Math.max(600, vw - exportWinMargin * 2)
+                const height = Math.max(400, vh - exportWinMargin * 2)
+                exportWin.value = { width, height, left: (vw - width) / 2, top: (vh - height) / 2 }
+            }
+
+            let _exportDragState = null
+            function startExportDrag(ev) {
+                if (ev.target.closest('button, a, input, select, textarea')) return
+                _exportDragState = { startX: ev.clientX, startY: ev.clientY, top: exportWin.value.top, left: exportWin.value.left }
+                document.addEventListener('mousemove', onExportDrag)
+                document.addEventListener('mouseup', stopExportDrag)
+                ev.preventDefault()
+            }
+            function onExportDrag(ev) {
+                if (!_exportDragState) return
+                const vw = window.innerWidth, vh = window.innerHeight
+                exportWin.value = {
+                    ...exportWin.value,
+                    left: Math.min(Math.max(0, _exportDragState.left + (ev.clientX - _exportDragState.startX)), vw - 80),
+                    top:  Math.min(Math.max(0, _exportDragState.top  + (ev.clientY - _exportDragState.startY)), vh - 40),
+                }
+            }
+            function stopExportDrag() {
+                _exportDragState = null
+                document.removeEventListener('mousemove', onExportDrag)
+                document.removeEventListener('mouseup', stopExportDrag)
+            }
+
+            let _exportResizeState = null
+            function startExportResize(ev) {
+                _exportResizeState = { startX: ev.clientX, startY: ev.clientY, width: exportWin.value.width, height: exportWin.value.height }
+                document.addEventListener('mousemove', onExportResize)
+                document.addEventListener('mouseup', stopExportResize)
+                ev.preventDefault()
+                ev.stopPropagation()
+            }
+            function onExportResize(ev) {
+                if (!_exportResizeState) return
+                const maxW = window.innerWidth - exportWin.value.left
+                const maxH = window.innerHeight - exportWin.value.top
+                exportWin.value = {
+                    ...exportWin.value,
+                    width:  Math.min(Math.max(480, _exportResizeState.width  + (ev.clientX - _exportResizeState.startX)), maxW),
+                    height: Math.min(Math.max(360, _exportResizeState.height + (ev.clientY - _exportResizeState.startY)), maxH),
+                }
+            }
+            function stopExportResize() {
+                _exportResizeState = null
+                document.removeEventListener('mousemove', onExportResize)
+                document.removeEventListener('mouseup', stopExportResize)
+            }
+
+            watch(exportView, (v) => { if (v === 'structure') Vue.nextTick(resetExportWindowGeometry) })
+
+            // ── Helpers ───────────────────────────────────────────────────
+            function statusBadgeStyle(status) {
+                const map = {
+                    draft:      { background: 'rgba(108,117,125,.15)', color: '#6c757d' },
+                    testing:    { background: 'rgba(217,119,6,.15)',   color: '#d97706' },
+                    production: { background: 'rgba(25,135,84,.15)',   color: '#198754' },
+                    deprecated: { background: 'rgba(220,53,69,.15)',   color: '#dc3545' },
+                }
+                return map[status] || {}
+            }
+
+            onMounted(() => {
+                _editModal          = new bootstrap.Modal(document.getElementById('wsEditModal'))
+                _quickEditModal     = new bootstrap.Modal(document.getElementById('quickEditModal'))
+                _fileNameModal      = new bootstrap.Modal(document.getElementById('fileNameModal'))
+                _metaEditModal      = new bootstrap.Modal(document.getElementById('metaEditModal'))
+                const exportBundleEl = document.getElementById('exportBundleModal')
+                _exportBundleModal  = new bootstrap.Modal(exportBundleEl)
+                exportBundleEl.addEventListener('hidden.bs.modal', resetExportView)
+                _addBundlesModal    = new bootstrap.Modal(document.getElementById('addBundlesModal'))
+                const addRulesEl    = document.getElementById('addRulesModal')
+                _addRulesModal      = new bootstrap.Modal(addRulesEl)
+                addRulesEl.addEventListener('hidden.bs.modal', () => { showAddRules.value = false })
+                loadKpis()
+                loadWorkspaceMeta()
+                loadDocuments()
+                loadFiles()
+                loadLinks()
+                fetchAssociatedBundles()
+            })
+
+            return {
+                wsNameShort, wsNameMedium,
+                wsColor: wsColorRef, wsIcon: wsIconRef, wsDesc: wsDescRef,
+                wsMeta, wsTags, wsAttacks, tagsLoading, attacksLoading,
+                urlEditing, urlDraft, startUrlEdit, saveUrl,
+                metaForm, openMetaEdit, saveMetaEdit,
+                activeTab, activeStatus, ruleListKey, fetchUrl, ruleListRef,
+                kpiCounts, setStatus,
+                bulkActions, onBulkAction, onStatusChange,
+                quickEdit, openQuickEditModal, addCve, removeCve, saveQuickEdit,
+                showAddRules, openAddRules, onRulesPicked, addRulesListRef,
+                addRulesWin, startAddRulesDrag, startAddRulesResize,
+                wsEditForm, openEditModal, saveEditWorkspace, deleteWorkspace,
+                documents, docsLoading, editingDoc, fileNameModal, fileNameInput,
+                saveStatus, scheduleSave,
+                loadDocuments, createDocument, importFile, openRenameModal, confirmFileName,
+                docAllowedExtensions: DOC_ALLOWED_EXTENSIONS, docMaxKb: Math.round(DOC_MAX_BYTES / 1024),
+                uploadAllowedExtensions: UPLOAD_ALLOWED_EXTENSIONS, uploadMaxMb: Math.round(UPLOAD_MAX_BYTES / 1048576),
+                files, uploading, openFile, deleteFile, fileIcon, formatSize,
+                openDocument, saveDocument, closeDocument, deleteDocument,
+                links, linksLoading, newLink,
+                loadLinks, addLink, deleteLink,
+                associatedBundles, bundlesLoading, workspaceRuleIds,
+                exportView, pendingBundleId, linkingBundle,
+                fetchAssociatedBundles, openExportBundleModal, onBundleManagerCompleted, unlinkBundle,
+                bundleFilter, bundleSearch, bundleFilterOptions, bundleFilterCount, filteredBundles, associatedBundleIds,
+                bundlePicker, openAddBundles, toggleBundlePick, submitAddBundles,
+                exportStructureEditor, exportBundleRuleIds, exportStructureReady,
+                onExportTreeReady, onExportTreeSaved, onExportAddRules, onExportPreviewRule,
+                exportWin, startExportDrag, startExportResize,
+                statusBadgeStyle,
+                currentUserId, isAdmin, csrfToken,
+            }
+        }
+    }).mount('#ws-detail-app')
+</script>

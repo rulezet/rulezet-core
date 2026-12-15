@@ -42,6 +42,8 @@
                                  built-in 'delete' was clicked.
 */
 
+import FormatChip, { formatLook } from '/static/js/rule/formatChip.js'
+import FilterMenu from '/static/js/components/FilterMenu.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js'
 import CodeViewer from '/static/js/components/code-viewer.js'
 import UserChip from '/static/js/components/UserChip.js'
@@ -52,7 +54,7 @@ const { ref, reactive, computed, onMounted, watch } = Vue
 
 export default {
     name: 'BadRuleList',
-    components: { PaginationComponent, CodeViewer, 'user-chip': UserChip },
+    components: { PaginationComponent, CodeViewer, 'user-chip': UserChip, FormatChip, 'filter-menu': FilterMenu },
     props: {
         fetchUrl:        { type: String,  default: '/rule/get_bads_rules_page_filter' },
         deleteAllUrl:    { type: String,  default: '/rule/bad_rule/delete_all_bad_rule' },
@@ -65,6 +67,9 @@ export default {
         deletable:       { type: Boolean, default: true },
         mode:            { type: String,  default: 'read' },
         syncUrl:         { type: Boolean, default: false },
+        // v2 interface: cards like the rule index (format rail with logo, grey labelled blocks, square
+        // actions) and the format's logo + colour in the table. Off = the classic look.
+        v2Look:          { type: Boolean, default: false },
         bulkActions:     { type: Array,   default: () => [{ key: 'delete', label: 'Delete selected', icon: 'fa-trash-can', variant: 'danger' }] },
     },
     emits: ['count-loaded', 'bulk-action'],
@@ -287,6 +292,34 @@ export default {
 
         const hasActiveFilters = computed(() => !!(search.value.trim() || formatFilter.value || userFilter.value))
 
+        // ── v2 (v2Look): GitHub-style filter menus + active filter chips (components/FilterMenu.js) ──
+        const fmtMenuOptions = computed(() => formatOptions.value.map(f => ({ value: f.name, label: formatLook(f.name).title })))
+        const userMenuOptions = computed(() => userList.value.map(u => ({ value: String(u.id), label: u.name, count: u.count, user_id: u.id })))
+        const SEARCH_IN = [{ value: 'all', label: 'All fields' }, { value: 'file_name', label: 'File name only' }, { value: 'error_message', label: 'Error message only' }]
+        const SORT_MENU = [
+            { value: 'created_at:desc', label: 'Newest first' }, { value: 'created_at:asc', label: 'Oldest first' },
+            { value: 'file_name:asc', label: 'File name (A→Z)' }, { value: 'error_message:asc', label: 'Error (A→Z)' },
+        ]
+        const sortMenuValue = computed(() => `${sortKey.value}:${sortDir.value}`)
+        const sortMenuLabel = computed(() => (SORT_MENU.find(o => o.value === sortMenuValue.value) || { label: 'Custom' }).label)
+        function setMenu(key, v) {
+            if (key === 'format') formatFilter.value = v || ''
+            else if (key === 'user') userFilter.value = v || ''
+            else if (key === 'field') searchField.value = v || 'all'
+            else if (key === 'sort') { const [k, d] = (v || 'created_at:desc').split(':'); sortKey.value = k; sortDir.value = d }
+            fetchData(1)
+        }
+        const filterChips = computed(() => {
+            const c = []
+            if (formatFilter.value) c.push({ key: 'format', label: 'format', value: formatLook(formatFilter.value).title })
+            if (userFilter.value) c.push({ key: 'user', label: 'editor', value: (userList.value.find(u => String(u.id) === String(userFilter.value)) || {}).name || '#' + userFilter.value })
+            if (search.value.trim()) c.push({ key: 'search', label: searchField.value === 'all' ? 'text' : searchField.value === 'file_name' ? 'file name' : 'error', value: search.value.trim() })
+            return c
+        })
+        function removeChip(key) {
+            if (key === 'search') { search.value = ''; fetchData(1) } else setMenu(key, '')
+        }
+
         function toggleExpand(id) {
             const next = new Set(expandedIds.value)
             next.has(id) ? next.delete(id) : next.add(id)
@@ -377,6 +410,7 @@ export default {
             isSelectable, selectedIds, isSelected, toggleItem, allOnPageSelected, someOnPageSelected,
             togglePageSelection, clearSelection, selectionCount, showBulkBar, emitBulkAction,
             search, searchField, formatFilter, formatOptions, userFilter, userList, hasActiveFilters,
+            fmtMenuOptions, userMenuOptions, SEARCH_IN, SORT_MENU, sortMenuValue, sortMenuLabel, setMenu, filterChips, removeChip,
             TOGGLEABLE_COLS, colVisible, toggleColumn, tableColspan,
             allExpanded, expandAll, collapseAll,
             sortKey, sortDir, setSort, sortIcon,
@@ -399,7 +433,7 @@ export default {
                     <i class="fas fa-xmark"></i>
                 </button>
             </div>
-            <span v-if="!loading" class="text-muted small ms-2 text-nowrap">
+            <span v-if="!loading && !v2Look" class="text-muted small ms-2 text-nowrap">
                 <strong>{{ totalRules }}</strong> invalid rule<span v-if="totalRules!==1">s</span>
             </span>
         </div>
@@ -437,15 +471,15 @@ export default {
             </div>
 
             <!-- Expand / collapse all -->
-            <button class="dt-toolbar-btn" :class="{ 'dt-toolbar-btn--active': allExpanded }"
+            <button v-if="!v2Look" class="dt-toolbar-btn" :class="{ 'dt-toolbar-btn--active': allExpanded }"
                     :title="allExpanded ? 'Collapse all' : 'Expand all'"
                     @click="allExpanded ? collapseAll() : expandAll()">
                 <i :class="allExpanded ? 'fas fa-compress-alt' : 'fas fa-expand-alt'"></i>
                 <span>{{ allExpanded ? 'Collapse' : 'Expand' }}</span>
             </button>
 
-            <!-- Filters toggle -->
-            <button class="dt-toolbar-btn" :class="{ 'dt-toolbar-btn--active': filtersOpen }"
+            <!-- Filters toggle (classic; v2 has the menus below) -->
+            <button v-if="!v2Look" class="dt-toolbar-btn" :class="{ 'dt-toolbar-btn--active': filtersOpen }"
                     @click="filtersOpen = !filtersOpen" :aria-expanded="filtersOpen">
                 <i class="fa-solid fa-filter"></i>
                 <span>Filters</span>
@@ -453,7 +487,7 @@ export default {
             </button>
 
             <!-- Delete all -->
-            <button v-if="deletable && totalRules > 0" class="dt-toolbar-btn" style="color:#dc3545;border-color:#dc3545;"
+            <button v-if="deletable && totalRules > 0" class="dt-toolbar-btn brl-delete-all" style="color:#dc3545;border-color:#dc3545;"
                     @click="deleteAll">
                 <i class="fas fa-trash-can"></i>
                 <span>Delete all<span v-if="hasActiveFilters"> (filtered)</span></span>
@@ -470,7 +504,29 @@ export default {
     </div>
 
     <!-- Filter panel — same rl-fmt-badge overlay control RuleList uses for format -->
-    <div v-show="filtersOpen" class="rl-filter-panel">
+    <div v-if="v2Look && filterChips.length" class="lt-chips brl-chips">
+        <span v-for="c in filterChips" :key="c.key" class="lt-chip">
+            <span class="lt-chip-key">{{ c.label }}:</span>{{ c.value }}
+            <button type="button" @click="removeChip(c.key)" :aria-label="'Remove ' + c.label + ' filter'"><i class="fas fa-xmark"></i></button>
+        </span>
+        <button type="button" class="lt-chips-clear" @click="resetFilters"><i class="fas fa-xmark me-1"></i>Clear filters</button>
+    </div>
+
+    <!-- v2 (v2Look): count + one GitHub-style menu per filter, then the active filters as chips -->
+    <div v-if="v2Look" class="brl-boxhead">
+        <span class="brl-boxhead-count"><b>{{ totalRules }}</b> invalid rule{{ totalRules === 1 ? '' : 's' }}</span>
+        <div class="lt-menus">
+            <filter-menu label="Format" :model-value="formatFilter" @update:model-value="v => setMenu('format', v)"
+                :options="fmtMenuOptions" searchable placeholder="Filter formats" align="start"></filter-menu>
+            <filter-menu v-if="currentUserIsAdmin" label="Editor" :model-value="String(userFilter || '')" @update:model-value="v => setMenu('user', v)"
+                :options="userMenuOptions" searchable placeholder="Filter editors"></filter-menu>
+            <filter-menu label="Search in" title="Search the text in" :model-value="searchField === 'all' ? '' : searchField"
+                @update:model-value="v => setMenu('field', v)" :options="SEARCH_IN"></filter-menu>
+            <filter-menu :label="'Sort: ' + sortMenuLabel" title="Sort by" :model-value="sortMenuValue"
+                @update:model-value="v => setMenu('sort', v)" :options="SORT_MENU"></filter-menu>
+        </div>
+    </div>
+    <div v-show="filtersOpen && !v2Look" class="rl-filter-panel">
         <div class="rl-fp-row">
             <div class="rl-fp-item rl-fp-fmt-wrap">
                 <div class="rl-fmt-badge" :class="{ 'rl-fmt-badge--set': formatFilter }">
@@ -519,6 +575,47 @@ export default {
     </div>
 
     <!-- Card view -->
+    <!-- Card view, v2 interface (v2Look): styled by css/v2/rule/bad_rules.css -->
+    <div v-else-if="viewMode === 'card' && v2Look" class="brc-grid">
+        <article v-for="rule in items" :key="rule.id" class="brc" :class="{ 'is-selected': isSelected(rule), 'is-selectable': isSelectable }"
+            @click="isSelectable && toggleItem(rule)">
+            <aside class="brc-rail">
+                <format-chip :format="rule.rule_type" plain></format-chip>
+                <span class="brc-invalid"><i class="fas fa-triangle-exclamation"></i>Invalid</span>
+                <label v-if="isSelectable" class="brc-select" @click.stop>
+                    <input type="checkbox" :checked="isSelected(rule)" @change="toggleItem(rule)" :aria-label="'Select ' + rule.file_name" />
+                    {{ isSelected(rule) ? 'Selected' : 'Select' }}
+                </label>
+                <span class="brc-date">{{ rule.created_at }}</span>
+            </aside>
+            <div class="brc-body">
+                <div class="brc-actions" @click.stop>
+                    <button type="button" class="brc-sq" :class="{ 'is-on': expandedIds.has(rule.id) }" @click="toggleExpand(rule.id)"
+                        :title="expandedIds.has(rule.id) ? 'Hide content' : 'View content'"><i class="fas fa-code"></i></button>
+                    <template v-if="canManage(rule)">
+                        <button type="button" class="brc-sq brc-sq--fix" @click="fixRule(rule)" title="Fix"><i class="fas fa-wrench"></i></button>
+                        <button type="button" class="brc-sq brc-sq--del" @click="deleteRule(rule)" title="Delete"><i class="fas fa-trash"></i></button>
+                    </template>
+                </div>
+                <h3 class="brc-title">{{ rule.file_name }}</h3>
+                <div class="brc-by">
+                    <user-chip v-if="colVisible.editor" :user-id="rule.user_id" :username="rule.editor_name" :avatar="rule.editor_avatar" size="xs"></user-chip>
+                </div>
+                <div class="brc-blocks">
+                    <div class="brc-block brc-block--error"><span class="brc-error">{{ rule.error_message }}</span></div>
+                    <div v-if="rule.github_path" class="brc-block brc-block--path" :title="rule.github_path">
+                        <i :class="gitProviderIcon(rule.url, rule.git_provider)"></i>{{ rule.github_path }}
+                    </div>
+                    <div v-if="rule.url" class="brc-block brc-block--source" :title="rule.url">{{ rule.url }}</div>
+                </div>
+                <code-viewer v-if="expandedIds.has(rule.id)" class="mt-3" @click.stop
+                    :code="rule.raw_content || ''" :language="rule.rule_type || 'text'"
+                    :title="rule.file_name" max-height="320px">
+                </code-viewer>
+            </div>
+        </article>
+    </div>
+
     <div v-else-if="viewMode === 'card'" class="rl-cards">
         <div class="card h-100 shadow-sm border-0 mb-4 rl-rule-card" v-for="rule in items" :key="rule.id">
             <div class="premium-accent-line premium-accent-line--danger"></div>
@@ -620,10 +717,10 @@ export default {
                                    @change="toggleItem(rule)"
                                    :aria-label="'Select ' + rule.file_name" />
                         </td>
-                        <td v-if="colVisible.format" class="dt-td"><span class="badge rounded-pill bg-dark pt-1 shadow-sm">{{ (rule.rule_type||'?').toUpperCase() }}</span></td>
-                        <td class="dt-td" style="max-width:220px;word-break:break-word;">{{ rule.file_name }}</td>
+                        <td v-if="colVisible.format" class="dt-td"><format-chip v-if="v2Look" :format="rule.rule_type" plain></format-chip><span v-else class="badge rounded-pill bg-dark pt-1 shadow-sm">{{ (rule.rule_type||'?').toUpperCase() }}</span></td>
+                        <td class="dt-td brl-file" style="max-width:220px;word-break:break-word;">{{ rule.file_name }}</td>
                         <td v-if="colVisible.editor" class="dt-td"><user-chip :user-id="rule.user_id" :username="rule.editor_name" :avatar="rule.editor_avatar" size="xs"></user-chip></td>
-                        <td v-if="colVisible.error" class="dt-td dt-td--truncate text-danger" style="font-size:.8rem;">{{ rule.error_message }}</td>
+                        <td v-if="colVisible.error" class="dt-td dt-td--truncate text-danger brl-error" style="font-size:.8rem;"><span class="brl-error-text">{{ rule.error_message }}</span></td>
                         <td v-if="colVisible.path" class="dt-td" style="font-size:.78rem;color:var(--subtle-text-color);">{{ rule.github_path || '—' }}</td>
                         <td v-if="colVisible.date" class="dt-td" style="font-size:.78rem;">{{ rule.created_at }}</td>
                         <td class="dt-td dt-td--actions">
@@ -659,7 +756,18 @@ export default {
 
     <!-- ── Bulk bar (sticky bottom, mode='manage' only) ── -->
     <transition name="rl-bulk-slide">
-        <div v-if="showBulkBar" class="rl-bulk-bar">
+        <!-- v2 (v2Look): its own selection bar, css/v2/rule/bad_rules.css -->
+        <div v-if="showBulkBar && v2Look" class="brl-bar" role="region" aria-label="Selected rules">
+            <span class="brl-bar-count"><b>{{ selectionCount }}</b> {{ selectionCount === 1 ? 'rule' : 'rules' }} selected</span>
+            <button v-for="action in bulkActions" :key="action.key" type="button" class="brl-bar-btn"
+                    :class="{ 'brl-bar-btn--danger': action.variant === 'danger' }" @click="emitBulkAction(action.key)">
+                <i v-if="action.icon" :class="'fas ' + action.icon"></i>{{ action.label }}
+            </button>
+            <button type="button" class="brl-bar-clear" @click="clearSelection" title="Clear the selection">
+                <i class="fas fa-xmark"></i>Clear
+            </button>
+        </div>
+        <div v-else-if="showBulkBar" class="rl-bulk-bar">
             <span class="rl-bulk-count">
                 {{ selectionCount }} {{ selectionCount === 1 ? 'rule' : 'rules' }} selected
             </span>

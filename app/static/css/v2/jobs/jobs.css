@@ -1,0 +1,109 @@
+/* Rulezet v2 — My jobs / All jobs (templates/jobs/list.html, loaded only in v2, scoped .v2-jobs).
+   Status filter as underlined tabs, the alerts panel as a quiet banner (one coloured dot per line, no
+   coloured box), the jobs table as one v2 sheet, status chips with a dot, a thin progress bar. */
+.v2-jobs { --vj-blue: #1d4ed8; max-width: 1320px; margin-left: auto; margin-right: auto; padding-bottom: 4rem; }
+html[data-bs-theme="dark"] .v2-jobs { --vj-blue: #79b8ff; }
+
+/* ── status tabs ── */
+.v2-jobs .jobs-tabs { gap: 1.3rem !important; border-bottom: 1px solid var(--border-color); margin-bottom: 1.1rem !important; }
+.v2-jobs .jobs-tab {
+    padding: .5rem 0 .65rem !important; margin-bottom: -1px; border: 0 !important; border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important; background: none !important; box-shadow: none !important;
+    color: var(--subtle-text-color) !important; font-size: .86rem; font-weight: 500;
+    display: inline-flex; align-items: center; gap: .45rem;
+}
+.v2-jobs .jobs-tab::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .55; display: none; }
+.v2-jobs .jobs-tab--pending::before, .v2-jobs .jobs-tab--running::before, .v2-jobs .jobs-tab--paused::before,
+.v2-jobs .jobs-tab--done::before, .v2-jobs .jobs-tab--failed::before, .v2-jobs .jobs-tab--cancelled::before { display: inline-block; }
+.v2-jobs .jobs-tab--running::before { background: #3b82f6; opacity: 1; }
+.v2-jobs .jobs-tab--paused::before { background: #f59e0b; opacity: 1; }
+.v2-jobs .jobs-tab--done::before { background: #22c55e; opacity: 1; }
+.v2-jobs .jobs-tab--failed::before { background: #ef4444; opacity: 1; }
+.v2-jobs .jobs-tab:hover { color: var(--text-color) !important; }
+.v2-jobs .jobs-tab.is-active { color: var(--text-color) !important; font-weight: 600; border-bottom-color: var(--vj-blue) !important; }
+.v2-jobs .jobs-refresh {
+    align-self: center; width: 32px; height: 32px; padding: 0 !important; display: inline-grid; place-items: center;
+    border: 1px solid var(--border-color) !important; border-radius: 8px !important; background: var(--card-bg-color) !important; color: var(--subtle-text-color) !important;
+}
+.v2-jobs .jobs-refresh:hover { border-color: var(--vj-blue) !important; color: var(--vj-blue) !important; }
+
+/* ── alerts: a quiet banner ── */
+.v2-jobs .jobs-alerts-panel {
+    border: 1px solid var(--border-color) !important; border-radius: 12px !important; background: var(--card-bg-color) !important;
+    box-shadow: none !important; margin-bottom: 1.1rem; overflow: hidden;
+}
+.v2-jobs .jobs-alerts-panel:not(.jobs-alerts-panel--ok) { border-color: rgba(239, 68, 68, .3) !important; }
+.v2-jobs .jobs-alerts-header { padding: .6rem .9rem !important; background: none !important; }
+.v2-jobs .jobs-alerts-header:hover { background: var(--light-bg-color) !important; }
+.v2-jobs .jobs-alerts-badges > i { display: none; }
+.v2-jobs .jobs-alerts-badges { gap: .9rem !important; font-size: .84rem; }
+.v2-jobs .jobs-alerts-panel--ok .jobs-alerts-badges span { color: var(--text-color) !important; font-weight: 500 !important; display: inline-flex; align-items: center; gap: .45rem; }
+.v2-jobs .jobs-alerts-panel--ok .jobs-alerts-badges span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+.v2-jobs .jobs-alert-count { background: none !important; border: 0 !important; padding: 0 !important; font-size: .84rem !important; font-weight: 600 !important; display: inline-flex; align-items: center; gap: .4rem; }
+.v2-jobs .jobs-alert-count i { display: none; }
+.v2-jobs .jobs-alert-count::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+.v2-jobs .jobs-alert-count--error { color: #dc2626 !important; }
+.v2-jobs .jobs-alert-count--error::before { background: #dc2626; }
+.v2-jobs .jobs-alert-count--warning { color: #b45309 !important; }
+.v2-jobs .jobs-alert-count--warning::before { background: #f59e0b; }
+.v2-jobs .jobs-alerts-toggle { border-radius: 7px !important; }
+.v2-jobs .jobs-alerts-body { border-top: 1px solid var(--border-color) !important; background: none !important; max-height: 280px; overflow-y: auto; }
+.v2-jobs .jobs-alert-section-label {
+    padding: .5rem .9rem .25rem !important; font-size: .66rem !important; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    background: none !important; border: 0 !important; color: var(--subtle-text-color) !important;
+}
+.v2-jobs .jobs-alert-section-label i { display: none; }
+.v2-jobs .jobs-alert-item { padding: .4rem .9rem !important; border: 0 !important; font-size: .82rem; gap: .7rem !important; }
+.v2-jobs .jobs-alert-item:hover { background: var(--light-bg-color); }
+.v2-jobs .jobs-alert-title { font-weight: 600; color: var(--text-color); }
+.v2-jobs .jobs-alert-msg { color: var(--subtle-text-color) !important; }
+.v2-jobs .jobs-alert-date { font-family: 'Space Mono', ui-monospace, monospace; font-size: .72rem; color: var(--subtle-text-color) !important; }
+.v2-jobs .jobs-alert-view {
+    padding: .15rem .55rem !important; border: 1px solid var(--border-color) !important; border-radius: 7px !important;
+    background: var(--card-bg-color) !important; color: var(--text-color) !important; font-size: .74rem !important; text-decoration: none;
+}
+.v2-jobs .jobs-alert-view:hover { border-color: var(--vj-blue) !important; color: var(--vj-blue) !important; }
+
+/* ── status chip: a dot + the word ── */
+.v2-jobs .jobs-status-badge {
+    background: none !important; border: 0 !important; padding: 0 !important; font-size: .78rem !important; font-weight: 600;
+    text-transform: capitalize; display: inline-flex; align-items: center; gap: .4rem;
+}
+.v2-jobs .jobs-status-badge i { display: none; }
+.v2-jobs .jobs-status-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.v2-jobs .jobs-status-badge--pending, .v2-jobs .jobs-status-badge--cancelled { color: var(--subtle-text-color) !important; }
+.v2-jobs .jobs-status-badge--running::before { animation: vj-pulse 1.4s ease-in-out infinite; }
+@keyframes vj-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, .5); } 50% { box-shadow: 0 0 0 4px rgba(59, 130, 246, 0); } }
+@media (prefers-reduced-motion: reduce) { .v2-jobs .jobs-status-badge--running::before { animation: none; } }
+
+/* ── progress: thin ── */
+.v2-jobs .jobs-progress-bar, .v2-jobs .jobs-card-progress-bar { height: 4px !important; border-radius: 4px !important; background: var(--light-bg-color) !important; }
+.v2-jobs .jobs-progress-fill, .v2-jobs .jobs-card-progress-fill { background: var(--vj-blue) !important; border-radius: 4px !important; }
+.v2-jobs .jobs-progress-label, .v2-jobs .jobs-card-progress-label { font-family: 'Space Mono', ui-monospace, monospace; font-size: .72rem !important; }
+
+/* ── the table: one v2 sheet ── */
+.v2-jobs .dt-table-wrap { border: 1px solid var(--border-color) !important; border-radius: 12px !important; box-shadow: none !important; overflow-x: auto; background: var(--card-bg-color); }
+.v2-jobs .dt-th { background: var(--light-bg-color) !important; font-size: .68rem !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: .05em; color: var(--subtle-text-color) !important; }
+.v2-jobs .dt-th + .dt-th, .v2-jobs .dt-td + .dt-td { border-left: 1px solid var(--border-color); }
+.v2-jobs .dt-td { font-size: .84rem; }
+.v2-jobs .dt-search-input { height: 40px; border-radius: 10px !important; }
+.v2-jobs .dt-action-btn { border-radius: 7px !important; }
+.v2-jobs .jobs-card-type { font-family: 'Space Mono', ui-monospace, monospace; font-size: .72rem; }
+.v2-jobs .jobs-detail-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--subtle-text-color); }
+.v2-jobs .row .btn-sm { border-radius: 8px !important; }
+
+/* no alerts panel in v2: an "Issues" tab filters the table on the jobs with a problem instead */
+.v2-jobs .jobs-alerts-panel { display: none !important; }
+.v2-jobs .jobs-tab--issues { display: inline-flex !important; }
+.v2-jobs .jobs-tab--issues::before { display: inline-block; background: var(--subtle-text-color); opacity: .5; }
+.v2-jobs .jobs-tab--issues.has-issues::before { background: #ef4444; opacity: 1; }
+.v2-jobs .jobs-tab__n {
+    font: 700 .68rem 'Space Mono', ui-monospace, monospace; padding: .05rem .4rem; border-radius: 999px;
+    background: var(--light-bg-color); color: var(--subtle-text-color);
+}
+.v2-jobs .jobs-tab--issues.has-issues .jobs-tab__n { background: rgba(239, 68, 68, .12); color: #dc2626; }
+
+/* tabs are plain text with an underline, never a button */
+.v2-jobs .jobs-tab { appearance: none; outline: 0; cursor: pointer; line-height: 1.2; }
+.v2-jobs .jobs-tab:focus-visible { color: var(--text-color) !important; border-bottom-color: var(--border-color) !important; }
+.v2-jobs .jobs-tab.is-active:focus-visible { border-bottom-color: var(--vj-blue) !important; }

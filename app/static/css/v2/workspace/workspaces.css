@@ -1,0 +1,98 @@
+/* Rulezet v2 — the workspaces page (templates/v2/workspace/my_rules.html) and its cards (js/workspace/WorkspaceCard.js).
+   Toolbar controls are the rule list's (rl-seg, rl-sort-select: ruleList.css + v2 rule_list.css). */
+.v2-wslist { --wsl-blue: #1d4ed8; }
+html[data-bs-theme="dark"] .v2-wslist { --wsl-blue: #79b8ff; }
+
+/* header button */
+.v2-wslist .v2-ph-inner { flex-wrap: wrap; }
+.wsl-new {
+    margin-left: auto; display: inline-flex; align-items: center; gap: .5rem; height: 40px; padding: 0 1.1rem;
+    border: 0; border-radius: 10px; background: #1d4ed8; color: #fff; font-size: .88rem; font-weight: 600;
+}
+.wsl-new:hover { background: #1e40af; }
+
+/* toolbar */
+.wsl-toolbar { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.wsl-search { position: relative; flex: 1 1 340px; max-width: 620px; }
+.wsl-search i { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--subtle-text-color); font-size: .85rem; }
+.wsl-search input {
+    width: 100%; height: 42px; padding: 0 1rem 0 2.4rem; border: 1px solid var(--border-color); border-radius: 10px;
+    background: var(--card-bg-color); color: var(--text-color); font-size: .9rem; outline: 0;
+}
+.wsl-search input:focus { border-color: var(--wsl-blue); box-shadow: 0 0 0 3px rgba(29, 78, 216, .12); }
+.wsl-toolbar__right { display: flex; align-items: center; gap: .5rem; }
+.wsl-count { font: 700 .78rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); white-space: nowrap; }
+.v2-wslist .rl-seg button i { margin-right: .35rem; font-size: .75rem; }
+
+/* grid of cards */
+.wsl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+
+/* a card: flat, bordered, the workspace's own colour only on its icon */
+.wsc {
+    position: relative; display: flex; flex-direction: column; gap: .7rem; min-height: 190px; padding: 1.1rem 1.15rem 1rem;
+    border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); transition: border-color .15s;
+}
+.wsc:hover { border-color: rgba(29, 78, 216, .4); }
+.wsc-link { position: absolute; inset: 0; z-index: 0; border-radius: 12px; }
+.wsc-link:focus-visible { outline: 2px solid var(--wsl-blue); outline-offset: 2px; }
+.wsc-top { display: flex; align-items: flex-start; gap: .8rem; }
+.wsc-icon {
+    flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; font-size: 1.05rem;
+    color: var(--ws); background: color-mix(in srgb, var(--ws) 12%, transparent); border: 1px solid color-mix(in srgb, var(--ws) 35%, transparent);
+}
+.wsc-head { min-width: 0; flex: 1; }
+.wsc-name {
+    margin: 0; font: 700 1.05rem/1.3 'Space Mono', ui-monospace, monospace; color: var(--v2-title, #1f6feb);
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;
+}
+html[data-bs-theme="dark"] .wsc-name { color: #79b8ff; }
+.wsc-meta { display: flex; flex-wrap: wrap; gap: .25rem .8rem; margin-top: .25rem; font-size: .75rem; color: var(--subtle-text-color); }
+.wsc-meta i { margin-right: .3rem; font-size: .68rem; }
+.wsc-menu { position: relative; z-index: 1; }
+.wsc-sq {
+    width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border-color); border-radius: 7px;
+    background: var(--card-bg-color); color: var(--subtle-text-color); font-size: .8rem;
+}
+.wsc-sq:hover { border-color: var(--wsl-blue); color: var(--wsl-blue); }
+.wsc-menu .dropdown-menu { font-size: .84rem; }
+.wsc-desc {
+    margin: 0; font-size: .86rem; line-height: 1.5; color: var(--text-color);
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+}
+.wsc-desc.is-empty { color: var(--subtle-text-color); font-style: italic; }
+.wsc-nums { position: relative; z-index: 1; display: flex; gap: .5rem; margin-top: auto; }
+.wsc-num {
+    display: inline-flex; align-items: baseline; gap: .35rem; padding: .3rem .65rem; border-radius: 8px;
+    background: var(--light-bg-color); color: var(--subtle-text-color); font-size: .75rem; text-decoration: none;
+}
+.wsc-num strong { font: 700 .95rem 'Space Mono', ui-monospace, monospace; color: var(--wsl-blue); }
+.wsc-num:hover { color: var(--text-color); }
+
+/* skeleton */
+.wsc--skel { pointer-events: none; }
+.wsc--skel span { display: block; border-radius: 8px; background: var(--light-bg-color); animation: wsl-shine 1.4s ease-in-out infinite; }
+.wsc--skel span:nth-child(1) { width: 60%; height: 20px; }
+.wsc--skel span:nth-child(2) { width: 90%; height: 46px; }
+.wsc--skel span:nth-child(3) { width: 40%; height: 26px; margin-top: auto; }
+@keyframes wsl-shine { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .wsc--skel span { animation: none; } }
+
+/* empty states */
+.wsl-empty { max-width: 520px; margin: 3rem auto; text-align: center; color: var(--subtle-text-color); }
+.wsl-empty > i { font-size: 2rem; color: var(--wsl-blue); opacity: .5; margin-bottom: .8rem; }
+.wsl-empty h3 { font: 700 1.1rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); margin-bottom: .4rem; }
+.wsl-empty p { font-size: .9rem; margin-bottom: 1.1rem; }
+.wsl-empty .wsl-new { margin: 0 auto; }
+.wsl-empty--small { margin: 2rem auto; }
+.wsl-empty--small > i { font-size: 1.3rem; }
+
+@media (max-width: 640px) {
+    .wsl-grid { grid-template-columns: 1fr; }
+    .wsl-new { margin-left: 0; }
+    .wsl-toolbar__right { margin-left: 0; width: 100%; justify-content: space-between; }
+}
+
+/* the ⋮ menu opens above everything: above the card's own counters and above the next cards */
+.wsc-menu { z-index: 3; }
+.wsc-menu .dropdown-menu { z-index: 1050; }
+.wsc:has(.dropdown-menu.show), .wsc:focus-within { z-index: 10; }

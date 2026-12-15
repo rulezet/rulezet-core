@@ -27,6 +27,7 @@ import PaginationComponent from '/static/js/rule/paginationComponent.js'
 import CodeViewer         from '/static/js/components/code-viewer.js'
 import IpAddress          from '/static/js/components/ip-address.js'
 import UserChip           from '/static/js/components/UserChip.js'
+import FilterMenu         from '/static/js/components/FilterMenu.js'
 
 const { ref, reactive, computed, watch, onMounted, onBeforeUnmount } = Vue
 
@@ -94,95 +95,6 @@ function formatFull(val) {
         year: 'numeric', month: 'short', day: 'numeric',
         hour: '2-digit', minute: '2-digit', second: '2-digit',
     })
-}
-
-// ── Filter menu (GitHub "Author ▾" dropdown) ─────────────────────────────────
-// Static options via `options`, or server options (with counts) via `load(q)`.
-const FilterMenu = {
-    name: 'LtFilterMenu',
-    components: { 'user-chip': UserChip },
-    props: {
-        label:       { type: String, required: true },
-        title:       { type: String, default: '' },
-        options:     { type: Array,  default: null },   // [{value,label,count?,icon?}]
-        load:        { type: Function, default: null }, // async (q, offset) => { items, has_more }
-        modelValue:  { type: String, default: '' },
-        searchable:  { type: Boolean, default: false },
-        placeholder: { type: String, default: 'Filter…' },
-        align:       { type: String, default: 'end' },
-    },
-    emits: ['update:modelValue'],
-    setup(props, { emit }) {
-        const open = ref(false), q = ref(''), loading = ref(false), remote = ref([]), hasMore = ref(false)
-        const root = ref(null), input = ref(null)
-        let timer = null, seq = 0
-
-        async function fetchRemote(more = false) {
-            if (!props.load) return
-            const my = ++seq
-            loading.value = true
-            try {
-                const r = await props.load(q.value, more ? remote.value.length : 0)
-                if (my !== seq) return
-                remote.value = more ? [...remote.value, ...r.items] : r.items
-                hasMore.value = r.has_more
-            } finally { if (my === seq) loading.value = false }
-        }
-        function loadMore() { fetchRemote(true) }
-        const shown = computed(() => {
-            if (props.load) return remote.value
-            const t = q.value.toLowerCase()
-            return (props.options || []).filter(o => !t || o.label.toLowerCase().includes(t))
-        })
-        function toggle() {
-            open.value = !open.value
-            if (open.value) {
-                q.value = ''
-                fetchRemote()
-                setTimeout(() => input.value?.focus(), 0)
-            }
-        }
-        function onInput() { clearTimeout(timer); timer = setTimeout(fetchRemote, 250) }
-        function pick(v) { emit('update:modelValue', props.modelValue === v ? '' : v); open.value = false }
-        function onDoc(e) { if (open.value && root.value && !root.value.contains(e.target)) open.value = false }
-        function onKey(e) { if (e.key === 'Escape') open.value = false }
-        onMounted(() => { document.addEventListener('mousedown', onDoc); document.addEventListener('keydown', onKey) })
-        onBeforeUnmount(() => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) })
-        return { open, q, loading, hasMore, shown, root, input, toggle, onInput, pick, loadMore }
-    },
-    template: `
-<div class="lt-menu" ref="root">
-    <button type="button" class="lt-menu-btn" :class="{ 'is-set': modelValue, 'is-open': open }" @click="toggle">
-        {{ label }} <i class="fas fa-caret-down"></i>
-    </button>
-    <div v-if="open" class="lt-menu-pop" :class="'lt-menu-pop--' + align">
-        <div class="lt-menu-head">{{ title || ('Filter by ' + label.toLowerCase()) }}</div>
-        <div v-if="searchable || load" class="lt-menu-search">
-            <input ref="input" v-model="q" @input="onInput" :placeholder="placeholder" />
-        </div>
-        <div class="lt-menu-list">
-            <slot name="before" :pick="pick"></slot>
-            <div v-if="loading && !shown.length" class="lt-menu-empty"><i class="fas fa-spinner fa-spin"></i></div>
-            <div v-else-if="!shown.length" class="lt-menu-empty">Nothing found</div>
-            <button v-for="o in shown" :key="o.value" type="button" class="lt-menu-item"
-                    :class="{ 'is-selected': modelValue === String(o.value) }" @click.prevent="pick(String(o.value))">
-                <i class="fas fa-check lt-menu-check"></i>
-                <i v-if="o.icon" :class="['fas', o.icon, 'lt-menu-icon']"></i>
-                <span v-if="o.user_id" class="lt-menu-label">
-                    <user-chip :user-id="o.user_id" :username="o.label" :avatar="o.avatar" size="xs"></user-chip>
-                </span>
-                <span v-else class="lt-menu-label" :title="o.label">{{ o.label }}</span>
-                <span v-if="o.count != null" class="lt-menu-count">{{ o.count }}</span>
-            </button>
-            <button v-if="hasMore && shown.length" type="button" class="lt-menu-more" :disabled="loading" @click="loadMore">
-                <i :class="['fas', loading ? 'fa-spinner fa-spin' : 'fa-angles-down']"></i> Load more
-            </button>
-        </div>
-        <button v-if="modelValue" type="button" class="lt-menu-clear" @click="pick(modelValue)">
-            <i class="fas fa-xmark"></i> Clear filter
-        </button>
-    </div>
-</div>`,
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────

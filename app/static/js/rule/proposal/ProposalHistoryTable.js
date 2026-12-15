@@ -1,5 +1,6 @@
 import PaginationComponent from '/static/js/rule/paginationComponent.js';
 import UserChip from '/static/js/components/UserChip.js';
+import FilterMenu from '/static/js/components/FilterMenu.js';
 import ProposalThreadGraph from '/static/js/rule/proposal/ProposalThreadGraph.js';
 import { create_message } from '/static/js/toaster.js';
 import { renderMarkdown, hardenUserHtml } from '/static/js/sanitize.js';
@@ -15,6 +16,12 @@ const { ref, reactive, computed, watch, onMounted } = Vue;
  * toggle, column picker), selection + floating bulk bar, per-page footer.
  * Unlike them it fetches its own pages — search, filters and sort run
  * server side, across every result.
+ *
+ * columnFilters (default false, the v2 page turns it on): the status chips and the
+ * type / sort selects give way to GitHub-style menus, one per column — Rule,
+ * Author, Type, Status, Reviewer (options + counts from /rule/get_proposal_facets,
+ * components/FilterMenu.js, CSS components/filter-menu.css) — and the active
+ * filters show as removable chips.
  */
 
 export const EDIT_TYPES = [
@@ -61,7 +68,7 @@ function writePrefs(key, value) {
 const ProposalHistoryTable = {
     name: 'ProposalHistoryTable',
     delimiters: ['[[', ']]'],
-    components: { 'pagination-component': PaginationComponent, UserChip, ProposalThreadGraph },
+    components: { 'pagination-component': PaginationComponent, UserChip, ProposalThreadGraph, 'filter-menu': FilterMenu },
     props: {
         csrfToken:      { type: String, required: true },
         apiEndpoint:    { type: String, required: true },
@@ -71,6 +78,8 @@ const ProposalHistoryTable = {
         mode:           { type: String, default: 'review' },
         statusCounts:   { type: Object, default: () => ({}) },
         currentUserId:  { type: Number, default: null },
+        columnFilters:  { type: Boolean, default: false },
+        facetsEndpoint: { type: String, default: '/rule/get_proposal_facets' },
     },
     emits: ['view-diff', 'decision-made'],
     setup(props, { emit }) {
@@ -90,6 +99,8 @@ const ProposalHistoryTable = {
         const status = ref(canManage ? 'pending' : '');
         const editType = ref('');
         const sort = ref('recent');
+        // Column filters (columnFilters): ids + the label shown on the chip.
+        const cols = reactive({ author: '', authorLabel: '', reviewer: '', reviewerLabel: '', rule: '', ruleLabel: '' });
         const perPage = ref(prefs.perPage || 20);
         const viewMode = ref(prefs.viewMode || 'thread');   // thread | table | card
         const hiddenColumns = reactive(new Set(prefs.hidden || (props.mode === 'mine' ? ['author'] : ['reviewer'])));
@@ -104,16 +115,23 @@ const ProposalHistoryTable = {
         });
 
         // ── Fetch ─────────────────────────────────────────────────────────
+        // The list's filters as query parameters; `skip` leaves one out (a
+        // column menu counts its options under the other filters).
+        function filterParams(skip = '') {
+            const p = new URLSearchParams({ search: search.value.trim(), sort: sort.value });
+            if (skip !== 'status') p.set('status', status.value);
+            if (skip !== 'type') p.set('edit_type', editType.value);
+            for (const k of ['author', 'reviewer', 'rule']) if (cols[k] && skip !== k) p.set(k + '_id', cols[k]);
+            return p;
+        }
         let fetchSeq = 0;
         async function fetchPage(p = 1) {
             const seq = ++fetchSeq;
             loading.value = true;
             try {
-                const params = new URLSearchParams({
-                    page: p, per_page: perPage.value, search: search.value.trim(),
-                    group: viewMode.value === 'thread' ? 'thread' : '',
-                    status: status.value, edit_type: editType.value, sort: sort.value,
-                });
+                const params = filterParams();
+                params.set('page', p); params.set('per_page', perPage.value);
+                params.set('group', viewMode.value === 'thread' ? 'thread' : '');
                 const res = await fetch(`${props.apiEndpoint}?${params}`);
                 if (!res.ok) throw new Error(res.status);
                 const data = await res.json();
@@ -139,7 +157,8 @@ const ProposalHistoryTable = {
             clearTimeout(searchTimer);
             searchTimer = setTimeout(() => { clearSelection(); fetchPage(1); }, 350);
         });
-        watch([status, editType, sort, perPage], () => { clearSelection(); fetchPage(1); });
+        watch([status, editType, sort, perPage, () => cols.author, () => cols.reviewer, () => cols.rule],
+            () => { clearSelection(); fetchPage(1); });
         // The thread view pages by thread, the others by proposal.
         watch(() => viewMode.value === 'thread', () => { clearSelection(); fetchPage(1); });
 
@@ -160,10 +179,67 @@ const ProposalHistoryTable = {
         });
 
         function setStatus(value) { status.value = value; }
+        // Checkbox hint: only a pending proposal can be selected (to accept / reject it in bulk).
+        function checkTitle(p) {
+            if (p.in_filter === false) return 'Not in the current filters';
+            if (p.status !== 'pending') return `Only pending proposals can be selected — this one is ${p.status}`;
+            return isSelected(p) ? 'Unselect' : 'Select to accept or reject in bulk';
+        }
         function resetFilters() {
             search.value = ''; editType.value = ''; status.value = ''; sort.value = 'recent';
+            for (const k of Object.keys(cols)) cols[k] = '';
         }
-        const hasFilters = computed(() => !!(search.value.trim() || editType.value || status.value));
+        const hasFilters = computed(() => !!(search.value.trim() || editType.value || status.value
+            || cols.author || cols.reviewer || cols.rule));
+
+        // ── Column filter menus (columnFilters) ───────────────────────────
+        function facetLoader(facet) {
+            return async (q, offset = 0) => {
+                const p = filterParams(facet);
+                p.set('facet', facet); p.set('scope', props.mode === 'mine' ? 'mine' : 'review');
+                p.set('offset', offset); p.set('limit', 50);
+                if (q) p.set('q', q);
+                try {
+                    const res = await fetch(`${props.facetsEndpoint}?${p}`);
+                    const data = await res.json();
+                    let items = data.items || [];
+                    if (facet === 'type') items = items.map(o => ({ ...o, label: typeOf(o.value).label, icon: typeOf(o.value).icon.replace('fa-solid ', '') }));
+                    if (facet === 'status') items = items.map(o => ({ ...o, label: o.value.charAt(0).toUpperCase() + o.value.slice(1), icon: 'fa-circle' }));
+                    labels[facet] = Object.fromEntries(items.map(o => [String(o.value), o.label]));
+                    return { items, has_more: !!data.has_more };
+                } catch { return { items: [], has_more: false }; }
+            };
+        }
+        const labels = { author: {}, reviewer: {}, rule: {} };
+        const loaders = { author: facetLoader('author'), reviewer: facetLoader('reviewer'), rule: facetLoader('rule'),
+                          type: facetLoader('type'), status: facetLoader('status') };
+        function setCol(key, v) {
+            cols[key] = v || '';
+            cols[key + 'Label'] = v ? ((labels[key] || {})[v] || '#' + v) : '';
+        }
+        // Clicking a value in the list (author, rule…) filters on it.
+        function filterOn(key, id, label) {
+            if (!props.columnFilters || !id) return;
+            cols[key] = String(id); cols[key + 'Label'] = label || '#' + id;
+        }
+        const sortOptions = SORTS.map(s => ({ value: s.value, label: s.label }));
+        const sortLabel = computed(() => (SORTS.find(s => s.value === sort.value) || SORTS[0]).label);
+        const chips = computed(() => {
+            const c = [];
+            if (cols.rule)     c.push({ key: 'rule', label: 'rule', value: cols.ruleLabel });
+            if (cols.author)   c.push({ key: 'author', label: 'author', value: cols.authorLabel });
+            if (editType.value) c.push({ key: 'type', label: 'type', value: typeOf(editType.value).label });
+            if (status.value)  c.push({ key: 'status', label: 'status', value: status.value });
+            if (cols.reviewer) c.push({ key: 'reviewer', label: 'reviewed by', value: cols.reviewerLabel });
+            if (search.value.trim()) c.push({ key: 'search', label: 'text', value: search.value.trim() });
+            return c;
+        });
+        function removeChip(key) {
+            if (key === 'type') editType.value = '';
+            else if (key === 'status') status.value = '';
+            else if (key === 'search') search.value = '';
+            else setCol(key, '');
+        }
 
         // ── Display helpers ───────────────────────────────────────────────
         function escapeHtml(str) {
@@ -273,6 +349,7 @@ const ProposalHistoryTable = {
                         action, mode: allMode.value ? 'all' : 'partial',
                         selected_ids: [...selectedIds], excluded_ids: [...excludedIds],
                         search: search.value.trim(), edit_type: editType.value,
+                        author_id: cols.author, reviewer_id: cols.reviewer, rule_id: cols.rule,
                     }),
                 });
                 const result = await res.json();
@@ -324,7 +401,8 @@ const ProposalHistoryTable = {
             canManage, items, loading, loaded, page, totalPages, totalItems, pendingTotal,
             search, status, editType, sort, perPage, viewMode, hiddenColumns, showColPicker, expanded, threads,
             columns: COLUMNS, visibleColumns, colspan, editTypes: EDIT_TYPES, statuses: STATUSES, sorts: SORTS,
-            fetchPage, setStatus, resetFilters, hasFilters,
+            fetchPage, setStatus, resetFilters, hasFilters, checkTitle,
+            cols, loaders, setCol, filterOn, sortOptions, sortLabel, chips, removeChip,
             highlight, typeOf, messageHtml, measureMessage, toggleMessage, openMessages, overflowing, statusKey, formatDate, fullDate, relativeDate, scoreValue, discussUrl,
             toggleExpand, toggleColumn, viewDiff,
             isSelected, toggleItem, allOnPageSelected, someOnPageSelected, togglePageSelection, pendingOnPage,
@@ -336,7 +414,7 @@ const ProposalHistoryTable = {
     <div class="dt-wrapper prp-table">
 
         <!-- Status chips -->
-        <div class="prp-status-chips mb-3">
+        <div v-if="!columnFilters" class="prp-status-chips mb-3">
             <button v-for="s in statuses" :key="s.value" type="button"
                 class="prp-chip" :class="['prp-chip--' + (s.value || 'all'), { 'is-active': status === s.value }]"
                 @click="setStatus(s.value)">
@@ -358,14 +436,14 @@ const ProposalHistoryTable = {
                         <i class="fas fa-xmark"></i>
                     </button>
                 </div>
-                <select v-model="editType" class="dt-toolbar-btn prp-select" aria-label="Filter by type">
+                <select v-if="!columnFilters" v-model="editType" class="dt-toolbar-btn prp-select" aria-label="Filter by type">
                     <option value="">All types</option>
                     <option v-for="t in editTypes" :key="t.value" :value="t.value">[[ t.label ]]</option>
                 </select>
-                <select v-model="sort" class="dt-toolbar-btn prp-select" aria-label="Sort">
+                <select v-if="!columnFilters" v-model="sort" class="dt-toolbar-btn prp-select" aria-label="Sort">
                     <option v-for="s in sorts" :key="s.value" :value="s.value">[[ s.label ]]</option>
                 </select>
-                <button v-if="hasFilters" class="dt-toolbar-btn" @click="resetFilters" title="Reset filters">
+                <button v-if="hasFilters && !columnFilters" class="dt-toolbar-btn" @click="resetFilters" title="Reset filters">
                     <i class="fas fa-filter-circle-xmark me-1"></i>Reset
                 </button>
             </div>
@@ -395,6 +473,31 @@ const ProposalHistoryTable = {
             </div>
         </div>
 
+        <div v-if="columnFilters && chips.length" class="lt-chips prp-chips">
+            <span v-for="c in chips" :key="c.key" class="lt-chip">
+                <span class="lt-chip-key">[[ c.label ]]:</span>[[ c.value ]]
+                <button type="button" @click="removeChip(c.key)" :aria-label="'Remove ' + c.label + ' filter'"><i class="fas fa-xmark"></i></button>
+            </span>
+            <button type="button" class="lt-chips-clear" @click="resetFilters"><i class="fas fa-xmark me-1"></i>Clear filters</button>
+        </div>
+
+        <!-- Column filters (columnFilters): GitHub-style menus, then the active filters as chips -->
+        <div v-if="columnFilters" class="prp-boxhead">
+            <span class="prp-boxhead-count"><b>[[ totalItems ]]</b> [[ viewMode === 'thread' ? 'thread' : 'proposal' ]][[ totalItems === 1 ? '' : 's' ]]
+                <template v-if="canManage && pendingTotal"> · <span class="prp-boxhead-pending">[[ pendingTotal ]] pending</span></template></span>
+            <div class="lt-menus">
+                <filter-menu label="Rule" :model-value="cols.rule" @update:model-value="v => setCol('rule', v)"
+                    :load="loaders.rule" placeholder="Filter rules" align="start"></filter-menu>
+                <filter-menu v-if="mode !== 'mine'" label="Author" :model-value="cols.author" @update:model-value="v => setCol('author', v)"
+                    :load="loaders.author" placeholder="Filter authors"></filter-menu>
+                <filter-menu label="Type" v-model="editType" :load="loaders.type" title="Filter by type of change"></filter-menu>
+                <filter-menu label="Status" v-model="status" :load="loaders.status"></filter-menu>
+                <filter-menu label="Reviewer" :model-value="cols.reviewer" @update:model-value="v => setCol('reviewer', v)"
+                    :load="loaders.reviewer" placeholder="Filter reviewers" title="Filter by reviewer"></filter-menu>
+                <filter-menu :label="'Sort: ' + sortLabel" title="Sort by" :model-value="sort"
+                    @update:model-value="v => sort = v || 'recent'" :options="sortOptions"></filter-menu>
+            </div>
+        </div>
         <div v-if="showSelectAllBanner" class="dt-select-all-banner">
             All [[ pendingOnPage.length ]] pending proposals on this page are selected.
             <button class="dt-select-all-btn" @click="selectAllResults">Select all [[ pendingTotal ]] pending proposals matching the filters</button>
@@ -445,8 +548,9 @@ const ProposalHistoryTable = {
                         :rule-url="'/rule/detail_rule/' + t.rule_id + '/history'">
                         <template #row="{ v }">
                             <div class="prp-graph-actions">
-                                <input v-if="canManage && v.status === 'pending' && v.in_filter !== false" type="checkbox" class="dt-checkbox"
-                                    :checked="isSelected(v)" @change="toggleItem(v)" title="Select" />
+                                <span v-if="canManage" class="prp-check" :class="{ 'is-off': v.status !== 'pending' || v.in_filter === false }" :title="checkTitle(v)">
+                                    <input type="checkbox" class="dt-checkbox" :disabled="v.status !== 'pending' || v.in_filter === false"
+                                        :checked="isSelected(v)" @change="toggleItem(v)" :aria-label="checkTitle(v)" /></span>
                                 <span class="prp-type"><i :class="typeOf(v.edit_type).icon"></i>[[ typeOf(v.edit_type).label ]]</span>
                                 <span v-if="v.comment_count" class="prp-comments"><i class="fa-regular fa-comment"></i> [[ v.comment_count ]]</span>
                                 <span class="ms-auto d-inline-flex gap-1">
@@ -474,8 +578,9 @@ const ProposalHistoryTable = {
                 <div v-for="p in items" :key="'card-' + p.id" class="dt-card prp-card"
                     :class="['prp-card--' + statusKey(p), { 'dt-card--selected': isSelected(p) }]">
                     <div class="dt-card-header">
-                        <input v-if="canManage" type="checkbox" class="dt-checkbox dt-card-checkbox"
-                            :checked="isSelected(p)" :disabled="p.status !== 'pending'" @change="toggleItem(p)" />
+                        <span v-if="canManage" class="prp-check" :class="{ 'is-off': p.status !== 'pending' }" :title="checkTitle(p)">
+                            <input type="checkbox" class="dt-checkbox dt-card-checkbox"
+                                :checked="isSelected(p)" :disabled="p.status !== 'pending'" @change="toggleItem(p)" :aria-label="checkTitle(p)" /></span>
                         <a :href="discussUrl(p)" class="dt-card-title prp-rule-link" v-html="highlight(p.rule_name)"></a>
                         <span class="prp-status" :class="'prp-status--' + statusKey(p)">[[ statusKey(p) ]]</span>
                     </div>
@@ -542,8 +647,9 @@ const ProposalHistoryTable = {
                         <template v-for="p in items" :key="p.id">
                             <tr class="dt-row prp-row" :class="['prp-row--' + statusKey(p), { 'dt-row--selected': isSelected(p), 'dt-row--expanded': expanded.has(p.id) }]">
                                 <td class="dt-td dt-td--checkbox">
-                                    <input v-if="canManage && p.status === 'pending'" type="checkbox" class="dt-checkbox"
-                                        :checked="isSelected(p)" @change="toggleItem(p)" />
+                                    <span v-if="canManage" class="prp-check" :class="{ 'is-off': p.status !== 'pending' }" :title="checkTitle(p)">
+                                        <input type="checkbox" class="dt-checkbox" :disabled="p.status !== 'pending'"
+                                            :checked="isSelected(p)" @change="toggleItem(p)" :aria-label="checkTitle(p)" /></span>
                                 </td>
                                 <td class="dt-td prp-name-cell">
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
