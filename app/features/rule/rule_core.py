@@ -3955,7 +3955,7 @@ def rule_org_badge(rule):
     return None
 
 
-def get_optimized_github_data(page: int = 1, search: str = None, search_field: str = 'url', format_filter: str = None, author_filter: str = None, author_names: list = None, editor_names: list = None, license_filter: str = None, conflicts_only: bool = False, sort: str = None, sort_dir: str = 'asc', provider_filter: str = None, circl_only: bool = False, quality_filter: str = None):
+def get_optimized_github_data(page: int = 1, search: str = None, search_field: str = 'url', format_filter: str = None, author_filter: str = None, author_names: list = None, editor_names: list = None, license_filter: str = None, conflicts_only: bool = False, sort: str = None, sort_dir: str = 'asc', provider_filter: str = None, circl_only: bool = False, quality_filter: str = None, per_page: int = 20, favorites_of: int = None):
     """Paginates AND filters/sorts entirely off GithubRepo (a small,
     incrementally-synced table — see github_repo_core.py) instead of
     running a live GROUP BY / per-rule scan over the whole Rule table.
@@ -4012,10 +4012,12 @@ def get_optimized_github_data(page: int = 1, search: str = None, search_field: s
 
     if search:
         if search_field == 'url':
-            query = query.filter(GithubRepo.url.ilike(f"%{search}%"))
+            query = query.filter(or_(GithubRepo.url.ilike(f"%{search}%"),
+                                     GithubRepo.description.ilike(f"%{search}%")))
         else:
             query = query.filter(or_(
                 GithubRepo.url.ilike(f"%{search}%"),
+                GithubRepo.description.ilike(f"%{search}%"),
                 exists().where(and_(
                     Rule.source == GithubRepo.url, Rule.is_deleted == False,
                     or_(Rule.format.ilike(f"%{search}%"), Rule.title.ilike(f"%{search}%"))
@@ -4028,6 +4030,11 @@ def get_optimized_github_data(page: int = 1, search: str = None, search_field: s
     if circl_only:
         query = query.filter(circl_badge_expr())
 
+    if favorites_of:  # the user's favourite sources only (git_repo_favorite)
+        from app.core.db_class.git import GitRepoFavorite
+        query = query.filter(GithubRepo.id.in_(
+            db.session.query(GitRepoFavorite.repo_id).filter(GitRepoFavorite.user_id == favorites_of)))
+
     # quality band of the source (same thresholds as the badge colours in githubSelectionTable.js)
     q = GithubRepo.quality_score
     quality_bands = {'excellent': q >= 80, 'good': and_(q >= 60, q < 80), 'fair': and_(q >= 40, q < 60),
@@ -4035,16 +4042,17 @@ def get_optimized_github_data(page: int = 1, search: str = None, search_field: s
     if quality_filter in quality_bands:
         query = query.filter(quality_bands[quality_filter])
 
-    if sort in ('url', 'author', 'rule_count', 'cve_count', 'quality_score'):
+    if sort in ('url', 'author', 'rule_count', 'cve_count', 'quality_score', 'stars', 'pushed_at'):
         sort_column = getattr(GithubRepo, sort)
     else:
         sort_column = GithubRepo.url
     order_expr = sort_column.desc() if sort_dir == 'desc' else sort_column.asc()
-    if sort == 'quality_score':
+    if sort in ('quality_score', 'stars', 'pushed_at'):
         order_expr = order_expr.nullslast()       # never scored at the end, either way
     query = query.order_by(order_expr)
 
-    pagination = query.paginate(page=page, per_page=20)
+    per_page = min(max(int(per_page or 20), 10), 100)
+    pagination = query.paginate(page=page, per_page=per_page)
 
     urls = [row.url for row in pagination.items]
 
@@ -4092,6 +4100,10 @@ def get_optimized_github_data(page: int = 1, search: str = None, search_field: s
         branch_names = sorted(b for b in (repo.branch_counts or {}).keys() if b)
 
         base_row = {
+            **repo.meta_json(),
+            "uuid": repo.uuid,
+            "registered_at": repo.created_at.strftime('%Y-%m-%d %H:%M') if repo.created_at else None,
+            "format_counts": repo.format_counts or {},
             "url": url,
             "git_provider": repo.git_provider,
             "author": repo.author,

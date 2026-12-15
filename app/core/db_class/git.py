@@ -601,6 +601,24 @@ class GithubRepo(db.Model):
     quality_score       = db.Column(db.Float, nullable=True, index=True)
     quality_breakdown   = db.Column(db.JSON, nullable=True)
     quality_computed_at = db.Column(db.DateTime, nullable=True)
+    # Details of the repository read from its host's API (any host: github_repo_meta.py) — NULL until
+    # fetched by the 'git_repo_metadata' job (button on the Git sources list, after an import, Workflows task).
+    # The owner's picture is downloaded and stored locally (static/uploads/git_avatars/<file>), never
+    # hot-linked: visitors never contact the git host.
+    description     = db.Column(db.Text, nullable=True)
+    avatar_file     = db.Column(db.String(120), nullable=True)
+    homepage        = db.Column(db.String(500), nullable=True)
+    language        = db.Column(db.String(80), nullable=True)
+    topics          = db.Column(db.JSON, nullable=True)
+    stars           = db.Column(db.Integer, nullable=True)
+    forks           = db.Column(db.Integer, nullable=True)
+    default_branch  = db.Column(db.String(255), nullable=True)
+    archived        = db.Column(db.Boolean, nullable=True)
+    pushed_at       = db.Column(db.DateTime, nullable=True)
+    meta_synced_at  = db.Column(db.DateTime, nullable=True)
+    meta_error      = db.Column(db.String(255), nullable=True)
+    # fields an admin set by hand ("description", "topics", "avatar"…): a fetch from the host leaves them alone
+    meta_manual     = db.Column(db.JSON, nullable=True)
 
     def to_json(self):
         return {
@@ -619,7 +637,33 @@ class GithubRepo(db.Model):
             'quality_computed_at': self.quality_computed_at.strftime('%Y-%m-%d %H:%M') if self.quality_computed_at else None,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M') if self.created_at else None,
             'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M') if self.updated_at else None,
+            **self.meta_json(),
         }
+
+    def meta_json(self):
+        """The host details (github_repo_meta.py), for the lists."""
+        return {
+            'description': self.description,
+            'avatar_url': f'/static/uploads/git_avatars/{self.avatar_file}' if self.avatar_file else None,
+            'homepage': self.homepage, 'language': self.language, 'topics': self.topics or [],
+            'stars': self.stars, 'forks': self.forks, 'default_branch': self.default_branch,
+            'archived': bool(self.archived), 'pushed_at': self.pushed_at.strftime('%Y-%m-%d') if self.pushed_at else None,
+            'meta_synced_at': self.meta_synced_at.strftime('%Y-%m-%d %H:%M') if self.meta_synced_at else None,
+            'meta_error': self.meta_error,
+            'meta_manual': self.meta_manual or [],
+        }
+
+
+class GitRepoFavorite(db.Model):
+    """A user's favourite Git source — only to find it again (panel at the top of Git sources)."""
+    __tablename__ = 'git_repo_favorite'
+    id         = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    user_id    = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
+    repo_id    = db.Column(db.Integer, db.ForeignKey('github_repo.id', ondelete='CASCADE'), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.datetime.now(tz=datetime.timezone.utc))
+    __table_args__ = (db.UniqueConstraint('user_id', 'repo_id', name='uq_git_repo_favorite'),)
+
+    repo = db.relationship('GithubRepo', backref=db.backref('favorites', lazy='dynamic', cascade='all, delete-orphan'))
 
 
 # ─── git_provider, kept in sync with each item's repository URL ──────────────

@@ -839,6 +839,41 @@ def handle_github_sync_schedule_launch(job, app):
     return handle_github_sync_schedule_run(job, app)
 
 
+@register_handler('git_repo_metadata')
+def handle_git_repo_metadata(job, app):
+    """Details of the Git sources read from their host (github_repo_meta.py): description, owner's
+    picture (stored locally), stars, topics… Payload: urls (list, default every source),
+    only_missing (bool), wait_for_repo (bool — right after an import: wait until its first rules
+    have created the source's row)."""
+    import time as _time
+    from app.core.db_class.git import GithubRepo
+    from app.features.rule.github_repo_meta import refresh_many
+    payload = job.payload or {}
+    urls = payload.get('urls') or None
+    if urls and payload.get('wait_for_repo'):
+        for _ in range(120):  # up to 10 minutes
+            if GithubRepo.query.filter(GithubRepo.url.in_(urls)).count():
+                break
+            _time.sleep(5)
+            db.session.expire_all()
+    log_job(job, f"Reading the details of {len(urls) if urls else 'every'} Git source(s) from their host…",
+            level='info', event='start')
+
+    def _progress(done, total):
+        job.total, job.done = total, done
+        db.session.commit()
+
+    result = refresh_many(urls, only_missing=bool(payload.get('only_missing')), progress_cb=_progress,
+                          log_cb=lambda m: log_job(job, m, level='warning', event='progress'))
+    if result['rate_limited']:
+        reset = f" — resets at {result['reset_at']}" if result['reset_at'] else ''
+        log_job(job, f"Stopped at the host's API rate limit after {result['done']}/{result['total']} source(s){reset}. "
+                     f"Run it again later (\"only missing\" to skip the done ones).", level='warning', event='done')
+    else:
+        log_job(job, f"Done — {result['ok']} source(s) updated, {result['failed']} without details "
+                     f"(host unreachable, private repository…).", level='success', event='done')
+
+
 @register_handler('compute_repo_quality')
 def handle_compute_repo_quality(job, app):
     """Quality score of the Git sources (github_repo_quality.py) — all, or the CIRCL ones."""
@@ -1375,6 +1410,8 @@ def handle_github_import(job, app):
     log_job(job, f'Done — {session.imported} imported, {session.skipped} skipped (already there), '
                  f'{session.bad_rules} bad rule(s) kept for review. Details in the Git import history.',
             level=level, event='done')
+    from app.features.rule.github_repo_meta_jobs import queue_meta_refresh
+    queue_meta_refresh([repo_url], job.created_by)
 
 
 # ─── feed_sync ─────────────────────────────────────────────────────────────────

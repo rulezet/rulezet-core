@@ -4672,6 +4672,9 @@ def import_rules_from_github():
                     session_th.info = full_info
 
                     session_th.start(app_obj=app_obj, user_obj=local_user)
+                    # the source's details (description, picture…) once its first rules exist
+                    from app.features.rule.github_repo_meta_jobs import queue_meta_refresh
+                    queue_meta_refresh([repo_url], local_user.id, wait_for_repo=True)
 
                     try:
                         from app.features.notification.notification_core import notify_admins_session_started
@@ -5391,7 +5394,7 @@ def list_github_url() :
     """Go to the list of all github url — plain browsing/read page, open to
     any logged-in user (like the rule list itself); only the actions further
     down this file (import/update/sync/delete) require github.manage."""
-    return render_template("rule/url_github/list_url_github.html")
+    return render_ui("rule/url_github/list_url_github.html")
 
 
 
@@ -5409,6 +5412,8 @@ def get_url_github():
     quality_filter = request.args.get("quality", default=None, type=str) or None
     page = request.args.get("page", default=1, type=int)
     sort = request.args.get("sort", default=None, type=str)
+    per_page = request.args.get("per_page", default=20, type=int)
+    favorites_of = current_user.id if (request.args.get("favorites") == "true" and current_user.is_authenticated) else None
     sort_dir = request.args.get("dir", default='asc', type=str)
 
     authors_param = request.args.get("authors", "")
@@ -5417,7 +5422,7 @@ def get_url_github():
     editor_names = [e for e in editors_param.split(',') if e] or None
 
     github_data, total_url, total_pages = RuleModel.get_optimized_github_data(
-        page=page,
+        page=page, per_page=per_page, favorites_of=favorites_of,
         search=search,
         search_field=search_field,
         format_filter=format_filter,
@@ -5630,6 +5635,102 @@ def resync_github_repos():
         "toast_class": "success-subtle",
         **result
     }), 200
+
+
+@rule_blueprint.route("/github/refresh_repo_meta", methods=['POST'])
+@login_required
+def refresh_github_repo_meta():
+    """Admin / git manager: queue a job that reads the details of the Git sources from their host
+    (description, owner's picture, stars, topics… — github_repo_meta.py). Body: urls (list, empty =
+    every source), only_missing (bool)."""
+    if not _is_github_manager():
+        return jsonify({"message": "Access denied", "toast_class": "danger-subtle"}), 403
+    data = request.get_json(silent=True) or {}
+    urls = [u for u in (data.get("urls") or []) if isinstance(u, str) and u.strip()][:5000] or None
+    from app.features.rule.github_repo_meta_jobs import queue_meta_refresh
+    job = queue_meta_refresh(urls, current_user.id, only_missing=bool(data.get("only_missing")))
+    if not job:
+        return jsonify({"message": "Failed to queue job.", "toast_class": "danger-subtle"}), 500
+    log_activity("github.repo_meta_queued", f"Queued the refresh of {len(urls) if urls else 'every'} Git source(s)' details",
+                 extra={"job_uuid": job.uuid, "count": len(urls) if urls else None}, is_public=False)
+    return jsonify({"message": "Fetching the details from each host — track it on the Jobs page.",
+                    "toast_class": "success-subtle", "job_uuid": job.uuid}), 201
+
+
+@rule_blueprint.route("/github/favorites", methods=['GET'])
+@login_required
+def github_repo_favorites():
+    """The current user's favourite Git sources (newest first), with their details for the panel."""
+    from app.core.db_class.git import GitRepoFavorite, GithubRepo
+    rows = (db.session.query(GithubRepo).join(GitRepoFavorite, GitRepoFavorite.repo_id == GithubRepo.id)
+            .filter(GitRepoFavorite.user_id == current_user.id).order_by(GitRepoFavorite.created_at.desc()).limit(200).all())
+    return jsonify([{"url": r.url, "git_provider": r.git_provider, "rule_count": r.rule_count,
+                     "quality_score": r.quality_score, **r.meta_json()} for r in rows])
+
+
+@rule_blueprint.route("/github/favorite", methods=['POST'])
+@login_required
+def toggle_github_repo_favorite():
+    """Add / remove a Git source from the current user's favourites. Body: {url}."""
+    from app.core.db_class.git import GitRepoFavorite, GithubRepo
+    repo = GithubRepo.query.filter_by(url=((request.get_json(silent=True) or {}).get("url") or "").strip()).first()
+    if not repo:
+        return jsonify({"message": "Unknown Git source", "toast_class": "danger-subtle"}), 404
+    fav = GitRepoFavorite.query.filter_by(user_id=current_user.id, repo_id=repo.id).first()
+    if fav:
+        db.session.delete(fav)
+    else:
+        db.session.add(GitRepoFavorite(user_id=current_user.id, repo_id=repo.id))
+    db.session.commit()
+    return jsonify({"favorite": not fav, "message": "Removed from your favourites" if fav else "Added to your favourites",
+                    "toast_class": "success-subtle"})
+
+
+@rule_blueprint.route("/github/repo_meta/edit", methods=['POST'])
+@login_required
+def edit_github_repo_meta():
+    """Admins only: set a Git source's details by hand (when the host gives nothing — private repo,
+    no API, no token). multipart form: url, values (JSON object of the fields), automatic (JSON list
+    of fields to hand back to the host), avatar (file, optional), remove_avatar ('1')."""
+    if not current_user.is_admin():
+        return jsonify({"message": "Admins only", "toast_class": "danger-subtle"}), 403
+    import json as _json
+    from app.core.db_class.git import GithubRepo
+    from app.features.rule.github_repo_meta import edit_repo
+    repo = GithubRepo.query.filter_by(url=(request.form.get("url") or "").strip()).first()
+    if not repo:
+        return jsonify({"message": "Unknown Git source", "toast_class": "danger-subtle"}), 404
+    try:
+        values = _json.loads(request.form.get("values") or "{}")
+        automatic = _json.loads(request.form.get("automatic") or "[]")
+        if not isinstance(values, dict) or not isinstance(automatic, list):
+            raise ValueError("Bad request")
+        f = request.files.get("avatar")
+        edit_repo(repo, values, automatic, avatar_bytes=f.read(2 * 1024 * 1024 + 1) if f else None,
+                  remove_avatar=request.form.get("remove_avatar") == "1")
+    except ValueError as e:
+        return jsonify({"message": str(e), "toast_class": "danger-subtle"}), 400
+    log_activity("github.repo_meta_edited", f"Edited the details of {repo.url}",
+                 extra={"url": repo.url, "fields": sorted(values.keys()), "automatic": automatic}, is_public=False)
+    return jsonify({"message": "Details saved.", "toast_class": "success-subtle", "repo": repo.meta_json()})
+
+
+@rule_blueprint.route("/github/compute_repo_quality", methods=['POST'])
+@login_required
+def compute_github_repo_quality():
+    """Admin / git manager: queue the quality score of every Git source (github_repo_quality.py, job
+    compute_repo_quality — the same one the Workflows task "Git Sources — quality score" runs)."""
+    if not _is_github_manager():
+        return jsonify({"message": "Access denied", "toast_class": "danger-subtle"}), 403
+    from app.features.jobs.jobs_core import create_job
+    job = create_job(job_type='compute_repo_quality', payload={'scope': 'all'},
+                     label='Quality score of every Git source', created_by=current_user.id)
+    if not job:
+        return jsonify({"message": "Failed to queue job.", "toast_class": "danger-subtle"}), 500
+    log_activity("github.repo_quality_queued", "Queued the quality score of every Git source",
+                 extra={"job_uuid": job.uuid}, is_public=False)
+    return jsonify({"message": "Scoring every Git source — track it on the Jobs page.",
+                    "toast_class": "success-subtle", "job_uuid": job.uuid}), 201
 
 
 @rule_blueprint.route("/github/backfill_branches", methods=['POST'])

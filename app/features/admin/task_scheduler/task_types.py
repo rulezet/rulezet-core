@@ -55,6 +55,16 @@ TASK_TYPES = {
              'options': [{'value': 'all', 'label': 'Every Git source'}, {'value': 'circl', 'label': 'CIRCL repositories only'}]},
         ],
     },
+    'repo_meta': {
+        'label': 'Git Sources — details from their host (description, picture, stars…)',
+        'icon': 'fa-solid fa-id-card',
+        'job_type': 'git_repo_metadata',
+        'target_picker': 'none',
+        'extra_options': [
+            {'key': 'only_missing', 'type': 'select', 'label': 'Repositories', 'default': '',
+             'options': [{'value': '', 'label': 'Every Git source'}, {'value': '1', 'label': 'Only those never fetched'}]},
+        ],
+    },
     'attack_parser': {
         'label': 'ATT&CK Auto-parse',
         'icon': 'fa-solid fa-crosshairs',

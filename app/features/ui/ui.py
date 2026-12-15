@@ -18,3 +18,10 @@ def switch(mode):
 @ui_blueprint.app_context_processor
 def inject_ui_mode():
     return {'ui_mode': current_ui()}
+
+
+@ui_blueprint.app_template_global('current_ui')
+def current_ui_global():
+    """The interface in use, also inside macros imported without context
+    (e.g. macros/admin_nav.html, hidden in v2)."""
+    return current_ui()

@@ -1,4 +1,5 @@
-{% macro admin_nav_toggle() %}
+{# v2 interface: no inline admin navigation (the top menu's Admin dropdown is enough) — the macros render nothing. #}
+{% macro admin_nav_toggle() %}{% if current_ui() != 'v2' %}
 <!-- Collapsed by default — styled to sit inline with a page's own tabs, like one more of them. -->
 <button class="dr-nav__item dr-nav-toggle" type="button"
         data-bs-toggle="collapse" data-bs-target="#adminNavPanel"
@@ -6,9 +7,9 @@
     <i class="fa-solid fa-shield-halved"></i><span>Admin navigation</span>
     <i class="fa-solid fa-chevron-down"></i>
 </button>
-{% endmacro %}
+{% endif %}{% endmacro %}
 
-{% macro admin_nav_panel(active, requests_count=0, reports_count=0, jobs_count=0) %}
+{% macro admin_nav_panel(active, requests_count=0, reports_count=0, jobs_count=0) %}{% if current_ui() != 'v2' %}
 <div class="collapse" id="adminNavPanel">
 
 <!-- Row 1 — People &amp; moderation -->
@@ -163,9 +164,9 @@
 </nav>
 
 </div><!-- /#adminNavPanel -->
-{% endmacro %}
+{% endif %}{% endmacro %}
 
-{% macro admin_nav(active, requests_count=0, reports_count=0, jobs_count=0) %}
+{% macro admin_nav(active, requests_count=0, reports_count=0, jobs_count=0) %}{% if current_ui() != 'v2' %}
 <div class="dr-nav mb-2">{{ admin_nav_toggle() }}</div>
 {{ admin_nav_panel(active, requests_count, reports_count, jobs_count) }}
-{% endmacro %}
+{% endif %}{% endmacro %}

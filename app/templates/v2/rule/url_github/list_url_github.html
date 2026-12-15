@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Git sources (/rule/github/list_github_url), in the Explore menu. Shown instead of
+   rule/url_github/list_url_github.html in v2 mode (features/ui). The list is GitRepoList
+   (js/rule/github/GitRepoList.js): cards / table like the rule and bundle indexes, each repository's
+   details read from its host (github_repo_meta.py). Styled by css/v2/rule/git_sources.css. #}
+{% block title %}Git sources — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/filter-menu.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/git_sources.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set can_manage = current_user.is_admin() or current_user.has_permission('github.manage') %}
+<div class="v2-page v2-page--wide v2-git" id="main-container" v-cloak>
+<div class="v2-ph">
+    <nav aria-label="breadcrumb" class="v2-ph-crumb">
+        <ol class="breadcrumb mb-0" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
+            <li class="breadcrumb-item text-muted">Explore</li>
+            <li class="breadcrumb-item active text-muted" aria-current="page">Git sources</li>
+        </ol>
+    </nav>
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-code-branch"></i></span>
+        <div class="vg-head">
+            <h1 class="v2-ph-title">Git sources</h1>
+            <p class="v2-ph-desc">The repositories Rulezet's rules come from — GitHub, GitLab, Gitea, Bitbucket or any git host — with what each one brings.</p>
+        </div>
+        {% if can_manage %}<a href="/rule/create_rule?tab=github" class="v2-ph-new"><i class="fa-solid fa-plus"></i>Import a repository</a>{% endif %}
+    </div>
+</div>
+
+<git-repo-list csrf-token="{{ csrf_token() }}" :can-manage="{{ can_manage | tojson }}" :is-admin="{{ current_user.is_admin() | tojson }}"></git-repo-list>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+    const { createApp } = Vue
+    import GitRepoList from '/static/js/rule/github/GitRepoList.js'
+    createApp({ delimiters: ['[[', ']]'], components: { 'git-repo-list': GitRepoList } }).mount('#main-container')
+</script>
+{% endblock %}
