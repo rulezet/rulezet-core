@@ -54,7 +54,7 @@ En-tête de page (`css/v2/page.css`)
   <div><h1 class="v2-ph-title">Titre</h1><p class="v2-ph-desc">Une phrase.</p></div>
 </div></div>
 ```
-- Breadcrumb `.v2-ph-crumb` au-dessus du titre (Home › Section › Page) : remis à la demande de l'utilisateur.
+- **Pas de breadcrumb** (Home › Section › Page) : enlevé de toutes les pages v2 à la demande de l'utilisateur (« vraiment moche »), et caché en v2 sur les pages classiques (css/v2/page.css). Ne pas en remettre.
 - Tuile icône blanche bordée de bleu avec une ombre décalée bleu pâle ; titre en Space Mono.
 - **Bandeau** : aplat bleu à peine teinté `#f4f7fc` (sombre `#161d2a`), d'un bord à l'autre de la fenêtre,
   **sans contour gris ni ombre**, et une **ligne de fond bleu pâle 1px** `#d3ddf0` (sombre `#2a3550`).

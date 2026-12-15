@@ -95,10 +95,8 @@ html[data-bs-theme="dark"] { --v2-title: #79b8ff; --v2-title-hover: #a5d0ff; }
     .explorer-banner > p, .explorer-banner p.text-muted { margin-left: 0; }
 }
 
-/* breadcrumb above the v2 page header's title (as on the classic headers) */
-.v2-ph-crumb { padding-top: 1.1rem; }
-.v2-ph-crumb + .v2-ph-inner { padding-top: .6rem; }
-.v2-ph-crumb .breadcrumb { font-size: .7rem !important; }
+/* no breadcrumb (Home › … ) in v2: the menu says where you are; the classic pages shown in v2 hide theirs too */
+nav[aria-label="breadcrumb"], nav[aria-label="Breadcrumb"], ol.breadcrumb { display: none !important; }
 
 /* section title, reused on every v2 page: Space Mono, a short Rulezet-blue underline under its first letters,
    an optional note at the end — <header class="v2-sec"><h2>Recently covered</h2><span class="v2-sec__note">last rule added</span></header> */
