@@ -620,8 +620,8 @@ def valider_repo_github(repo_url: str, is_generic_source: bool = False) -> bool:
     - any other host only when the caller explicitly marks it as a generic
       git server (is_generic_source=True) — a self-hosted server by name.
 
-    Path: /owner/repo (GitLab may nest groups); is_generic_source=True also
-    accepts a flat /repo, which some plain git servers use.
+    Path: /owner/repo (GitLab may nest groups), both with a real name; is_generic_source=True
+    also accepts a flat /repo, which some plain git servers use — never on a known host.
     """
     import ipaddress
     try:
@@ -643,8 +643,14 @@ def valider_repo_github(repo_url: str, is_generic_source: bool = False) -> bool:
         if not is_generic_source and not git_provider.is_known_git_host(host):
             return False
         path_parts = [p for p in parsed.path.split('/') if p]
-        min_parts = 1 if is_generic_source else 2
+        # a known host (GitHub, GitLab…) always has an owner and a repository, even marked as generic
+        known = git_provider.is_known_git_host(host)
+        min_parts = 1 if is_generic_source and not known else 2
         if len(path_parts) < min_parts:
+            return False
+        names = path_parts[:min_parts]
+        names[-1] = names[-1][:-4] if names[-1].lower().endswith('.git') else names[-1]
+        if not all(re.fullmatch(r'[\w.~+-]+', n) and n.strip('.') and not n.startswith('-') for n in names):
             return False
         return True
     except Exception:

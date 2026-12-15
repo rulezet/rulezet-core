@@ -8,19 +8,20 @@
 }
 .rdrop-ta.has-text { min-height: 320px; }
 .rdrop-ta::placeholder { color: var(--subtle-text-color); font: 1rem/1.5 var(--bs-body-font-family, sans-serif); opacity: 1; }
-/* what is accepted: at the bottom of the empty field, gone once there is text (clicks go to the field) */
-.rdrop-types { position: absolute; left: 1.15rem; right: 1.15rem; bottom: .9rem; pointer-events: none; }
+/* what is accepted: under the field, right of the buttons */
+.rdrop-types { min-width: 0; margin-left: auto; padding-left: 1rem; }
+@media (min-width: 641px) { .rdrop-foot:has(.rdrop-types), .cr-sk-foot { flex-wrap: nowrap; } .rdrop-foot > button { flex: none; } }
 .rdrop-foot { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .7rem .9rem; border-top: 1px solid var(--border-color); }
 .rdrop-btn, .rdrop-go { display: inline-flex; align-items: center; gap: .45rem; height: 36px; padding: 0 .85rem; border: 1px solid var(--border-color); border-radius: 9px; background: var(--card-bg-color); color: var(--text-color); font-size: .85rem; font-weight: 600; }
 .rdrop-btn i { color: var(--subtle-text-color); }
 .rdrop-btn:hover { border-color: rgba(29, 78, 216, .45); }
-.rdrop-btn--quiet { border-color: transparent; background: transparent; color: var(--subtle-text-color); }
+.rdrop-btn--quiet { padding: 0 .45rem; border-color: transparent; background: transparent; color: var(--subtle-text-color); }
 .rdrop-go { margin-left: auto; border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
 .rdrop-go:hover { background: #1e40af; }
-.rdrop-go:disabled { border-color: var(--border-color); background: var(--light-bg-color); color: var(--subtle-text-color); }
+.rdrop-go:disabled { cursor: help; border-color: var(--border-color); background: var(--light-bg-color); color: var(--subtle-text-color); }
 .rdrop-btn:focus-visible, .rdrop-go:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(29, 78, 216, .25); }
 .rdrop-dragmsg { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: .6rem; border-radius: 12px; background: var(--card-bg-color); color: #1d4ed8; font-weight: 700; pointer-events: none; }
-@media (max-width: 640px) { .rdrop-ta { height: 260px; min-height: 260px; } .rdrop-go { flex: 1 1 100%; justify-content: center; } }
+@media (max-width: 640px) { .rdrop-go { flex: 1 1 100%; justify-content: center; } .rdrop-types { flex: 1 1 100%; margin: .3rem 0 0; padding: .8rem 0 0; border-top: 1px solid var(--border-color); } }
 
 /* loading screen: only over the zone, the Rulezet logo at work */
 .rdrop-loading { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem;
@@ -75,3 +76,7 @@ html[data-bs-theme="dark"] .rdrop-main { --rd-shadow: #24407f; }
 @media (max-width: 640px) { .rdrop-foot .rdrop-main { margin: 0 0 .3rem; } }
 /* an example being typed, where the text will be (clicks go to the field) */
 .rdrop-demo { position: absolute; left: 1.15rem; right: 1.15rem; top: 1rem; height: 4.1rem; pointer-events: none; }
+/* a Git link without its owner or its repository */
+.rdrop-warn { position: absolute; left: 1.15rem; right: 1.15rem; top: 3rem; color: #b91c1c; font-size: .84rem; pointer-events: none; }
+.rdrop-warn i { margin-right: .4rem; }
+html[data-bs-theme="dark"] .rdrop-warn { color: #fca5a5; }

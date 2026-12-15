@@ -4688,6 +4688,8 @@ def get_repo_branches():
     if not (current_user.is_admin() or current_user.has_permission('github.manage')) \
             and not is_known_git_host(split_repo_url(url)[0]):
         return jsonify({'success': False, 'branches': [], 'error': 'Branch suggestions are only available for known git hosts.'}), 200
+    if not valider_repo_github(url, is_generic_source=True):
+        return jsonify({'success': False, 'branches': [], 'error': 'A repository link needs its owner and its name: https://github.com/owner/repository'}), 200
     if _hidden_repo(url):
         return jsonify({'success': False, 'branches': [], 'error': 'Repository not found or is private.'}), 200
     branches, error = get_github_branches(url)
@@ -4734,7 +4736,7 @@ def import_rules_from_github():
 
         verif = valider_repo_github(repo_url, is_generic_source=is_generic_source)
         if not verif:
-            return {"message": "Please enter a valid URL to import rules.", "toast_class": "danger-subtle"}, 400
+            return {"message": "This is not the link of a repository: it needs its owner and its name, like https://github.com/owner/repository.", "toast_class": "danger-subtle"}, 400
 
         info = {"origin": "github", "url": repo_url, "repo_url": repo_url}
         if branch:

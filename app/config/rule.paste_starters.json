@@ -1,0 +1,24 @@
+{
+  "label": "Starters of the New rule box",
+  "category": "Rules",
+  "description": "Small texts to fill in, written in the box of the New rule page when one of the coloured words under it is clicked (one, several, json, git). \"select\" is the part of the text selected for the user to write over it. Remove one: the click only puts the cursor in the box.",
+  "public": true,
+  "value": {
+    "one": {
+      "text": "rule New_Rule {\n  strings:\n    $a = \"text to find\"\n  condition:\n    $a\n}",
+      "select": "New_Rule"
+    },
+    "several": {
+      "text": "rule First_Rule {\n  strings:\n    $a = \"text to find\"\n  condition:\n    $a\n}\n\nrule Second_Rule {\n  strings:\n    $a = \"another text\"\n  condition:\n    $a\n}",
+      "select": "First_Rule"
+    },
+    "json": {
+      "text": "{\n  \"title\": \"New rule\",\n  \"format\": \"yara\",\n  \"to_string\": \"rule New_Rule { strings: $a = \\\"text to find\\\" condition: $a }\"\n}",
+      "select": "New rule"
+    },
+    "git": {
+      "text": "https://github.com/owner/repository",
+      "select": "owner/repository"
+    }
+  }
+}

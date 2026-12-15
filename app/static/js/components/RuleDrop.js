@@ -9,7 +9,8 @@
 // A file (canFiles: admins / Git managers only) never goes through the form: the page asks for its options
 // in a window, then sends it to the import. Without canFiles: no button, no drop.
 // A file is shown by its name only, its content is never displayed.
-// Slot: types (what is accepted, shown while the field is empty). Props: csrf (String), placeholder (String), active (Boolean: listen to page-wide paste).
+// Slot: types (what is accepted, under the field), given start(kind): writes a small text to fill in, the part to
+// change selected ('one' | 'several' | 'json' | 'git', setting rule.paste_starters), or 'file': opens the file window. Props: csrf (String), placeholder (String), active (Boolean: listen to page-wide paste).
 // Emits: route(payload). CSS: css/components/rule-drop.css.
 const { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } = Vue;
 
@@ -17,8 +18,11 @@ const GIT_URL = /^(https?:\/\/|git@)[^\s]+?(\.git)?\/?$/i;
 const GIT_HOSTS = /(github\.com|gitlab\.|bitbucket\.org|gitea\.|codeberg\.org|\.git\/?$)/i;
 const MAX_JSON = 300000;   // what /rule/import_from_json accepts
 const PAUSE_MS = 900;        // no key for that long: a pause in the typing
+const STARTERS = 'rule.paste_starters';   // public setting: { kind: { text, select } }
+let starters = null;         // one request for the page, at the first click
 const MIN_LOADING_MS = 900;   // long enough to see what happens, never a flash
 
+import { isRepoUrl } from '/static/js/rule/gitLink.js';
 import TypingDemo from '/static/js/components/TypingDemo.js';
 import AcceptedFiles from '/static/js/components/AcceptedFiles.js';
 import V2Window from '/static/js/components/V2Window.js';
@@ -86,6 +90,8 @@ export default {
         function onPaste(e) {
             const t = (e.clipboardData || window.clipboardData)?.getData('text') || '';
             if (!t.trim()) return;
+            // a name, a string… pasted inside what is being written: at the cursor, as in any field
+            if (e.target === taRef.value && text.value.trim() && !t.trim().includes('\n') && kindOf(t) === 'rule') return;
             e.preventDefault();
             file.value = null;
             text.value = t;
@@ -97,8 +103,34 @@ export default {
             catch (e) { /* refused: the field has the focus, Ctrl+V does it */ }
             nextTick(() => taRef.value && taRef.value.focus({ preventScroll: true }));
         }
-        function readNow() {
+        // a click on what can be added: a small text to fill in, the part to write already selected
+        const starterText = ref('');      // the one in the box, as it was written
+        async function start(kind) {
             if (loading.value) return;
+            if (kind === 'file') { choosing.value = true; return; }
+            starters = starters || fetch('/api/config/settings/' + STARTERS).then(r => (r.ok ? r.json() : null)).then(d => (d && d.value) || {}).catch(() => { starters = null; return {}; });
+            const s = (await starters)[kind];
+            if (s && s.text) {
+                const mine = text.value.trim() && text.value !== starterText.value ? text.value.trimEnd() : '';      // never lost
+                if (mine && (kindOf(mine) !== 'rule' || kindOf(s.text) !== 'rule')) { refuse('The box already holds your text: clear it first.'); return; }
+                file.value = null; fileError.value = ''; notARule.value = false;
+                const before = mine ? mine + '\n\n' : '';
+                text.value = before + s.text;
+                starterText.value = text.value;
+                await nextTick();
+                const el = taRef.value, at = s.select ? s.text.indexOf(s.select) : -1;
+                if (!el) return;
+                el.focus({ preventScroll: true });
+                const from = before.length + (at < 0 ? s.text.length : at);
+                el.setSelectionRange(from, from + (at < 0 ? 0 : s.select.length));
+                if (before) el.scrollTop = el.scrollHeight;
+                el.scrollIntoView({ block: 'nearest' });
+            } else { file.value = null; nextTick(() => taRef.value && taRef.value.focus()); }
+        }
+        // what the user wrote (an untouched starter is nothing), for a page that takes it elsewhere
+        const written = () => { const t = file.value || text.value === starterText.value ? '' : text.value.trim() && text.value; return { text: t || '', rule: !!t && kindOf(t) === 'rule' }; };
+        function readNow() {
+            if (loading.value || !ready.value) return;
             if (file.value && file.value.json) { emit('route', { kind: 'json', text: file.value.json }); return; }
             if (file.value) { emit('route', { kind: 'file', file: file.value.raw, name: file.value.name }); return; }
             handle(text.value);
@@ -187,10 +219,13 @@ export default {
         onBeforeUnmount(() => document.removeEventListener('paste', pageWidePaste));
 
         const goLabel = computed(() => (file.value ? (file.value.json ? 'Check this JSON' : file.value.zip ? 'Import this ZIP' : 'Import this file') : { git: props.canFiles ? 'Import this repository' : 'Propose this repository', json: 'Check this JSON' }[kindOf(text.value)] || 'Check the rule'));
-        const ready = computed(() => (file.value ? !notARule.value : !!text.value.trim()));
+        const ready = computed(() => (file.value ? !notARule.value : !!text.value.trim() && text.value !== starterText.value && !badLink.value));
+        const badLink = computed(() => !file.value && text.value !== starterText.value && kindOf(text.value) === 'git' && !isRepoUrl(text.value));
+        // why the main button is still grey, when the mouse stops on it
+        const goHint = computed(() => (ready.value ? null : file.value ? 'This file cannot be read: choose another one' : badLink.value ? 'The link must name a repository: owner, then repository' : text.value.trim() ? 'Replace the example with your own first' : 'Write a few characters or paste a rule first'));
         function clear() { emit('route', { kind: 'cleared' }); text.value = ''; file.value = null; nextTick(() => taRef.value && taRef.value.focus({ preventScroll: true })); }
         const logo = '/static/image/logo.png';
-        return { logo, calling, maybe, choosing, allowed, fileError, notARule, file, fileSize, ready, goRef, text, drag, loading, taRef, fileRef, goLabel, clear, onPaste, pasteButton, onDrop, onPick, readNow };
+        return { logo, written, start, calling, maybe, choosing, allowed, fileError, notARule, file, fileSize, ready, goRef, goHint, badLink, text, drag, loading, taRef, fileRef, goLabel, clear, onPaste, pasteButton, onDrop, onPick, readNow };
     },
     template: `
 <div class="rdrop" :class="{ 'is-drag': drag }"
@@ -213,15 +248,16 @@ export default {
     <textarea v-else ref="taRef" v-model="text" class="rdrop-ta" :class="{ 'has-text': text }" spellcheck="false" :placeholder="placeholder"
               aria-label="Paste or type a rule" @paste="onPaste"
               @keydown.ctrl.enter.prevent="readNow" @keydown.meta.enter.prevent="readNow"></textarea>
+    <div v-if="badLink" class="rdrop-warn" role="alert"><i class="fas fa-triangle-exclamation"></i>This link does not name a repository. It needs its owner and its name: <b>https://github.com/owner/repository</b></div>
     <typing-demo v-if="!text && !file && !loading" setting="rule.paste_examples" class="rdrop-demo"></typing-demo>
-    <div v-if="!text && !file && $slots.types" class="rdrop-types"><slot name="types"></slot></div>
   </div>
   <div class="rdrop-foot">
     <input v-if="canFiles" ref="fileRef" type="file" :accept="allowed.join(',')" class="d-none" @change="onPick">
-    <button ref="goRef" type="button" class="rdrop-go rdrop-main" :class="{ 'is-calling': calling }" :disabled="!ready" @click="readNow">[[ goLabel ]]<i class="fas fa-arrow-right"></i></button>
+    <button ref="goRef" type="button" class="rdrop-go rdrop-main" :class="{ 'is-calling': calling }" :disabled="!ready" :title="goHint" @click="readNow">[[ goLabel ]]<i class="fas fa-arrow-right"></i></button>
     <button type="button" class="rdrop-btn" @click="pasteButton"><i class="fas fa-paste"></i>Paste</button>
     <button v-if="canFiles" type="button" class="rdrop-btn" @click="choosing = true"><i class="fas fa-folder-open"></i>[[ file ? 'Another file' : 'Choose a file' ]]</button>
     <button v-if="text || file" type="button" class="rdrop-btn rdrop-btn--quiet" @click="clear">[[ file ? 'Remove the file' : 'Clear' ]]</button>
+    <div v-if="$slots.types" class="rdrop-types"><slot name="types" :start="start"></slot></div>
   </div>
   <v2-window v-if="choosing" icon="fa-folder-open" title="Choose a file" text="A rule file, a .zip of them or a Rulezet JSON. You can also drop it on the box." @close="choosing = false">
     <accepted-files :formats="formats"></accepted-files>

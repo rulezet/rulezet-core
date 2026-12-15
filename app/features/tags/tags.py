@@ -150,6 +150,14 @@ def picker_namespaces():
     return {"status": "success", "groups": tags_core.picker_namespaces(request.args)}, 200
 
 
+@tags_blueprint.route('/picker/usage', methods=['GET'])
+@login_required
+def picker_usage():
+    """Every tag the user may pick, browsed like the tag filter of the rules list (?view=namespaces|tags|selected,
+    tag_source, tag_ns, tag_q, tag_page…): TagField.js on the v2 rule form."""
+    return jsonify({"success": True, **tags_core.usage_view(tags_core.all_tags_snapshot(), request.args)})
+
+
 @tags_blueprint.route('/picker/tags', methods=['GET'])
 @login_required
 def picker_tags():

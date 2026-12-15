@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/action-bar.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/skeleton.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/v2-window.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/tag-field.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/create_rule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/pasted_rules.css') }}">
 {% endblock %}
@@ -71,8 +72,11 @@
     <span class="v2-sk cr-sk-back" style="--w:170px"></span>
     {% if sk_tab in ('manual', None) %}
     <div class="cr-split">
-        <div class="cr-pane"><span class="v2-sk cr-sk-title" style="--w:130px"></span><span class="v2-sk" style="--h:38px;--r:9px"></span><span class="v2-sk" style="--h:560px;--r:12px"></span></div>
-        <div class="cr-pane"><span class="v2-sk cr-sk-title" style="--w:100px"></span>{% for w in (30, 22, 26, 20, 34, 24) %}<span class="v2-sk" style="--w:{{ w }}%;--h:12px"></span><span class="v2-sk" style="--h:40px;--r:9px"></span>{% endfor %}</div>
+        <div class="cr-pane cr-pane--rule"><div class="cr-head"><span class="v2-sk" style="--w:96px;--h:16px"></span><span class="v2-sk" style="--w:150px;--h:36px;--r:10px"></span></div>
+            <div class="cr-sk-code">{% for w in (34, 22, 46, 30, 18, 40, 26) %}<span class="v2-sk" style="--w:{{ w }}%;--h:12px"></span>{% endfor %}</div><div class="cr-foot"><span class="v2-sk" style="--w:190px;--h:12px"></span></div></div>
+        <div class="cr-pane cr-pane--side"><div class="cr-head cr-tabs">{% for w in (76, 112, 98) %}<span class="v2-sk" style="--w:{{ w }}px;--h:14px"></span>{% endfor %}</div>
+            <div class="cr-side-scroll"><div class="cr-tab">{% for h in (36, 150, 40) %}<div class="cr-f"><span class="v2-sk" style="--w:{{ (40, 80, 56)[loop.index0] }}px;--h:11px"></span><span class="v2-sk" style="--h:{{ h }}px;--r:9px;margin-top:.45rem"></span></div>{% endfor %}</div></div>
+            <div class="cr-foot cr-foot--main"><span class="v2-sk" style="--w:150px;--h:12px"></span><span class="v2-sk" style="--w:150px;--h:40px;--r:9px;margin-left:auto"></span></div></div>
     </div>
     {% else %}
     <div class="cr-sk-card"><span class="v2-sk cr-sk-title" style="--w:220px"></span><span class="v2-sk" style="--w:140px;--h:12px"></span><span class="v2-sk" style="--h:{{ '520px' if sk_tab in ('yara_editor', 'sigma_editor', 'json') else '110px' }};--r:12px"></span>
@@ -81,9 +85,10 @@
     {% else %}
     <header class="v2-sec"><h2>Paste or type your rule</h2></header>
     <div class="cr-sk-box">
-        <div class="cr-sk-field"><span class="v2-sk" style="--w:230px"></span><span class="v2-sk" style="--w:330px"></span>
-            <div class="cr-sk-logos">{% for _ in range(15) %}<span class="v2-sk" style="--w:17px;--h:17px;--r:4px"></span>{% endfor %}</div><span class="v2-sk" style="--w:60%;--h:12px"></span></div>
-        <div class="cr-sk-foot"><span class="v2-sk" style="--w:175px;--h:44px;--r:10px"></span><span class="v2-sk" style="--w:88px;--h:36px;--r:9px"></span>{% if is_git %}<span class="v2-sk" style="--w:138px;--h:36px;--r:9px"></span>{% endif %}</div>
+        <div class="cr-sk-field"><span class="v2-sk" style="--w:230px"></span><span class="v2-sk" style="--w:330px"></span></div>
+        <div class="cr-sk-foot"><span class="v2-sk" style="--w:175px;--h:44px;--r:10px"></span><span class="v2-sk" style="--w:88px;--h:36px;--r:9px"></span>{% if is_git %}<span class="v2-sk" style="--w:138px;--h:36px;--r:9px"></span>{% endif %}
+            <div class="rdrop-types"><div class="cr-drop-types">{% for _ in range(15) %}<span class="v2-sk" style="--w:17px;--h:17px;--r:4px"></span>{% endfor %}</div>
+                <div class="cr-can">{% for w in ((83, 111, 79, 51, 108, 75) if is_git else (83, 111, 108, 75)) %}<span class="v2-sk" style="--w:{{ w }}px;--h:24px;--r:7px"></span>{% endfor %}</div></div></div>
     </div>
     <header class="v2-sec"><h2>Other ways</h2></header>
     <div class="cr-rows">{% for _ in range(3 + (1 if can_use_editor else 0) + (1 if can_use_sigma_editor else 0) + (1 if ai_generate_available else 0) + (1 if is_git else 0)) %}
@@ -102,11 +107,18 @@
 <section v-if="!activeTab" class="cr-start" aria-label="How do you want to add rules?">
     <header class="v2-sec"><h2>Paste or type your rule</h2><span class="v2-sec__note">A pasted rule is shown to you before it is created</span></header>
     <rule-drop ref="dropBox" :initial="boxText" csrf="{{ csrf_token() }}" :can-files="{{ is_git | tojson }}" :formats="dropFormats" :active="!activeTab" data-tour="create-tab-manual" @route="routeDrop">
-        <template #types><span class="cr-drop-types">
+        <template #types="{ start }"><span class="cr-drop-types">
             <template v-if="!dropFormats.length"><span v-for="i in 15" :key="i" class="v2-sk" style="--w:17px;--h:17px;--r:4px"></span></template>
-            <span v-for="fm in dropFormats" :key="fm.name" :title="fm.title"><img v-if="fm.logo" :src="fm.logo" :alt="fm.title"><b v-else>[[ fm.title ]]</b></span>
+            <button v-for="fm in dropFormats" :key="fm.name" type="button" :title="formatHint(fm)" :aria-label="formatHint(fm)" @click="openFormat(fm.name)"><img v-if="fm.logo" :src="fm.logo" alt=""><b v-else>[[ fm.title ]]</b></button>
         </span>
-        <span class="cr-drop-also">One rule or several at once, even of different formats. {% if is_git %}You can also drop a rule file, a .zip or a Rulezet JSON, or paste the link of a Git repository.{% else %}You can also paste a Rulezet JSON, or the link of a Git repository to propose it.{% endif %}</span></template>
+        <span class="cr-can">
+            <button type="button" class="cr-can-it is-blue" title="Write one rule: a small one to fill in" @click="start('one')"><i class="fas fa-file-lines"></i>One rule</button>
+            <button type="button" class="cr-can-it is-violet" title="Write several rules, one under the other, even of different formats" @click="start('several')"><i class="fas fa-layer-group"></i>Several rules</button>
+            {% if is_git %}<button type="button" class="cr-can-it is-green" title="Choose a rule file, or drop it on the box" @click="start('file')"><i class="fas fa-file-arrow-up"></i>Rule file</button>
+            <button type="button" class="cr-can-it is-amber" title="Choose a .zip of rule files, or drop it on the box" @click="start('file')"><i class="fas fa-file-zipper"></i>.zip</button>{% endif %}
+            <button type="button" class="cr-can-it is-teal" title="Write or paste a rule exported from Rulezet (on its page: Download, then JSON)" @click="start('json')"><i class="fas fa-file-code"></i>Rulezet JSON</button>
+            <button type="button" class="cr-can-it is-rose" title="Write or paste the link of a Git repository to {{ 'import its rules' if is_git else 'propose it' }}" @click="start('git')"><i class="fas fa-code-branch"></i>Git link</button>
+        </span></template>
     </rule-drop>
 
     <header class="v2-sec"><h2>Other ways</h2></header>
@@ -182,127 +194,84 @@
     <div class="cr-split">
     <!-- left: the rule, read as it is pasted -->
     <div class="cr-pane cr-pane--rule" data-tour="create-content">
-        <header class="v2-sec"><h2>Your rule</h2><span class="v2-sec__note">format, check and details read as you paste</span></header>
-            <div class="cr-format-row">
-                <label class="cr-check-label" for="cr-format">Format</label>
-                <select id="cr-format" class="form-select form-select-sm cr-format-select" :value="manualFormat" @change="pickFormat($event.target.value)">
-                    <option value="" disabled>Choose…</option>
-                    <option v-for="fmt in rules_formats" :key="fmt.id" :value="fmt.name">[[ fmt.name ]]</option>
-                </select>
+            <div class="cr-head">
+                <h2>Rule content</h2>
+                <format-select input-id="cr-format" class="cr-fsel" required placeholder="Choose a format" :model-value="manualFormat || ''" :formats="rules_formats" @change="pickFormat"></format-select>
                 <span v-if="analyzing" class="cr-fstate"><span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem;border-width:.12em"></span>guessing…</span>
                 <span v-else-if="analysis && analysis.format && !formatPicked && analysis.certain" class="cr-fstate cr-fstate--ok"><i class="fas fa-check"></i>detected</span>
                 <span v-else-if="analysis && analysis.format && !formatPicked" class="cr-fstate cr-fstate--warn">a guess — check it</span>
                 <span v-else-if="formatPicked" class="cr-fstate">chosen by you · <button type="button" @click="autoFormat">detect again</button></span>
-                <span v-else class="cr-fstate">detected when you paste</span>
-                <button type="button" class="cr-btn cr-btn--sm cr-sync" :disabled="syncing || !manualContent.trim()" @click="syncFromRule"
-                    title="Read the rule again and fill the details on the right with what it states (title, description, license, CVEs, ATT&CK…). The rule itself is never changed.">
-                    <i class="fas" :class="syncing ? 'fa-spinner fa-spin' : 'fa-arrow-right-arrow-left'"></i>Fill the details from the rule</button>
-            </div>
-            <!-- what Rulezet read -->
-            <div class="cr-check" :class="{ 'is-busy': analyzing }" v-if="manualContent.trim() || analyzeFailed" aria-live="polite">
-                <div v-if="analyzing && !analysis" class="cr-check-row cr-check-row--busy">Reading the rule…</div>
-                <div v-else-if="analyzeFailed" class="cr-alert cr-alert--error"><i class="fas fa-circle-exclamation"></i><div>[[ analyzeFailed ]]</div>
-                    <button type="button" class="cr-btn cr-btn--sm" @click="autoFormat">Try again</button></div>
-                <template v-else-if="analysis">
-                    <div v-if="analysis.candidates && analysis.candidates.length > 1 && !formatPicked && !analysis.certain" class="cr-check-row cr-check-row--sub">
-                        <span class="cr-check-label">Also possible</span>
-                        <button v-for="c in analysis.candidates.filter(x => x !== manualFormat).slice(0, 4)" :key="c" type="button" class="cr-alt" @click="pickFormat(c)">[[ c ]]</button>
-                    </div>
-                    <div v-if="analysis.valid" class="cr-alert cr-alert--ok"><i class="fas fa-circle-check"></i>
-                        <div><b>Valid [[ manualFormat ]] rule.</b> <template v-if="found.length">Found in it: [[ found.join(' · ') ]] — filled in below.</template><template v-else>Nothing to fill in from its text — add the details below.</template></div></div>
-                    <div v-else class="cr-alert cr-alert--error"><i class="fas fa-circle-exclamation"></i>
-                        <div><b>The [[ manualFormat || 'rule' ]] validator found a problem.</b>
-                            <ul class="cr-errors"><li v-for="(e, i) in analysis.errors" :key="i">[[ e ]]</li></ul>
-                            <a href="/rule/how_validation_works" target="_blank" rel="noopener">How validation works</a></div></div>
-                    <div v-if="analysis.existing" class="cr-alert cr-alert--warn"><i class="fas fa-clone"></i>
-                        <div><b>Rulezet already has this rule:</b> <a :href="'/rule/detail_rule/' + analysis.existing.id">[[ analysis.existing.title ]]</a>. Open it to propose an edit instead of creating a copy.</div></div>
+                <template v-if="analysis && analysis.candidates && analysis.candidates.length > 1 && !formatPicked && !analysis.certain">
+                    <span class="cr-fstate">or</span>
+                    <button v-for="c in analysis.candidates.filter(x => x !== manualFormat).slice(0, 3)" :key="c" type="button" class="cr-alt cr-alt--format" @click="pickFormat(c)"><format-chip :format="c" :plain="true"></format-chip></button>
                 </template>
+                <button v-if="hasEditor(manualFormat)" type="button" class="cr-try" :style="{ '--fmt': formatLook(manualFormat).color }" :title="'Completion, live checks and more, made for ' + formatTitle + '. Your rule comes with you.'" @click="openEditor">
+                    <img v-if="formatLook(manualFormat).logo" :src="formatLook(manualFormat).logo" alt="" class="cr-try-logo">
+                    <span class="cr-try-text"><b>Try the new [[ formatTitle ]] editor</b><small>completion, live checks, tests</small></span>
+                    <span class="cr-beta">Beta</span><i class="fas fa-arrow-right"></i></button>
+            </div>
+            <!-- what the validator says: always here, right under the title, one line of fixed height: nothing moves when it changes -->
+            <div class="cr-foot cr-foot--top" :class="'is-' + ruleState" aria-live="polite">
+                <i class="fas" :class="{ empty: 'fa-keyboard', busy: 'fa-spinner fa-spin', unchecked: 'fa-shield-halved', ok: 'fa-circle-check', bad: 'fa-circle-exclamation', copy: 'fa-clone', failed: 'fa-plug-circle-xmark' }[ruleState]"></i>
+                <div v-if="ruleState === 'empty'" class="cr-foot-text">{% if form.to_string.errors %}{{ form.to_string.errors[0] }}{% else %}Paste or write your rule, then press <kbd>Ctrl</kbd>+<kbd>S</kbd> to check it.{% endif %}</div>
+                <div v-else-if="ruleState === 'unchecked'" class="cr-foot-text"><b>Not checked yet.</b> Press <kbd>Ctrl</kbd>+<kbd>S</kbd> or Check: from then on every change is checked on its own.</div>
+                <div v-else-if="ruleState === 'busy'" class="cr-foot-text">Checking the rule…</div>
+                <div v-else-if="ruleState === 'ok'" class="cr-foot-text"><b>Valid [[ formatTitle ]] rule</b></div>
+                <div v-else-if="ruleState === 'copy'" class="cr-foot-text"><b>Rulezet already has it:</b> <a :href="'/rule/detail_rule/' + analysis.existing.id">[[ analysis.existing.title ]]</a></div>
+                <div v-else-if="ruleState === 'failed'" class="cr-foot-text">[[ analyzeFailed ]]</div>
+                <div v-else class="cr-foot-text"><p v-for="(e, i) in analysis.errors" :key="i">[[ e ]]</p></div>
+                <button v-if="ruleState === 'bad' && liveErrorLine" type="button" class="cr-btn cr-btn--sm" @click="goToLine(liveErrorLine)">Go to line [[ liveErrorLine ]]</button>
+                <button v-if="ruleState === 'failed'" type="button" class="cr-btn cr-btn--sm" @click="autoFormat">Try again</button>
+                <button v-if="ruleState === 'unchecked'" type="button" class="cr-btn cr-btn--sm cr-check-btn" @click="checkNow"><i class="fas fa-shield-halved"></i>Check <kbd>Ctrl+S</kbd></button>
             </div>
             <smart-editor v-model="manualContent" mode="code" :language="manualFormat || 'text'" name="to_string"
-                placeholder="Paste your rule here, or write it — YARA, Sigma, Suricata, Zeek, KQL, Elastic, Splunk…&#10;&#10;rule My_Detection {&#10;    strings:&#10;        $a = &quot;suspicious string&quot;&#10;    condition:&#10;        $a&#10;}" min-height="460px" max-height="4000px"></smart-editor>
-            {% if form.to_string.errors %}<div class="cr-field-error">{{ form.to_string.errors[0] }}</div>{% endif %}
-
-            <deep-validate-suricata :format="manualFormat" :content="manualContent"></deep-validate-suricata>
+                placeholder="Paste your rule here, or write it." min-height="200px" max-height="4000px"></smart-editor>
+            <div v-if="(manualFormat || '').toLowerCase() === 'suricata'" class="cr-deep"><deep-validate-suricata :format="manualFormat" :content="manualContent"></deep-validate-suricata></div>
     </div>
 
-    <!-- right: details (filled in automatically) + create, sticky -->
+    <!-- right: the details, in three tabs; they follow the rule until one is changed by hand -->
     <aside class="cr-pane cr-pane--side v2-form" data-tour="create-identity">
-        <header class="v2-sec"><h2>Details</h2><span class="v2-sec__note">filled in from the rule</span></header>
-        <div class="cr-side-scroll">
-            <details class="cr-sec" open>
-                <summary>Identity<span class="cr-sec-sum" v-if="f.title">[[ f.title ]]</span></summary>
-                <div class="row g-3">
-                <div class="col-sm-8">
-                    <label class="form-label-styled" for="title">Title<span class="req-badge">required</span></label>
-                    <input id="title" name="title" class="form-control" v-model="f.title" @input="touch('title')" placeholder="e.g. Detect_Mimikatz_Sekurlsa" maxlength="500">
-                    <div v-if="titleError" class="cr-field-error" v-html="titleError"></div>
-                </div>
-                <div class="col-sm-4">
-                    <version-picker v-model="formData.version" label="Version"></version-picker>
-                    <input type="hidden" name="version" :value="formData.version">
-                </div>
-                <div class="col-12">
-                    <license-input v-model="manualLicense" required @update:model-value="touch('license')"></license-input>
-                    <input type="hidden" name="license" :value="manualLicense">
-                </div>
-                <div class="col-12">
-                    <label class="form-label-styled" for="source">Source<span class="opt-badge">optional</span></label>
-                    <input id="source" name="source" class="form-control" v-model="f.source" @input="touch('source')" placeholder="https://github.com/org/repo or a name">
-                </div>
-                </div>
-            </details>
-            <details class="cr-sec" :open="!!ruleDescription">
-                <summary>Description<span class="cr-sec-sum">[[ ruleDescription ? ruleDescription.slice(0, 60) + (ruleDescription.length > 60 ? '…' : '') : 'empty' ]]</span></summary>
-                    <smart-editor v-model="ruleDescription" mode="markdown" name="description" @update:model-value="touch('description')"
-                        placeholder="What this rule detects and why it matters (Markdown)…" min-height="90px" max-height="360px" :hardened-preview="true"></smart-editor>
-            </details>
-            <details class="cr-sec" open data-tour="create-classification">
-                <summary>Classification<span class="cr-sec-sum">[[ selectedTags.length ]] tags · [[ detectedVulnerabilities.length ]] CVE · [[ selectedAttacks.length ]] ATT&amp;CK</span></summary>
-                <div class="row g-3">
-                <div class="col-12">
-                    <tag-input :inline="true" v-model="selectedTags" label="Tags" :user-id="{{ current_user.id }}" placeholder="Search and add tags…"></tag-input>
-                    <input type="hidden" name="tags" :value="JSON.stringify(selectedTags)">
-                </div>
-                <div class="col-12">
-                    <vulnerability-input :inline="true" v-model="detectedVulnerabilities" target-type="rule" label="Vulnerabilities (CVE, GHSA…)"></vulnerability-input>
-                    <input type="hidden" name="vulnerabilities" :value="JSON.stringify(detectedVulnerabilities)">
-                </div>
-                <div class="col-12">
-                    <attack-input :inline="true" v-model="selectedAttacks" label="ATT&CK techniques" csrf-token="{{ csrf_token() }}"></attack-input>
-                    <input type="hidden" name="attacks" :value="JSON.stringify(selectedAttacks)">
-                </div>
-                            </div>
-            </details>
-            <details class="cr-sec" :open="!!(selectedRelatedRules.length || f.original_uuid || f.references)">
-                <summary>Links<span class="cr-sec-sum">[[ selectedRelatedRules.length ]] linked · [[ f.references ? f.references.split('\n').filter(Boolean).length : 0 ]] references<template v-if="f.original_uuid"> · UUID</template></span></summary>
-                <div class="row g-3">
-                    <div class="col-12">
-                        <related-rule-input v-model="selectedRelatedRules" label="Linked rules" csrf-token="{{ csrf_token() }}"></related-rule-input>
-                        <input type="hidden" name="related_rules" :value="JSON.stringify(selectedRelatedRules)">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label-styled" for="original_uuid">Original UUID<span class="opt-badge">optional</span></label>
-                        <input id="original_uuid" name="original_uuid" class="form-control" v-model="f.original_uuid" @input="touch('original_uuid')" placeholder="Kept from the source system — empty: a new one">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label-styled" for="references">References<span class="opt-badge">optional</span></label>
-                        <textarea id="references" name="references" class="form-control" rows="3" v-model="f.references" @input="touch('references')" placeholder="One per line — those in the rule are added automatically"></textarea>
-                    </div>
-                                </div>
-            </details>
-            <details class="cr-sec">
-                <summary>Platforms &amp; malware<span class="cr-sec-sum">read from the rule — open to set them by hand</span></summary>
-                {{ clf.classification_fields(is_new=True, always_open=True, inline=True, live=True) }}
-            </details>
+        <div class="cr-head cr-tabs" role="tablist" aria-label="Details of the rule">
+            <button v-for="t in sideTabs" :key="t.key" type="button" role="tab" :aria-selected="sideTab === t.key ? 'true' : 'false'" :class="{ 'is-on': sideTab === t.key }" @click="sideTab = t.key"
+               >[[ t.name ]]<span v-if="t.count">[[ t.count ]]</span><em v-if="t.todo" title="Something required is missing here"></em></button>
         </div>
-        <div class="cr-side-foot">
-            <p class="cr-foot-msg" :class="{ 'is-warn': missing.length || (analysis && (analysis.existing || !analysis.valid)) }">
-                <template v-if="missing.length">Still missing: [[ missing.join(', ') ]].</template>
-                <template v-else-if="analysis && analysis.existing">This rule already exists — open it instead.</template>
-                <template v-else-if="analysis && !analysis.valid">The validator found a problem: it will be refused until fixed.</template>
-                <template v-else>Ready — check it: duplicates and a preview before it is created.</template></p>
+        <div class="cr-side-scroll">
+            <div v-show="sideTab === 'main'" class="cr-tab" role="tabpanel">
+                <div class="cr-f"><label class="cr-f-label" for="title">Title<i class="cr-f-req" title="Required">*</i><span class="cr-help" tabindex="0" role="img" aria-label="Help: The name shown everywhere in Rulezet. Short and clear: what it detects." title="The name shown everywhere in Rulezet. Short and clear: what it detects.">?</span></label><input id="title" name="title" class="form-control" v-model="f.title" @input="touch('title')" placeholder="e.g. Detect_Mimikatz_Sekurlsa" maxlength="500">
+                    <div v-if="titleError" class="cr-field-error" v-html="titleError"></div></div>
+                <div class="cr-f cr-f--desc" role="group" aria-label="Description"><span class="cr-f-label">Description<span class="cr-help" tabindex="0" role="img" aria-label="Help: What the rule detects and why it matters, in Markdown. Read from the rule when it has one." title="What the rule detects and why it matters, in Markdown. Read from the rule when it has one.">?</span></span><smart-editor v-model="ruleDescription" mode="markdown" name="description" @update:model-value="touch('description')"
+                        placeholder="What this rule detects and why it matters (Markdown)…" min-height="120px" max-height="360px" :hardened-preview="true"></smart-editor></div>
+                <div class="cr-f-two">
+                <div class="cr-f" role="group" aria-label="License"><span class="cr-f-label">License<i class="cr-f-req" title="Required">*</i><span class="cr-help" tabindex="0" role="img" aria-label="Help: Under which license you share the rule. Read from the rule when it states one." title="Under which license you share the rule. Read from the rule when it states one.">?</span></span><license-input v-model="manualLicense" required @update:model-value="touch('license')"></license-input>
+                    <input type="hidden" name="license" :value="manualLicense"></div>
+                <div class="cr-f cr-f--version" role="group" aria-label="Version"><span class="cr-f-label">Version<span class="cr-help" tabindex="0" role="img" aria-label="Help: The version of this rule. Each edit can raise it." title="The version of this rule. Each edit can raise it.">?</span></span><version-picker v-model="formData.version" label="Version"></version-picker>
+                    <input type="hidden" name="version" :value="formData.version"></div>
+                </div>
+                <hr class="cr-sub2" data-tour="create-classification">
+                <div class="cr-f" role="group" aria-label="ATT&amp;CK techniques"><span class="cr-f-label">ATT&amp;CK techniques<span class="cr-help" tabindex="0" role="img" aria-label="Help: The MITRE ATT&CK techniques the rule detects. Read from the rule (tags, metadata), or add them." title="The MITRE ATT&CK techniques the rule detects. Read from the rule (tags, metadata), or add them.">?</span></span><attack-input :inline="true" v-model="selectedAttacks" label="ATT&CK techniques" csrf-token="{{ csrf_token() }}"></attack-input>
+                    <input type="hidden" name="attacks" :value="JSON.stringify(selectedAttacks)"></div>
+                <div class="cr-f" role="group" aria-label="CVE and other vulnerabilities"><span class="cr-f-label">CVE and other vulnerabilities<span class="cr-help" tabindex="0" role="img" aria-label="Help: The vulnerabilities the rule detects: CVE, GHSA… Read from the rule, or type one then Enter." title="The vulnerabilities the rule detects: CVE, GHSA… Read from the rule, or type one then Enter.">?</span></span><vulnerability-input :inline="true" v-model="detectedVulnerabilities" target-type="rule" label="Vulnerabilities (CVE, GHSA…)"></vulnerability-input>
+                    <input type="hidden" name="vulnerabilities" :value="JSON.stringify(detectedVulnerabilities)"></div>
+                <div class="cr-f-pickers">{{ clf.classification_fields(is_new=True, always_open=True, inline=True, live=True) }}</div>
+                <div class="cr-f" role="group" aria-label="Tags"><span class="cr-f-label">Tags<span class="cr-help" tabindex="0" role="img" aria-label="Help: Labels to find the rule. tlp:clear and pap:clear are added on their own." title="Labels to find the rule. tlp:clear and pap:clear are added on their own.">?</span></span><tag-field v-model="selectedTags"></tag-field>
+                    <input type="hidden" name="tags" :value="JSON.stringify(selectedTags)"></div>
+            </div>
+            <div v-show="sideTab === 'origin'" class="cr-tab" role="tabpanel">
+                <div class="cr-f"><label class="cr-f-label" for="source">Source<span class="cr-help" tabindex="0" role="img" aria-label="Help: Where the rule comes from: a link or a name." title="Where the rule comes from: a link or a name.">?</span></label><input id="source" name="source" class="form-control" v-model="f.source" @input="touch('source')" placeholder="https://github.com/org/repo or a name"></div>
+                <div class="cr-f"><label class="cr-f-label" for="references">References<span class="cr-help" tabindex="0" role="img" aria-label="Help: Links about what the rule detects, one per line. Those in the rule are added on their own." title="Links about what the rule detects, one per line. Those in the rule are added on their own.">?</span></label><textarea id="references" name="references" class="form-control" rows="4" v-model="f.references" @input="touch('references')" placeholder="One link per line"></textarea></div>
+                <div class="cr-f" role="group" aria-label="Linked rules"><span class="cr-f-label">Linked rules<span class="cr-help" tabindex="0" role="img" aria-label="Help: Other Rulezet rules this one uses, completes or replaces." title="Other Rulezet rules this one uses, completes or replaces.">?</span></span><related-rule-input v-model="selectedRelatedRules" label="Linked rules" csrf-token="{{ csrf_token() }}"></related-rule-input>
+                        <input type="hidden" name="related_rules" :value="JSON.stringify(selectedRelatedRules)"></div>
+                <div class="cr-f"><label class="cr-f-label" for="original_uuid">Original ID<span class="cr-help" tabindex="0" role="img" aria-label="Help: The id the rule has where it comes from. Empty: Rulezet gives it a new one." title="The id the rule has where it comes from. Empty: Rulezet gives it a new one.">?</span></label><input id="original_uuid" name="original_uuid" class="form-control" v-model="f.original_uuid" @input="touch('original_uuid')" placeholder="The id it has where it comes from"></div>
+            </div>
+        </div>
+        <div class="cr-foot cr-foot--main">
+            <div class="cr-foot-text">
+                <p v-if="missing.length" class="is-warn">Still missing: <template v-for="(m, i) in missing" :key="m"><template v-if="i">, </template><button type="button" @click="goMissing(m)">[[ m ]]</button></template></p>
+                <p v-if="diverged.length" class="is-warn">[[ divergedText ]]. <button type="button" :disabled="syncing" :title="'Changed by hand: ' + diverged.join(', ')" @click="syncFromRule">Use the rule's</button></p>
+                <p v-if="!missing.length && !diverged.length">[[ analysis && analysis.valid && !analysis.existing ? 'Ready. You see it once more before it is added.' : 'The rule is not ready yet.' ]]</p>
+            </div>
             <button type="submit" class="cr-btn cr-btn--main cr-create" :disabled="submitting" :class="{ 'is-off': !canCreate }">
-                <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'"></i>Check and preview</button>
+                <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-arrow-right'"></i>Check and add</button>
         </div>
     </aside>
     </div>
@@ -435,6 +404,7 @@
                 <span v-if="gitReading" class="v2-sk" style="--h:48px;--r:9px" aria-label="Reading the branches"></span>
                 <select v-else-if="availableBranches.length" id="git-win-branch" class="form-select" v-model="branch">
                     <option value="">Default branch</option>
+                    <option v-if="branch && !availableBranches.includes(branch)" :value="branch">[[ branch ]]</option>
                     <option v-for="b in availableBranches" :key="b" :value="b">[[ b ]]</option>
                 </select>
                 <input v-else type="text" id="git-win-branch" class="form-control" v-model="branch" placeholder="Empty: the default branch">
@@ -505,10 +475,7 @@
                     <div class="cr-hint">Used for the rules that do not state their own license.</div></div>
                 <div class="col-md-6">
                     <label class="form-label-styled" for="import-force-format">Files without a known extension<span class="opt-badge">optional</span></label>
-                    <select id="import-force-format" class="form-select" v-model="forceFormat">
-                        <option value="">Skip them (default)</option>
-                        <option v-for="x in importFormats" :key="x.key" :value="x.key">Read them as [[ x.title ]]</option>
-                    </select>
+                    <format-select input-id="import-force-format" class="cr-fsel cr-fsel--field" empty-label="Skip them (default)" placeholder="Skip them (default)" v-model="forceFormat" :formats="forceFormats"></format-select>
                     <div class="cr-hint">Docs, images, archives and code are never read as rules.</div>
                 </div>
             </div>
@@ -600,10 +567,7 @@
             <div class="col-md-6"><license-input v-model="selectedLicenseZip"></license-input></div>
             <div class="col-md-6">
                 <label class="form-label-styled" for="zip-force-format">Files without a known extension<span class="opt-badge">optional</span></label>
-                <select id="zip-force-format" class="form-select" v-model="forceFormatZip">
-                    <option value="">Skip them (default)</option>
-                    <option v-for="x in importFormats" :key="x.key" :value="x.key">Read them as [[ x.title ]]</option>
-                </select>
+                <format-select input-id="zip-force-format" class="cr-fsel cr-fsel--field" empty-label="Skip them (default)" placeholder="Skip them (default)" v-model="forceFormatZip" :formats="forceFormats"></format-select>
             </div>
         </div></div>
     </div>

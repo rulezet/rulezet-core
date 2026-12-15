@@ -7,6 +7,10 @@
  * Props:
  *   modelValue  the chosen format ('' = all formats)
  *   formats     [{ id, name }] (/rule/get_rules_formats)
+ *   emptyLabel  the option for '' ('All formats' in a filter, 'Skip them' in a form)
+ *   placeholder what the button says when nothing is chosen
+ *   required    a format must be chosen: no option for '' (a form)
+ *   inputId     id of the button, for a <label for>
  * Emits: update:modelValue, change
  */
 import { formatLook } from '/static/js/rule/formatChip.js'
@@ -17,6 +21,10 @@ export default {
     props: {
         modelValue: { type: String, default: '' },
         formats: { type: Array, default: () => [] },
+        emptyLabel: { type: String, default: 'All formats' },
+        placeholder: { type: String, default: 'Format' },
+        required: { type: Boolean, default: false },
+        inputId: { type: String, default: null },
     },
     emits: ['update:modelValue', 'change'],
     // Open / closed is kept here, not by Bootstrap's dropdown: picking a format, a click
@@ -25,7 +33,7 @@ export default {
     // overflow:hidden can't cut it.
     data() { return { open: false, active: 0, menuStyle: null } },
     computed: {
-        options() { return [{ name: '' }, ...this.formats] },
+        options() { return this.required ? [...this.formats] : [{ name: '' }, ...this.formats] },
     },
     mounted() {
         this._outside = (e) => { if (this.open && !this.$el.contains(e.target)) this.close(false) }
@@ -98,7 +106,7 @@ export default {
     },
     template: `
 <div class="fsel" @keydown="onKeydown">
-    <button type="button" class="fsel-trigger" ref="trigger" @click="toggle"
+    <button type="button" class="fsel-trigger" ref="trigger" :id="inputId" @click="toggle"
             aria-haspopup="listbox" :aria-expanded="open ? 'true' : 'false'"
             :class="{ 'fsel-trigger--set': modelValue, show: open }" :style="modelValue ? { '--fmt': look(modelValue).color } : null"
             aria-label="Format">
@@ -106,7 +114,7 @@ export default {
             <span class="fmt-chip__logo" v-if="look(modelValue).logo"><img :src="look(modelValue).logo" alt=""></span>
             <span class="fsel-label">[[ look(modelValue).title ]]</span>
         </template>
-        <span v-else class="fsel-placeholder"><i class="fa-solid fa-file-code"></i>Format</span>
+        <span v-else class="fsel-placeholder"><i class="fa-solid fa-file-code"></i>[[ placeholder ]]</span>
         <i class="fa-solid fa-chevron-down fsel-caret"></i>
     </button>
     <ul v-if="open" ref="menu" class="dropdown-menu fsel-menu shadow-lg border-0 show" role="listbox" :style="menuStyle">
@@ -120,7 +128,7 @@ export default {
                     <img v-if="look(f.name).logo" :src="look(f.name).logo" alt="" loading="lazy">
                     <i v-else class="fa-solid fa-file-code"></i>
                 </span>
-                <span class="fsel-item__name">[[ f.name ? look(f.name).title : 'All formats' ]]</span>
+                <span class="fsel-item__name">[[ f.name ? look(f.name).title : emptyLabel ]]</span>
                 <i v-if="modelValue === f.name" class="fa-solid fa-check fsel-check"></i>
             </button>
         </li>

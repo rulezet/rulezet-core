@@ -11,15 +11,18 @@
  * Registered through window.__rzCreateExtend before the shared script runs (module order).
  */
 import FormatChip, { formatLook } from '/static/js/rule/formatChip.js';
+import FormatSelect from '/static/js/rule/formatSelect.js';
+import TagField from '/static/js/components/TagField.js';
 import CodeViewer from '/static/js/components/code-viewer.js';
 import JsonTree from '/static/js/components/JsonTree.js';
 import { carryRule } from '/static/js/rule/carriedRule.js';
 import V2Window from '/static/js/components/V2Window.js';
 import PastedRules from '/static/js/rule/create/PastedRules.js';
 import RuleDrop from '/static/js/components/RuleDrop.js';
+import { readGitLink, branchOf } from '/static/js/rule/gitLink.js';
 
 const FORM = window.__rzCreateForm || {};
-window.__rzCreateComponents = { 'format-chip': FormatChip, 'code-viewer': CodeViewer, 'json-tree': JsonTree, 'rule-drop': RuleDrop, 'v2-window': V2Window, 'pasted-rules': PastedRules };
+window.__rzCreateComponents = { 'format-chip': FormatChip, 'format-select': FormatSelect, 'tag-field': TagField, 'code-viewer': CodeViewer, 'json-tree': JsonTree, 'rule-drop': RuleDrop, 'v2-window': V2Window, 'pasted-rules': PastedRules };
 
 window.__rzCreateLanding = true;
 
@@ -30,7 +33,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         references: FORM.references || '',
     });
     const touched = new Set();               // fields the user typed in: never filled automatically
-    const autoValues = {};                   // last value written automatically, per field
+    const autoValues = {};                   // what the rule stated at its last reading, per field
     function touch(key) { touched.add(key); }
 
     const analysis = ref(null);
@@ -39,8 +42,13 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
     const formatPicked = ref(!!FORM.format);  // the user chose the format: no more detection
     let timer = null, seq = 0;
 
+    // The rule is checked when the user asks (Ctrl+S, the Check button), a paste or a format chosen; from then on
+    // every change is checked again on its own. Writing the start of a rule sends nothing.
+    const checked = ref(false);
+    const dirty = ref(false);              // changed since the last check
     async function analyze() {
         const content = state.manualContent.value || '';
+        checked.value = true; dirty.value = false;
         if (!content.trim()) { analysis.value = null; analyzeFailed.value = ''; return; }
         const my = ++seq;
         analyzing.value = true;
@@ -56,7 +64,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
             analyzeFailed.value = '';
             analysis.value = data;
             if (data.format && !formatPicked.value) state.manualFormat.value = data.format;
-            fill(data.metadata || {});
+            fill(data.metadata || {}, data.valid);
         } catch {
             if (my === seq) analyzeFailed.value = 'Network error — the rule could not be checked.';
         } finally {
@@ -64,56 +72,84 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         }
     }
 
-    // write a value unless the user owns that field (typed in it, or it holds something else)
-    function put(key, current, value, setter) {
-        if (value == null || value === '' || touched.has(key)) return;
-        if (current && current !== autoValues[key]) return;
-        autoValues[key] = value;
-        setter(value);
-    }
-    function fill(md) {
-        put('title', f.title, md.title, v => { f.title = v; });
-        put('source', f.source, md.source, v => { f.source = v; });
-        put('original_uuid', f.original_uuid, md.original_uuid, v => { f.original_uuid = v; });
-        put('references', f.references, (md.references || []).join('\n'), v => { f.references = v; });
-        put('description', state.ruleDescription.value, md.description, v => { state.ruleDescription.value = v; });
-        put('license', state.manualLicense.value, md.license, v => { state.manualLicense.value = v; });
-        if (md.version && (state.formData.version === '1.0' || state.formData.version === autoValues.version)) {
-            autoValues.version = md.version; state.formData.version = md.version;
+    // The details follow the rule on their own: every field the user has not changed by hand takes what the rule
+    // states, and empties when a valid rule no longer states it. A field changed by hand is left alone: `diverged`.
+    const fields = {
+        title:         { name: 'title', get: () => f.title, set: v => { f.title = v; }, of: md => md.title },
+        description:   { name: 'description', get: () => state.ruleDescription.value, set: v => { state.ruleDescription.value = v; }, of: md => md.description },
+        license:       { name: 'license', get: () => state.manualLicense.value, set: v => { state.manualLicense.value = v; }, of: md => md.license },
+        version:       { name: 'version', get: () => state.formData.version, set: v => { state.formData.version = v || '1.0'; }, of: md => md.version, empty: '1.0' },
+        source:        { name: 'source', get: () => f.source, set: v => { f.source = v; }, of: md => md.source },
+        references:    { name: 'references', get: () => f.references, set: v => { f.references = v; }, of: md => (md.references || []).join('\n') },
+        original_uuid: { name: 'original UUID', get: () => f.original_uuid, set: v => { f.original_uuid = v; }, of: md => md.original_uuid },
+    };
+    const same = (a, b) => { const n = v => String(v == null ? '' : v).replace(/\r\n/g, '\n').trim().replace(/^(\d+)$/, '$1.0'); return n(a) === n(b); };
+    const fromRule = { cves: new Set(), attacks: new Set() };      // what the rule put in the lists: taken off by the user, it does not come back
+    function fill(md, valid = true) {
+        for (const [key, x] of Object.entries(fields)) {
+            const value = x.of(md), current = x.get(), auto = autoValues[key];
+            const mine = auto === undefined ? !!current && !same(current, x.empty || '') || touched.has(key) : !same(current, auto);
+            if (mine) { if (value) autoValues[key] = value; else if (valid) delete autoValues[key]; continue; }
+            touched.delete(key);
+            if (value) { autoValues[key] = value; x.set(value); }
+            else if (valid && auto !== undefined) { delete autoValues[key]; x.set(''); }
         }
-        // lists: add what the rule names, keep what the user added
-        const cves = new Set(state.detectedVulnerabilities.value);
-        (md.cves || []).forEach(c => cves.add(c));
-        state.detectedVulnerabilities.value = [...cves];
-        const have = new Set(state.selectedAttacks.value.map(a => a.technique_id));
-        state.selectedAttacks.value = [...state.selectedAttacks.value, ...(md.attacks || []).filter(a => !have.has(a.technique_id))];
+        // lists: what the rule names, beside what the user added
+        const step = (seen, named, has, add, drop) => {
+            named.forEach(v => { if (!seen.has(v.id)) { seen.add(v.id); if (!has(v.id)) add(v); } });
+            if (valid) [...seen].filter(id => !named.some(v => v.id === id)).forEach(id => { seen.delete(id); drop(id); });
+        };
+        const cves = state.detectedVulnerabilities, atk = state.selectedAttacks;
+        step(fromRule.cves, (md.cves || []).map(c => ({ id: c })), id => cves.value.includes(id),
+            v => { cves.value = [...cves.value, v.id]; }, id => { cves.value = cves.value.filter(c => c !== id); });
+        step(fromRule.attacks, (md.attacks || []).map(a => ({ id: a.technique_id, a })), id => atk.value.some(a => a.technique_id === id),
+            v => { atk.value = [...atk.value, v.a]; }, id => { atk.value = atk.value.filter(a => a.technique_id !== id); });
     }
+    // what the rule states and the details say otherwise: the names of those fields
+    const diverged = computed(() => {
+        const a = analysis.value;
+        if (!a || analyzing.value || !(state.manualContent.value || '').trim()) return [];
+        const md = a.metadata || {};
+        const out = Object.values(fields).filter(x => x.of(md) && !same(x.get(), x.of(md))).map(x => x.name);
+        if ((md.cves || []).some(c => !state.detectedVulnerabilities.value.includes(c))) out.push('CVE');
+        if ((md.attacks || []).some(t => !state.selectedAttacks.value.some(x => x.technique_id === t.technique_id))) out.push('ATT&CK');
+        return out;
+    });
+    const formatTitle = computed(() => (state.manualFormat.value ? formatLook(state.manualFormat.value).title : 'rule'));
+    const divergedText = computed(() => { const d = diverged.value; return d.length === 1 ? `The ${d[0]} differs from the rule` : `${d.length} details differ from the rule`; });
 
-    watch(state.manualContent, () => { clearTimeout(timer); timer = setTimeout(analyze, 500); });
+    watch(state.manualContent, (now, before) => {
+        clearTimeout(timer);
+        dirty.value = true;
+        const pasted = Math.abs((now || '').length - (before || '').length) > 20;
+        if (checked.value || pasted) timer = setTimeout(analyze, pasted ? 150 : 700);
+    });
+    function checkNow() { clearTimeout(timer); analyze(); }
+    function onSaveKey(e) {
+        if (state.activeTab.value !== 'manual' || !(e.ctrlKey || e.metaKey) || e.altKey || (e.key || '').toLowerCase() !== 's') return;
+        e.preventDefault();                     // not the browser's "Save page"
+        checkNow();
+    }
+    onMounted(() => document.addEventListener('keydown', onSaveKey));
+    Vue.onBeforeUnmount(() => document.removeEventListener('keydown', onSaveKey));
     function pickFormat(name) { formatPicked.value = true; state.manualFormat.value = name; analyze(); }
     function autoFormat() { formatPicked.value = false; analyze(); }
-    // "Fill from the rule": one way, left → right. Everything the rule states replaces the details
-    // (even fields typed in by hand); what the user writes on the right never changes the rule.
+    // the details changed by hand take the rule's values again. One way: the rule itself is never changed
     const syncing = ref(false);
     async function syncFromRule() {
-        if (!(state.manualContent.value || '').trim()) { create_message('Paste a rule first.', 'warning'); return; }
+        if (syncing.value) return;
+        const names = diverged.value.join(', ');
         syncing.value = true;
         try {
             clearTimeout(timer);
-            touched.clear();
-            Object.keys(autoValues).forEach(k => { delete autoValues[k]; });
-            const md = await (async () => { await analyze(); return (analysis.value && analysis.value.metadata) || null; })();
+            await analyze();                                        // the text may have changed since the last reading
+            const md = analysis.value && analysis.value.metadata;
             if (!md) return;
-            const set = (k, v, setter) => { if (v != null && v !== '') { autoValues[k] = v; setter(v); } };
-            set('title', md.title, v => { f.title = v; });
-            set('source', md.source, v => { f.source = v; });
-            set('original_uuid', md.original_uuid, v => { f.original_uuid = v; });
-            set('references', (md.references || []).join('\n'), v => { f.references = v; });
-            set('description', md.description, v => { state.ruleDescription.value = v; });
-            set('license', md.license, v => { state.manualLicense.value = v; });
-            set('version', md.version, v => { state.formData.version = v; });
-            const n = found.value.length;
-            create_message(n ? `Details filled from the rule: ${found.value.join(', ')}.` : 'The rule states nothing to fill in.', n ? 'success' : 'info');
+            touched.clear();
+            for (const [key, x] of Object.entries(fields)) { const v = x.of(md); if (v) { autoValues[key] = v; x.set(v); } }
+            fromRule.cves.clear(); fromRule.attacks.clear();
+            fill(md);
+            if (names) create_message(`Back to what the rule says: ${names}.`, 'success');
         } finally { syncing.value = false; }
     }
 
@@ -214,8 +250,10 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         if (miss.length) return { kind: 'todo', icon: 'fa-pen', title: `Your rule is valid, it only needs ${miss.join(' and ')}`, text: 'Fill it in below, then add the rule.', main: 'Add the rule', off: true };
         return { kind: 'ok', icon: 'fa-check', title: 'Your rule is ready', text: 'It will look like this in Rulezet. Nothing is created until you press “Add the rule”.', main: 'Add the rule' };
     });
-    const errorLine = computed(() => {
-        const msg = String(((preview.value.data || {}).errors || [])[0] || '');
+    const errorLine = computed(() => lineOf(preview.value.data));
+    const liveErrorLine = computed(() => lineOf(analysis.value));          // the same, for the form's own check
+    function lineOf(data) {
+        const msg = String(((data || {}).errors || [])[0] || '');
         const m = msg.match(/\bline[ :]+(\d+)/i), lines = (state.manualContent.value || '').split('\n');
         const n = m ? parseInt(m[1], 10) : 0;
         if (n < 1 || n > lines.length) return 0;
@@ -225,7 +263,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
             for (let i = n - 2; i >= Math.max(0, n - 4); i--) if (lines[i].includes(word)) return i + 1;
         }
         return n;
-    });
+    }
     // the line of the error with two lines around it
     const errorLines = computed(() => {
         if (!errorLine.value) return [];
@@ -255,18 +293,55 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         } finally { claiming.value = false; focusMain(); }
     }
     // the editor, with the line of the error selected
+    // the cursor in the rule, on that line when there is one
+    function goToLine(n) {
+        const ta = document.querySelector('.cr-pane--rule textarea.se-ta--code');
+        if (!ta) return;
+        ta.focus({ preventScroll: true });
+        if (!n) return;
+        const lines = ta.value.split('\n'), start = lines.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0);
+        ta.setSelectionRange(start, start + lines[n - 1].length);
+        ta.scrollTop = Math.max(0, (n - 5) * (parseFloat(getComputedStyle(ta).lineHeight) || 21));
+    }
+    // the full form: what the line under the rule says, and the three tabs of the details
+    const ruleState = computed(() => {
+        if (!(state.manualContent.value || '').trim()) return 'empty';
+        if (!checked.value || (dirty.value && !analysis.value && !analyzing.value)) return 'unchecked';
+        if (analyzeFailed.value) return 'failed';
+        const a = analysis.value;
+        return !a ? 'busy' : !a.valid ? 'bad' : a.existing ? 'copy' : 'ok';
+    });
+    const sideTab = ref('main');
+    const sideTabs = computed(() => {
+        const hand = k => { const c = classif.value[k]; return (c.hand || c.detected || []).length; };
+        const lines = (f.references || '').split('\n').filter(x => x.trim()).length;
+        return [
+            { key: 'main', name: 'Essentials', todo: !!(state.manualContent.value || '').trim() && (!f.title.trim() || !state.manualLicense.value) },
+            { key: 'origin', name: 'Origin and links', count: (f.source.trim() ? 1 : 0) + lines + state.selectedRelatedRules.value.length + (f.original_uuid.trim() ? 1 : 0) },
+        ];
+    });
+    // the format list of the full form, opened (not only focused): the user sees at once what to pick
+    function openFormatMenu() {
+        Vue.nextTick(() => {
+            const t = document.getElementById('cr-format');
+            if (!t) return;
+            t.scrollIntoView({ block: 'nearest' });
+            if (t.getAttribute('aria-expanded') !== 'true') t.click();
+            t.focus({ preventScroll: true });
+        });
+    }
+    function goMissing(what) {
+        if (what === 'the rule') { goToLine(0); return; }
+        if (what === 'the format') { openFormatMenu(); return; }
+        sideTab.value = 'main';
+        Vue.nextTick(() => document.querySelector(what === 'a title' ? '#title' : '.cr-pane--side .license-input input')?.focus());
+    }
     function fixInEditor() {
         const n = errorLine.value, known = !!(preview.value.data && preview.value.data.format);
         closePreview(); openMode('manual');
         setTimeout(() => {
-            if (!known) { document.getElementById('cr-format')?.focus(); return; }
-            const ta = document.querySelector('.cr-pane--rule textarea.se-ta--code');
-            if (!ta) return;
-            ta.focus({ preventScroll: true });
-            if (!n) return;
-            const lines = ta.value.split('\n'), start = lines.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0);
-            ta.setSelectionRange(start, start + lines[n - 1].length);
-            ta.scrollTop = Math.max(0, (n - 5) * (parseFloat(getComputedStyle(ta).lineHeight) || 21));
+            if (!known) { openFormatMenu(); return; }
+            goToLine(n);
         }, 80);
     }
     function closePreview() { preview.value = { ...preview.value, open: false }; }
@@ -354,6 +429,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         .map(x => ({ name: x.name, ...formatLook(x.name),
                      extensions: (state.importFormats.value.find(i => i.key === x.name) || {}).extensions || [] })));
 
+    const forceFormats = computed(() => state.importFormats.value.map(x => ({ id: x.key, name: x.key })));      // "Files without a known extension"
     // a rule alone with an error: put aside in Invalid rules, as those of a paste
     const keeping = ref(false);
     const canKeep = computed(() => { const d = preview.value.data; return !!(d && !d.valid && !d.existing && d.format); });
@@ -441,7 +517,12 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
     // section; everybody else proposes it, in the section
     const gitWin = ref(false);
     const canImportGit = (window.__rzCreateTabs || []).includes('zip');
-    function openGit(link) {
+    // a link to a branch (…/tree/dev): the repository, and its branch filled in
+    let linkRead = null;                             // { url, rest, file } of the last link that named one
+    function takeBranch() { if (linkRead && linkRead.url === state.url.value) state.branch.value = branchOf(linkRead, state.availableBranches.value); }
+    function openGit(raw) {
+        const read = readGitLink(raw), link = read.url;
+        linkRead = read.rest ? read : null;
         if (state.url.value !== link) {
             state.branch.value = '';
             state.url.value = link;                  // its branches are read on change, a moment later
@@ -449,6 +530,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
             clearTimeout(gitTimer);
             gitTimer = setTimeout(() => { if (!state.branchesLoading.value) gitReading.value = false; }, 2500);     // a host that gives none
         }
+        takeBranch();
         state.importError.value = '';
         if (!canImportGit) { openMode('github'); return; }
         gitWin.value = true;
@@ -456,7 +538,12 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
     }
     const gitReading = ref(false);
     let gitTimer = null;
-    watch(state.branchesLoading, on => { gitReading.value = on; });
+    watch(state.branchesLoading, on => { gitReading.value = on; if (!on) { takeBranch(); linkRead = null; } });
+    // the same in the Git section, when a link is pasted in its field (never while typing)
+    watch(state.url, (now, before) => {
+        const read = (now || '').length - (before || '').length > 1 ? readGitLink(now) : null;
+        if (read && read.rest) { linkRead = read; state.url.value = read.url; takeBranch(); }
+    });
     watch(gitReading, on => { if (!on && gitWin.value) focusMain(); });
     function closeGit() { if (!state.is_loading.value) gitWin.value = false; }
     function moreGit() { gitWin.value = false; openMode('github'); }
@@ -482,7 +569,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
                     fileWin.value = null;
                     forgetRule(); state.manualContent.value = text; openMode('manual');
                     create_message(`Rulezet does not recognise the format of ${w.name}: choose it here, then check the rule.`, 'warning-subtle');
-                    setTimeout(() => document.getElementById('cr-format')?.focus(), 80);
+                    setTimeout(() => openFormatMenu(), 80);
                     return;
                 }
             }
@@ -507,14 +594,15 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         if (r.error || !r.analysis) { preview.value = { open: true, loading: false, data: null, error: r.error || 'The rule could not be checked.' }; focusMain(); return; }
         ++seq; analyzeFailed.value = ''; analysis.value = r.analysis;
         if (r.analysis.format) state.manualFormat.value = r.analysis.format;
-        fill(r.analysis.metadata || {});
+        fill(r.analysis.metadata || {}, r.analysis.valid);
         await Vue.nextTick(); clearTimeout(timer);   // the watcher on the content would read it a second time
         preview.value = { open: true, loading: false, data: r.analysis, error: '' };
         focusMain();
     }
     // another rule on the starting page: nothing read from the previous one may stay
     function forgetRule() {
-        touched.clear();
+        checked.value = false; dirty.value = false; analysis.value = null;
+        touched.clear(); fromRule.cves.clear(); fromRule.attacks.clear();
         Object.keys(autoValues).forEach(k => { delete autoValues[k]; });
         f.title = f.source = f.original_uuid = f.references = '';
         state.ruleDescription.value = ''; state.manualLicense.value = ''; state.formData.version = '1.0';
@@ -522,6 +610,37 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         state.detectedVulnerabilities.value = []; state.selectedAttacks.value = [];
         classif.value = newClassif(classif.value.rule + 1);
         licenseAsked.value = titleAsked.value = titleBusy.value = false; clearTimeout(titleTimer); ++titleSeq;
+    }
+    // a format's logo on the starting page: its own editor when this user has it (the server decides: __rzCreateTabs),
+    // else the full form with the format chosen. What is being written in the box follows
+    const hasEditor = name => pasteEditors.includes(String(name).toLowerCase());
+    const formatHint = fm => (hasEditor(fm.name) ? `Write a ${fm.title} rule in its editor` : `Write a ${fm.title} rule with the full form`);
+    function openEditor() {                  // from the full form, with the rule being written
+        const name = (state.manualFormat.value || '').toLowerCase(), text = state.manualContent.value || '';
+        if (!hasEditor(name)) return;
+        if (text.trim()) editorSeed.value[name] = { text };
+        openMode(name + '_editor');
+    }
+    async function openFormat(name) {
+        const box = dropBox.value ? dropBox.value.written() : { text: '', rule: false };
+        const text = box.rule ? box.text : '';
+        keepRest('');
+        if (!box.rule) boxText.value = box.text;                 // a JSON, a link: still there on return
+        if (hasEditor(name)) {
+            if (text) editorSeed.value[name.toLowerCase()] = { text };
+            openMode(name.toLowerCase() + '_editor');
+            return;
+        }
+        const draft = state.manualContent.value || '';
+        if (text || (draft.trim() && state.manualFormat.value !== name)) {
+            if (!text && !box.text) boxText.value = draft;       // a rule of another format left in the form: back in the box
+            forgetRule();
+            state.manualContent.value = text;
+        }
+        state.manualFormat.value = name; formatPicked.value = true;
+        openMode('manual');
+        await Vue.nextTick();
+        setTimeout(() => document.querySelector('.cr-pane--rule .cm-content, .cr-pane--rule .CodeMirror textarea, .cr-pane--rule textarea')?.focus({ preventScroll: true }), 150);
     }
     function openMode(tab) { state.activeTab.value = tab; window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
@@ -534,7 +653,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
     });
 
     return {
-        f, touch, analysis, analyzing, analyzeFailed, formatPicked, pickFormat, autoFormat, found, syncing, syncFromRule,
-        missing, stepDone, canCreate, submitting, onSubmit, openMode, licenseAsked, titleAsked, routeDrop, dropFormats, gitWin, gitReading, closeGit, moreGit, keeping, canKeep, keepInvalid, paste, boxText, dropBox, editorSeed, pasteEditors, closePaste, fixPasted, classif, onClassif, classifShown, pvMore, pvRead, fileWin, sendFile, sameFormat, changeExisting, typeTitle, titleState, claiming, verdict, verdictMain, errorLine, errorLines, preview, closePreview, confirmCreate, jsonModal, openJsonWindow, jsonVerdict, jsonMain, fixJson, jsonView, jsonParsed,
+        f, touch, analysis, analyzing, analyzeFailed, formatPicked, pickFormat, autoFormat, found, syncing, syncFromRule, diverged, divergedText, formatTitle, ruleState, checkNow, liveErrorLine, goToLine, sideTab, sideTabs, goMissing,
+        missing, stepDone, canCreate, submitting, onSubmit, openMode, openFormat, openEditor, hasEditor, formatLook, formatHint, forceFormats, licenseAsked, titleAsked, routeDrop, dropFormats, gitWin, gitReading, closeGit, moreGit, keeping, canKeep, keepInvalid, paste, boxText, dropBox, editorSeed, pasteEditors, closePaste, fixPasted, classif, onClassif, classifShown, pvMore, pvRead, fileWin, sendFile, sameFormat, changeExisting, typeTitle, titleState, claiming, verdict, verdictMain, errorLine, errorLines, preview, closePreview, confirmCreate, jsonModal, openJsonWindow, jsonVerdict, jsonMain, fixJson, jsonView, jsonParsed,
     };
 };

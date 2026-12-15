@@ -48,7 +48,7 @@ def create_proposal(user, repo_url, branch, license, message, is_generic_source=
     """
     repo_url = _normalize_repo_url(repo_url)
     if not valider_repo_github(repo_url, is_generic_source=is_generic_source):
-        return None, "Please enter a valid repository URL."
+        return None, "Please enter a valid repository URL, with its owner and its name: https://github.com/owner/repository"
 
     branch = (branch or "").strip() or None
     license = (license or "").strip() or None

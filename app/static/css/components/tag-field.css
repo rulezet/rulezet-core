@@ -1,0 +1,12 @@
+/* TagField (components/TagField.js): the chosen tags, a click opens the tag browser */
+.tgf-box { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; min-height: var(--v2-field-h, 40px); padding: .3rem .5rem; border: 1px solid var(--border-color); border-radius: var(--v2-field-r, 9px); background: var(--card-bg-color); cursor: pointer; }
+.tgf-box:hover { border-color: #1d4ed8; }
+.tgf-box:focus-visible { outline: none; border-color: #1d4ed8; box-shadow: var(--v2-focus, 0 0 0 3px rgba(29, 78, 216, .14)); }
+.tgf-icon, .tgf-caret { color: var(--subtle-text-color); font-size: .8rem; }
+.tgf-icon { margin: 0 .15rem; }
+.tgf-caret { margin-left: auto; font-size: .7rem; }
+.tgf-tag { cursor: default; font-size: .76rem; }
+.tgf-tag .tag-right { display: inline-flex; align-items: center; gap: .25rem; }
+.tgf-x { padding: 0 0 0 .2rem; border: 0; background: none; color: inherit; font-size: .95rem; line-height: 1; opacity: .75; }
+.tgf-x:hover { opacity: 1; }
+.tgf-add { padding: 0 .2rem; font-size: .86rem; color: var(--subtle-text-color); }

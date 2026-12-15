@@ -20,6 +20,10 @@
  *                (author / editor + names). Static values: kind.values [{ value, label, icon, color }].
  *   modelValue   { <key>: [values] | 'value' | [min, max] | { mode, values } } — the applied filters
  *   filterContext query string of the other active filters: keeps the counts in step
+ *   tagsOnly     a tag picker (components/TagField.js): one kind, 'tags'; the first column lists where tags come
+ *                from (taxonomies, galaxies, manual, imported) instead of the filters
+ *   only         a picker for one other filter (platforms, malware: classification-picker.js): no filters column,
+ *                its groups first
  * Emits:
  *   apply(value) the new value, only when something changed
  *
@@ -187,6 +191,7 @@ function familyLook(n) {
     return n.icon ? { iconHtml: mapIcon(n.icon), color: brand } : { icon, color: brand }
 }
 
+const TAG_SOURCE_NAMES = { all: 'All tags', Taxonomy: 'Taxonomies', Galaxy: 'Galaxies', Manual: 'Manual tags', Imported: 'Imported tags' }
 const TAG_SOURCES = [['all', 'All'], ['Taxonomy', 'Taxonomy'], ['Galaxy', 'Galaxy'], ['Manual', 'Manual'], ['Imported', 'Imported']]
 const fmt = (n) => (n == null ? '' : Number(n).toLocaleString('en-US'))
 
@@ -199,6 +204,8 @@ export default {
         filterContext: { type: String, default: '' },
         userId: { type: Number, default: null },
         sourceRules: { type: String, default: '' },
+        tagsOnly: { type: Boolean, default: false },
+        only: { type: String, default: '' },
     },
     emits: ['apply'],
     data() {
@@ -243,10 +250,16 @@ export default {
         columns() {
             this.tick
             const cols = []
-            // 1. filters
+            // 1. filters — or, for a tag picker, where the tags come from
+            if (this.tagsOnly) {
+                cols.push({ key: 'sources', rows: TAG_SOURCES.map(([s, label]) => {
+                    const [icon, color] = s === 'all' ? ['fa-solid fa-layer-group', '#1d4ed8'] : SOURCE_LOOK[s]
+                    return { key: 's:' + s, type: 'source', s, label: TAG_SOURCE_NAMES[s] || label, icon, color, open: this.tagSource === s }
+                }) })
+            }
             const kq = !this.kind && this.q ? this.q.toLowerCase() : ''
             const kinds = kq ? this.kinds.filter(k => k.label.toLowerCase().includes(kq) || k.group.toLowerCase().includes(kq)) : this.kinds
-            cols.push({ key: 'kinds', rows: kinds.map(k => ({
+            if (!this.single) cols.push({ key: 'kinds', rows: kinds.map(k => ({
                 key: 'k:' + k.key, type: 'kind', kind: k, label: k.label, icon: k.icon, group: k.group,
                 open: k.key === this.kindKey, badge: this.countOf(k.key),
             })) })
@@ -266,7 +279,12 @@ export default {
                 return cols
             }
             if (d.groups) {
-                cols.push({ key: 'groups', rows: d.groups.map(g => ({
+                // a picker (only): a group with nothing under it is picked in one click, no column to open
+                const direct = g => this.only && g.values && g.values.length === 1
+                cols.push({ key: 'groups', rows: d.groups.map(g => direct(g) ? {
+                    key: 'v:' + g.values[0].value, type: 'value', v: g.values[0], label: g.label, title: g.label, icon: g.icon, color: g.color,
+                    count: g.count, on: this.isOn(k, g.values[0].value),
+                } : ({
                     key: 'g:' + g.id, type: 'group', g, label: g.label, icon: g.icon, iconHtml: g.iconHtml, color: g.color, logo: true,
                     count: g.count, open: g.id === this.groupId, badge: this.groupBadge(g),
                 })) })
@@ -299,8 +317,9 @@ export default {
         },
         changed() { return JSON.stringify(this.sel) !== JSON.stringify(this.modelValue) },
         crumbs() {
-            const out = [{ text: 'Filters', go: () => { this.kindKey = null; this.groupId = null; this.term = '' } }]
-            if (this.kind) out.push({ text: this.kind.label, go: () => { this.groupId = null; this.term = '' } })
+            const out = this.single ? [] : [{ text: 'Filters', go: () => { this.kindKey = null; this.groupId = null; this.term = '' } }]
+            if (this.tagsOnly) out.push({ text: 'Tags · ' + (TAG_SOURCE_NAMES[this.tagSource] || this.tagSource), go: () => { this.groupId = null; this.term = '' } })
+            else if (this.kind) out.push({ text: this.kind.label, go: () => { this.groupId = null; this.term = '' } })
             if (this.group && !this.q) out.push({ text: this.group.label, go: null })
             if (this.q) out.push({ text: 'Search “' + this.q + '”', go: null })
             return out
@@ -311,8 +330,11 @@ export default {
             return 'Search ' + this.kind.label.toLowerCase().replace(/…$/, '') + (this.group ? ' › ' + this.group.label : '') + '…'
         },
         tagSources() { return TAG_SOURCES },
+        single() { return this.tagsOnly || !!this.only },
     },
     watch: {
+        // a picker (tagsOnly / only): each pick goes to the field at once, no Apply
+        sel: { deep: true, handler(v) { if (this.isOpen && this.single && this.changed) this.$emit('apply', JSON.parse(JSON.stringify(v))) } },
         term(v) {
             this.active = { col: this.columns.length - 1, i: 0 }
             if (this.kind && this.kind.key === 'tags') this.searchTags(v.trim())
@@ -381,7 +403,14 @@ export default {
             this.isOpen = true
             this.place()
             // nothing is loaded until a filter is chosen (a chip opens the panel on its own filter)
-            if (kindKey) {
+            if (this.tagsOnly) {
+                this.openKind('tags', false)
+                this.active = { col: 0, i: Math.max(0, TAG_SOURCES.findIndex(s => s[0] === this.tagSource)) }
+            } else if (this.only) {
+                this.openKind(this.only, false)
+                this.active = { col: 0, i: 0 }
+                this.enterNext(0)
+            } else if (kindKey) {
                 this.openKind(kindKey, false)
                 if (groupId) this.$nextTick(() => this.openGroupById(groupId))
                 this.active = { col: 0, i: Math.max(0, this.kinds.findIndex(x => x.key === kindKey)) }
@@ -400,12 +429,17 @@ export default {
         },
         place() {
             const vw = document.documentElement.clientWidth
-            const width = Math.min(1040, vw - 24)
+            const width = Math.min(this.tagsOnly ? 860 : this.only ? 720 : 1040, vw - 24)
             let top = 80, left = 12
             if (this.anchor && this.anchor.getBoundingClientRect) {
                 const r = this.anchor.getBoundingClientRect()
                 top = r.bottom + 6
                 left = Math.max(12, Math.min(r.left, vw - width - 12))
+            }
+            // a tag picker low in the page: above its field when there is not room below
+            if (this.single && this.anchor && this.anchor.getBoundingClientRect) {
+                const r = this.anchor.getBoundingClientRect(), vh = window.innerHeight, h = Math.min(620, vh - 100)
+                if (vh - r.bottom - 18 < h) top = r.top - 6 - h >= 12 ? r.top - 6 - h : Math.max(12, vh - h - 12)
             }
             this.style = { top: top + 'px', left: left + 'px', width: width + 'px' }
         },
@@ -566,6 +600,7 @@ export default {
             // the row's place, taken before the change (the columns are rebuilt with new row objects)
             const i = Math.max(0, this.columns[ci].rows.findIndex(r => r.key === row.key))
             if (row.type === 'kind') this.openKind(row.kind.key, false)
+            else if (row.type === 'source') this.setTagSource(row.s)
             else if (row.type === 'group') this.openGroup(row.g, false)
             else if (row.type === 'more') { this.loadMore(); return }
             else if (row.type === 'value') this.pick(this.kind, row.v.value)
@@ -592,7 +627,7 @@ export default {
             const at = cols.indexOf(this.active.col)
             if (delta > 0) {
                 const row = this.currentRow()
-                if (row && (row.type === 'kind' || row.type === 'group')) {
+                if (row && (row.type === 'kind' || row.type === 'group' || row.type === 'source')) {
                     const at = this.active.col
                     this.act(row, at)
                     this.enterNext(at + 1)
@@ -613,8 +648,10 @@ export default {
         },
         currentRow() { return ((this.columns[this.active.col] || {}).rows || [])[this.active.i] },
         back() {
-            if (this.groupId) { const i = (this.columns[1].rows || []).findIndex(r => r.open); this.groupId = null; this.setActive(1, i); return true }
-            if (this.kindKey) { this.setActive(0, this.kinds.findIndex(k => k.key === this.kindKey)); return true }
+            const gc = this.only ? 0 : 1
+            if (this.groupId) { const i = (this.columns[gc].rows || []).findIndex(r => r.open); this.groupId = null; this.setActive(gc, i); return true }
+            if (this.only) return false
+            if (this.kindKey) { this.setActive(0, this.tagsOnly ? TAG_SOURCES.findIndex(s => s[0] === this.tagSource) : this.kinds.findIndex(k => k.key === this.kindKey)); return true }
             return false
         },
         onKeydown(e) {
@@ -641,7 +678,7 @@ export default {
                     {
                         const row = this.currentRow()
                         if (!row) return
-                        const wasOpener = row.type === 'kind' || row.type === 'group'
+                        const wasOpener = row.type === 'kind' || row.type === 'group' || row.type === 'source'
                         const at = this.active.col
                         this.act(row, at)
                         if (wasOpener) this.enterNext(at + 1)
@@ -661,7 +698,7 @@ export default {
             <i class="fa-solid fa-magnifying-glass"></i>
             <input ref="input" v-model="term" type="search" autocomplete="off" spellcheck="false"
                    :placeholder="placeholder" aria-label="Search">
-            <span v-if="kindKey && !term" class="rfb-hint"><kbd>⌫</kbd> back</span>
+            <span v-if="kindKey && !term && !single" class="rfb-hint"><kbd>⌫</kbd> back</span>
         </label>
         <nav class="rfb-crumbs" aria-label="Where you are">
             <template v-for="(c, i) in crumbs" :key="i">
@@ -675,7 +712,7 @@ export default {
     <div class="rfb-cols">
         <div v-for="(col, ci) in columns" :key="col.key" class="rfb-col" :class="'rfb-col--' + col.key">
             <!-- column head: tag source / author-editor switch -->
-            <div v-if="col.key === 'groups' && kind && kind.key === 'tags'" class="rfb-seg">
+            <div v-if="!tagsOnly && col.key === 'groups' && kind && kind.key === 'tags'" class="rfb-seg">
                 <button v-for="s in tagSources" :key="s[0]" type="button" tabindex="-1"
                         :class="{ on: tagSource === s[0] }" @click="setTagSource(s[0])">[[ s[1] ]]</button>
             </div>
@@ -728,7 +765,7 @@ export default {
                             </template>
                             <span v-if="row.badge" class="rfb-badge">[[ row.badge ]]</span>
                             <span v-else-if="row.count != null" class="rfb-count">[[ fmt(row.count) ]]</span>
-                            <i v-if="row.type === 'kind' || row.type === 'group'" class="fa-solid fa-chevron-right rfb-go"></i>
+                            <i v-if="row.type === 'kind' || row.type === 'group' || row.type === 'source'" class="fa-solid fa-chevron-right rfb-go"></i>
                         </button>
                     </template>
                 </div>
@@ -763,9 +800,10 @@ export default {
             </div>
             <button type="button" class="rfb-tray-clear" @click="clearAll">Clear all</button>
         </template>
-        <span v-else class="rfb-tray-empty"><i class="fa-solid fa-hand-pointer"></i> Pick values in the lists: they show here and apply when the panel closes.</span>
-        <span class="rfb-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> move · <kbd>↵</kbd> pick · <kbd>⌫</kbd> back · <kbd>Esc</kbd> apply</span>
-        <button type="button" class="btn btn-sm btn-primary rfb-apply" @click="close(true)">
+        <span v-else class="rfb-tray-empty"><i class="fa-solid fa-hand-pointer"></i> [[ single ? 'Pick in the lists: each one is added to the field at once.' : 'Pick values in the lists: they show here and apply when the panel closes.' ]]</span>
+        <span v-if="!single" class="rfb-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> move · <kbd>↵</kbd> pick · <kbd>⌫</kbd> back · <kbd>Esc</kbd> apply</span>
+        <button v-if="single" type="button" class="btn btn-sm btn-outline-secondary rfb-apply" @click="close(true)">Close</button>
+        <button v-else type="button" class="btn btn-sm btn-primary rfb-apply" @click="close(true)">
             [[ changed ? 'Apply' : 'Close' ]]
         </button>
     </div>

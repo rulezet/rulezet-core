@@ -110,12 +110,9 @@ textarea.form-control { min-height: 0; }
 /* ── v2 forms: flat sections, no framed boxes ──
    a form is a column of sections, each opened by the v2 section title (.v2-sec);
    steps (.cr-step) use the same title look: number + title on the grey line, blue underline. */
-.v2-create .cr-pane, .v2-create .cr-step, .v2-create .cr-step--last {
+.v2-create .cr-step, .v2-create .cr-step--last {
     border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: 0 !important; box-shadow: none !important;
 }
-.v2-create .cr-pane--side .v2-sec, .v2-create .cr-pane--rule .v2-sec { margin-bottom: 1rem; }
-.v2-create .cr-side-scroll { padding: 0 .25rem 1rem 0; }
-.v2-create .cr-side-foot { border-radius: 0; background: transparent; padding: .85rem 0 0; }
 .v2-create .cr-step { margin-bottom: 1.6rem; }
 .v2-create .cr-step-head { padding: 0 0 .4rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); align-items: flex-end; gap: .6rem; }
 .v2-create .cr-step-head h3 { font-size: 1.05rem; padding-bottom: .4rem; margin-bottom: calc(-.4rem - 1px); background: linear-gradient(#1d4ed8, #1d4ed8) left bottom / 2.2rem 3px no-repeat; display: inline-block; }
@@ -141,7 +138,6 @@ html[data-bs-theme="dark"] .v2-create .cr-step-head h3 { background-image: linea
 html .v2-page .v2cf input.v2cf-input:focus, html .v2-page .v2cf input.v2cf-input:focus-visible { outline: none !important; box-shadow: none !important; border: 0 !important; }
 /* inside a scrolling panel the menu stays in the flow (never clipped) */
 .clp--inline .clp__menu { position: static; margin-top: .3rem; max-height: 240px; overflow-y: auto; }
-.clp-section--open > .row > [class*="col-"] { flex: 0 0 100%; max-width: 100%; }
 
 
 /* ── one focus look for every field on v2 pages (inputs, selects, textareas, chip fields, editors) ──
@@ -162,3 +158,26 @@ html .v2-page .cb-hl, html .v2-page .license-input__option--hl, html .v2-page .c
     box-shadow: none !important; background: rgba(29, 78, 216, .07) !important; outline: none;
 }
 html .v2-page .bg-primary-subtle.border-primary { border-color: rgba(29, 78, 216, .35) !important; background: rgba(29, 78, 216, .05) !important; }
+
+/* VulnerabilityInput inline: the kind of identifier (CVE, GHSA…) at the start of the field, its list over the page */
+.vin-wrap { position: relative; }
+.vin-type { display: inline-flex; align-items: center; gap: .35rem; height: 28px; padding: 0 .5rem; border: 0; border-right: 1px solid var(--border-color); border-radius: 6px 0 0 6px; background: var(--light-bg-color); color: var(--text-color); font: 700 .74rem 'Space Mono', ui-monospace, monospace; }
+.vin-type > i:first-child { color: #dc2626; }
+.vin-caret { font-size: .55rem; opacity: .6; }
+.vin-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 1065; width: 260px; max-height: 300px; overflow-y: auto; padding: .3rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg-color); box-shadow: 0 12px 30px rgba(15, 23, 42, .16); }
+.vin-opt { display: flex; align-items: center; gap: .55rem; width: 100%; padding: .4rem .55rem; border: 0; border-radius: 7px; background: none; color: var(--text-color); font-size: .82rem; text-align: left; }
+.vin-opt:hover, .vin-opt:focus-visible { background: rgba(29, 78, 216, .07); outline: none; }
+.vin-opt i { width: 16px; color: #dc2626; text-align: center; }
+.vin-opt span { margin-left: auto; font: .72rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); }
+.v2chip-ico { font-size: .72rem; }
+.clp__ico { width: 16px; margin-right: .45rem; text-align: center; }
+
+/* chip fields that open a browser (ATT&CK, platforms, malware, tags): a placeholder, a Clear, the caret on the right */
+.v2cf[role="button"] { cursor: pointer; }
+.v2cf[role="button"]:hover { border-color: #1d4ed8; }
+.v2cf[role="button"]:focus-visible { outline: none; border-color: #1d4ed8; box-shadow: var(--v2-focus); }
+.v2cf-ph, .clp__ph { flex: 1 1 auto; padding: 0 .2rem; font-size: .86rem; color: var(--subtle-text-color); }
+.v2cf-clear { flex: none; margin-left: auto; padding: .1rem .45rem; border: 0; border-radius: 6px; background: none; color: var(--subtle-text-color); font-size: .74rem; font-weight: 600; }
+.v2cf-clear:hover { background: rgba(220, 38, 38, .08); color: #dc2626; }
+.v2cf-clear + .v2cf-caret, .v2cf-clear + .tgf-caret { margin-left: 0; }
+.tgf-box .v2cf-clear { margin-left: auto; }

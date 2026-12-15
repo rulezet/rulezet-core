@@ -15,12 +15,12 @@
     <div class="row g-3 mt-1">
         <div class="col-md-6">
             <classification-picker name="platforms_state" :initial='{{ (states.platforms or "") | tojson }}'
-                options-url="/rule/get_rules_platforms_usage" label="Platforms" icon="fa-desktop"
+                options-url="/rule/get_rules_platforms_usage" label="Platforms" icon="fa-desktop"{% if inline %} help="The systems and logs the rule works on (Windows, Linux:auditd, AWS…). Read from the rule; what you add here is kept as you set it."{% endif %}
                 placeholder="Windows, Linux:auditd, AWS…" {% if is_new %}:is-new="true"{% endif %}{% if live %} :key="'platforms' + classif.rule" :detected="classif.platforms.detected" @change="onClassif('platforms', $event)"{% endif %}{% if inline %} :inline="true"{% endif %}></classification-picker>
         </div>
         <div class="col-md-6">
             <classification-picker name="malware_state" :initial='{{ (states.malware or "") | tojson }}'
-                options-url="/rule/get_rules_malware_usage" label="Malware &amp; tools" icon="fa-virus"
+                options-url="/rule/get_rules_malware_usage" label="Malware &amp; tools" icon="fa-virus"{% if inline %} help="The malware or tools the rule detects (Ransomware:LockBit, Tool:Mimikatz…). Read from the rule; what you add here is kept as you set it."{% endif %}
                 placeholder="Ransomware:LockBit, Tool:Mimikatz…" {% if is_new %}:is-new="true"{% endif %}{% if live %} :key="'malware' + classif.rule" :detected="classif.malware.detected" @change="onClassif('malware', $event)"{% endif %}{% if inline %} :inline="true"{% endif %}></classification-picker>
         </div>
     </div>

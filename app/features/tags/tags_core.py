@@ -520,6 +520,31 @@ def usage_snapshot(usage: dict) -> list:
     return rows
 
 
+def all_tags_snapshot() -> list:
+    """Every tag (used or not), in the format of usage_snapshot, with its rule count: the tag picker of the
+    rule forms browses them by source / family like the tag filter of the rules list. Cached 5 minutes,
+    shared by every user (visibility is applied afterwards, _snapshot_visible)."""
+    from app import memory_cache
+    cached = memory_cache.get('all_tags_snapshot')
+    if cached is not None:
+        return cached
+    used = {t["id"]: t for t in _rule_tag_usage()}
+    rows = list(used.values())
+    for t in (Tag.query.with_entities(Tag.id, Tag.uuid, Tag.name, Tag.color, Tag.icon, Tag.source,
+                                      Tag.visibility, Tag.namespace, Tag.is_active, Tag.created_by)
+              .filter(~Tag.id.in_(list(used)) if used else db.true())):
+        rows.append({"id": t.id, "uuid": t.uuid, "name": t.name, "color": t.color, "icon": t.icon,
+                     "source": t.source, "visibility": t.visibility, "namespace": t.namespace or "",
+                     "is_active": bool(t.is_active), "created_by": t.created_by, "usage_count": 0})
+    memory_cache.set('all_tags_snapshot', rows, timeout=300)
+    return rows
+
+
+def _rule_tag_usage() -> list:
+    from app.features.rule.rule_core import tag_usage_snapshot
+    return tag_usage_snapshot({})
+
+
 def _snapshot_visible(rows) -> list:
     """Same visibility as the full tag-usage facets: admins see every active
     tag, a user public ones + their own private ones, a visitor public ones."""

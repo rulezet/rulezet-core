@@ -48,6 +48,14 @@ def techniques_usage():
     from sqlalchemy import func
     from app.features.rule import rule_core as RuleModel
 
+    if request.args.get('all'):
+        # every technique, with its rule count (0 for none): a picker on a rule form, not a filter
+        used = dict(db.session.query(RuleAttackAssociation.technique_id, func.count(func.distinct(RuleAttackAssociation.rule_id)))
+                    .join(Rule, Rule.id == RuleAttackAssociation.rule_id).filter(Rule.is_deleted == False)  # noqa: E712
+                    .group_by(RuleAttackAssociation.technique_id).all())
+        techs = AttackTechnique.query.with_entities(AttackTechnique.technique_id, AttackTechnique.name, AttackTechnique.tactic_keys).all()
+        return jsonify({'techniques': sorted(({'id': t.technique_id, 'name': t.name, 'tactic_keys': t.tactic_keys or [],
+                                               'count': used.get(t.technique_id, 0)} for t in techs), key=lambda x: (-x['count'], x['id']))})
     filters = RuleModel.parse_facet_filters(request.args, exclude=['attacks'])
     base_ids = RuleModel.filter_rules(**filters).order_by(None).with_entities(Rule.id).subquery()
 

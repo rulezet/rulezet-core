@@ -66,11 +66,11 @@ const LicenseInput = defineComponent({
 
         const filtered = computed(() => rankMatches(licenses.value, searchQuery.value));
 
-        // In a window (V2Window) the list floats over everything, fixed to the field: it neither moves the
+        // In a window (V2Window) or a scrolling panel the list floats over everything, fixed to the field: it neither moves the
         // window's content nor is cut by it. Above the field when there is no room below.
         const floating = ref(null);
         function place() {
-            const win = rootEl.value && rootEl.value.closest('.v2w');
+            const win = rootEl.value && rootEl.value.closest('.v2w, .cr-side-scroll');
             if (!win || !isDropdownOpen.value) { floating.value = null; return; }
             const field = (rootEl.value.querySelector('.license-input__group') || rootEl.value).getBoundingClientRect();
             const below = window.innerHeight - field.bottom - 16, above = field.top - 16, up = below < 200 && above > below;

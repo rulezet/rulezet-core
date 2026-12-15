@@ -235,6 +235,7 @@ def analyze(content: str, fmt: str = None, user=None, original_uuid: str = None,
     out['metadata'] = md
 
     try:
+        from sqlalchemy import func
         from app.features.rule.rule_core import rule_exists, get_rule, get_rule_by_content
         # the form's values win over the rule's (the user may have typed an original UUID)
         exists, rid = rule_exists({'original_uuid': (original_uuid if original_uuid is not None else md['original_uuid']) or '',
@@ -244,6 +245,12 @@ def analyze(content: str, fmt: str = None, user=None, original_uuid: str = None,
             exists, rid = bool(same_text), same_text.id if same_text else None
         if exists and rid:
             r = get_rule(rid)
+            if r is not None and out['format'] and (r.format or '').lower() != out['format'] and (r.to_string or '').strip() != content.strip():
+                # a bare number (sid:1, id:1) is an id of its format only: look for that id among the rules of this one
+                from app.core.db_class.rule import Rule
+                from app.features.rule.rule_core import _active
+                r = (_active().filter(Rule.original_uuid == r.original_uuid, func.lower(Rule.format) == out['format']).first()
+                     or get_rule_by_content(content.strip()))
             if r is not None and not getattr(r, 'is_deleted', False):
                 out['existing'] = {'id': r.id, 'title': r.title, **ownership(r, user)}
     except Exception:

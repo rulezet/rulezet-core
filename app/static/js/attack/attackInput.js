@@ -14,6 +14,7 @@
  * empty field goes back to the tactics, Escape closes, Tab moves on.
  */
 
+import RuleFilterBrowser from '/static/js/rule/ruleFilterBrowser.js';
 import { rankMatches, useListKeyboard, closeWhenFocusLeaves } from '/static/js/components/combobox-keys.js';
 
 const TACTIC_COLORS = {
@@ -77,6 +78,7 @@ function chipStyle(tacticKeys) {
 
 const AttackInput = {
     name: 'AttackInput',
+    components: { 'rule-filter-browser': RuleFilterBrowser },
     props: {
         modelValue: { type: Array,  default: () => [] },
         label:      { type: String, default: 'ATT&CK Techniques' },
@@ -226,7 +228,27 @@ const AttackInput = {
             });
         });
 
+        // inline (v2): the column browser of the rules list filters — tactics, then techniques — over every technique
+        const ALL = '/attack/techniques/usage?all=1';
+        const browseKinds = [{ key: 'attacks', group: '', label: 'ATT&CK techniques', icon: 'fa-solid fa-crosshairs', type: 'list', endpoint: ALL }];
+        const browseValue = computed(() => ({ attacks: props.modelValue.map(t => t.technique_id || t.id) }));
+        const box = ref(null), browser = ref(null);
+        let every = null;
+        function browse() { browser.value.open(box.value, 'attacks'); }
+        let seq = 0;
+        async function onBrowse(v) {
+            const my = ++seq;
+            const ids = (v && v.attacks) || [];
+            every = every || fetch(ALL).then(r => r.json()).then(d => d.techniques || []).catch(() => { every = null; return []; });
+            const known = new Map((await every).map(t => [t.id, { technique_id: t.id, name: t.name, tactic_keys: t.tactic_keys || [] }]));
+            if (my !== seq) return;
+            props.modelValue.forEach(t => known.set(t.technique_id || t.id, t));
+            emit('update:modelValue', ids.map(id => known.get(id)).filter(Boolean));
+        }
+        function clearAll() { emit('update:modelValue', []); }
+
         return {
+            browseKinds, browseValue, box, browser, browse, onBrowse, clearAll,
             searchQuery, allTechniques, isLoading, isDropdownOpen, activeTactic, saving,
             tacticMap, tacticList, searchResults, listEl, active: keys.active,
             onInputKeydown, openDropdown, onFocusOut,
@@ -238,18 +260,17 @@ const AttackInput = {
     template: `
 <div class="attack-input-container text-start position-relative" @focusout="onFocusOut">
     <label v-if="inline" class="form-label-styled">[[ label ]]</label>
-    <div v-if="inline" class="v2cf" :class="{ 'is-open': isDropdownOpen }" @click="$refs.ain && $refs.ain.focus()">
+    <div v-if="inline" ref="box" class="v2cf" role="button" tabindex="0" aria-label="Choose ATT&amp;CK techniques" @click="browse" @keydown.enter.prevent="browse" @keydown.space.prevent="browse">
         <i class="fa-solid fa-crosshairs v2cf-icon"></i>
-        <span v-for="t in modelValue" :key="t.technique_id || t.id" class="v2chip v2chip--mono" :style="{ '--chip': TACTIC_COLORS[(t.tactic_keys || [])[0]] || '#e67e22' }" :title="t.name">
+        <span v-for="t in modelValue" :key="t.technique_id || t.id" class="v2chip v2chip--mono" :style="{ '--chip': TACTIC_COLORS[(t.tactic_keys || [])[0]] || '#e67e22' }" :title="t.name" @click.stop>
             <span class="v2chip-dot"></span>[[ t.technique_id || t.id ]]<span class="v2chip-sub">[[ t.name ]]</span>
-            <button type="button" class="v2chip-x" aria-label="Remove" :disabled="saving === (t.technique_id || t.id)"
-                @click.stop="toggleTechnique({ id: t.technique_id || t.id, name: t.name, tactic_keys: t.tactic_keys })">×</button>
+            <button type="button" class="v2chip-x" aria-label="Remove" @click.stop="$emit('update:modelValue', modelValue.filter(x => (x.technique_id || x.id) !== (t.technique_id || t.id)))">×</button>
         </span>
-        <input ref="ain" type="text" v-model="searchQuery" class="v2cf-input" :placeholder="modelValue.length ? 'Add…' : 'T1059, PowerShell… or browse'"
-            role="combobox" aria-autocomplete="list" :aria-expanded="isDropdownOpen ? 'true' : 'false'"
-            @focus="openDropdown" @click="openDropdown" @input="isDropdownOpen = true" @keydown="onInputKeydown">
-        <button type="button" class="v2cf-caret" @click.stop="toggleDropdown"><i class="fas fa-chevron-down" :class="{ 'is-up': isDropdownOpen }"></i></button>
+        <span class="v2cf-ph">[[ modelValue.length ? 'Add…' : 'Choose: by tactic, or search T1059, PowerShell…' ]]</span>
+        <button v-if="modelValue.length" type="button" class="v2cf-clear" title="Remove them all" @click.stop="clearAll">Clear</button>
+        <i class="fas fa-chevron-down v2cf-caret"></i>
     </div>
+    <rule-filter-browser v-if="inline" ref="browser" :kinds="browseKinds" :model-value="browseValue" only="attacks" @apply="onBrowse"></rule-filter-browser>
     <label v-if="!inline" class="form-label fw-bold text-muted small text-uppercase">[[ label ]]</label>
 
     <!-- ── Input bar ────────────────────────────────────────────────────── -->
