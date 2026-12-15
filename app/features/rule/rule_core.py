@@ -4158,7 +4158,12 @@ def get_optimized_github_data(page: int = 1, search: str = None, search_field: s
     return github_data, pagination.total, pagination.pages
 
 
-def get_github_authors_usage(search_query: str = None):
+def _visible_repos(query, include_private: bool):
+    """Private sources are for admins and git managers: never a trace of them in the menus and counts of others."""
+    return query if include_private else query.filter(GithubRepo.is_private.is_(False))
+
+
+def get_github_authors_usage(search_query: str = None, include_private: bool = False):
     """Distinct GitHub repo owners with rule counts, summed straight off
     GithubRepo (author + rule_count are already tracked there — see
     github_repo_core.py) instead of a live regex-extract scan over Rule —
@@ -4167,6 +4172,7 @@ def get_github_authors_usage(search_query: str = None):
         db.session.query(GithubRepo.author.label('author'), func.sum(GithubRepo.rule_count).label('count'))
         .filter(GithubRepo.author.isnot(None))
     )
+    query = _visible_repos(query, include_private)
     if search_query:
         query = query.filter(GithubRepo.author.ilike(f'%{search_query}%'))
 
@@ -4196,7 +4202,7 @@ def get_github_editors_usage(search_query: str = None):
     return [{"name": r.name, "count": r.count} for r in rows]
 
 
-def get_github_licenses_usage():
+def get_github_licenses_usage(include_private: bool = False):
     """Distinct licenses in use across GitHub-sourced rules, with counts —
     summed from GithubRepo.license_counts (already tracked per repo)
     instead of a live scan over Rule. Feeds the License filter on the
@@ -4204,17 +4210,17 @@ def get_github_licenses_usage():
     summing its per-repo license_counts dicts in Python is cheap and
     avoids a DB-side JSON-unnest just for this."""
     totals = {}
-    for (license_counts,) in db.session.query(GithubRepo.license_counts).all():
+    for (license_counts,) in _visible_repos(db.session.query(GithubRepo.license_counts), include_private).all():
         for name, count in (license_counts or {}).items():
             totals[name] = totals.get(name, 0) + count
     return [{"name": name, "count": count}
             for name, count in sorted(totals.items(), key=lambda kv: kv[1], reverse=True)]
 
 
-def get_github_providers_usage():
+def get_github_providers_usage(include_private: bool = False):
     """[{name, label, icon, count}] — repositories per git host type."""
     from app.features.rule.rule_format.utils_format.git_provider import PROVIDER_LABELS, PROVIDER_ICONS
-    rows = (db.session.query(GithubRepo.git_provider, func.count(GithubRepo.id))
+    rows = (_visible_repos(db.session.query(GithubRepo.git_provider, func.count(GithubRepo.id)), include_private)
             .group_by(GithubRepo.git_provider).all())
     return [{"name": p, "label": PROVIDER_LABELS.get(p, p), "icon": PROVIDER_ICONS.get(p), "count": c}
             for p, c in sorted(rows, key=lambda r: -r[1]) if p]

@@ -437,6 +437,30 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         setTimeout(() => document.querySelector('#json-form textarea.se-ta--code')?.focus({ preventScroll: true }), 80);
     }
 
+    // a repository link: Git managers get the short window (branch, license, start), "More options" opens the
+    // section; everybody else proposes it, in the section
+    const gitWin = ref(false);
+    const canImportGit = (window.__rzCreateTabs || []).includes('zip');
+    function openGit(link) {
+        if (state.url.value !== link) {
+            state.branch.value = '';
+            state.url.value = link;                  // its branches are read on change, a moment later
+            gitReading.value = true;
+            clearTimeout(gitTimer);
+            gitTimer = setTimeout(() => { if (!state.branchesLoading.value) gitReading.value = false; }, 2500);     // a host that gives none
+        }
+        state.importError.value = '';
+        if (!canImportGit) { openMode('github'); return; }
+        gitWin.value = true;
+        focusMain();
+    }
+    const gitReading = ref(false);
+    let gitTimer = null;
+    watch(state.branchesLoading, on => { gitReading.value = on; });
+    watch(gitReading, on => { if (!on && gitWin.value) focusMain(); });
+    function closeGit() { if (!state.is_loading.value) gitWin.value = false; }
+    function moreGit() { gitWin.value = false; openMode('github'); }
+
     // a file or a .zip (admins / Git managers): a window for its license, then the import of rule files,
     // in the background, followed on its live page. Its content is never put in the form…
     const fileWin = ref(null);
@@ -472,7 +496,7 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
         if (r.kind === 'refused') { create_message(r.reason, 'warning'); return; }
         keepRest('');                                // the box was read, or emptied: nothing waits any more
         if (r.kind === 'cleared') return;
-        if (r.kind === 'git') { state.url.value = r.url; openMode('github'); return; }
+        if (r.kind === 'git') { openGit(r.url); return; }
         if (r.kind === 'file') { fileWin.value = { file: r.file, name: r.name, sending: false, error: '' }; focusMain(); return; }
         if (r.kind === 'rules') { paste.value = r.paste; return; }
         if (r.kind === 'json') { state.jsonContent.value = r.text; openJsonWindow(); return; }
@@ -511,6 +535,6 @@ window.__rzCreateExtend = ({ ref, computed, watch, onMounted, create_message, st
 
     return {
         f, touch, analysis, analyzing, analyzeFailed, formatPicked, pickFormat, autoFormat, found, syncing, syncFromRule,
-        missing, stepDone, canCreate, submitting, onSubmit, openMode, licenseAsked, titleAsked, routeDrop, dropFormats, keeping, canKeep, keepInvalid, paste, boxText, dropBox, editorSeed, pasteEditors, closePaste, fixPasted, classif, onClassif, classifShown, pvMore, pvRead, fileWin, sendFile, sameFormat, changeExisting, typeTitle, titleState, claiming, verdict, verdictMain, errorLine, errorLines, preview, closePreview, confirmCreate, jsonModal, openJsonWindow, jsonVerdict, jsonMain, fixJson, jsonView, jsonParsed,
+        missing, stepDone, canCreate, submitting, onSubmit, openMode, licenseAsked, titleAsked, routeDrop, dropFormats, gitWin, gitReading, closeGit, moreGit, keeping, canKeep, keepInvalid, paste, boxText, dropBox, editorSeed, pasteEditors, closePaste, fixPasted, classif, onClassif, classifShown, pvMore, pvRead, fileWin, sendFile, sameFormat, changeExisting, typeTitle, titleState, claiming, verdict, verdictMain, errorLine, errorLines, preview, closePreview, confirmCreate, jsonModal, openJsonWindow, jsonVerdict, jsonMain, fixJson, jsonView, jsonParsed,
     };
 };

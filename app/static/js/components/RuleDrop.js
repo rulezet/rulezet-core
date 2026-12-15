@@ -62,7 +62,7 @@ export default {
             if (!k) return;
             const started = Date.now();
             const wait = async () => { const left = MIN_LOADING_MS - (Date.now() - started); if (left > 0) await new Promise(r => setTimeout(r, left)); };
-            if (k === 'git') { loading.value = props.canFiles ? 'A Git repository, opening the import…' : 'A Git repository, opening your proposal…'; await wait(); loading.value = ''; emit('route', { kind: 'git', url: t.trim() }); return; }
+            if (k === 'git') { if (!props.canFiles) { loading.value = 'A Git repository, opening your proposal…'; await wait(); loading.value = ''; } emit('route', { kind: 'git', url: t.trim() }); return; }
             if (k === 'json') { loading.value = 'Reading the JSON…'; await wait(); loading.value = ''; emit('route', { kind: 'json', text: t }); return; }
             const steps = ['Checking the format…', 'Validating…', 'Looking for duplicates…'];
             let step = 0; loading.value = steps[0];

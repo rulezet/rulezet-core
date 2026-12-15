@@ -2,11 +2,11 @@
  * GitRepoList.js — the Git sources list of Rulezet v2 (/rule/github/list_github_url), in the look of
  * the rule and bundle indexes: cards (rail with the owner's picture, host, rule count, stars) or a
  * table, the details read from each host (description, topics, language, last push — stored on
- * GithubRepo by github_repo_meta.py), filter menus (components/FilterMenu.js), selection + export.
+ * GithubRepo by github_repo_meta.py), filter menus (components/FilterMenu.js).
  *
  * Same data and actions as the classic githubSelectionTable.js (which the classic page keeps):
- * GET /rule/get_url_github (one row per branch for a repo imported from several branches), export
- * through GithubActionModal, check for updates, report, organisation badge, delete — the last ones
+ * GET /rule/get_url_github (one row per branch for a repo imported from several branches),
+ * check for updates, report, organisation badge, delete — the last ones
  * for admins / git managers (`canManage`), who also get "Refresh details", "Resync" and
  * "Backfill branches" in the toolbar menu.
  *
@@ -16,7 +16,6 @@ import CopyButton from '/static/js/components/CopyButton.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js';
 import FormatChip, { formatLook } from '/static/js/rule/formatChip.js';
 import FilterMenu from '/static/js/components/FilterMenu.js';
-import GithubActionModal from '/static/js/rule/github/githubActionModal.js';
 import IssueReport, { openIssueReport } from '/static/js/components/issue-report.js';
 import { loadOrgBadge } from '/static/js/rule/github/orgBadge.js';
 import { repoTreeUrl, gitProviderIcon, gitProviderLabel } from '/static/js/components/git-links.js';
@@ -33,6 +32,11 @@ const SORTS = [
     { value: 'pushed_at:desc', label: 'Recently pushed' }, { value: 'quality_score:desc', label: 'Best quality' },
     { value: 'cve_count:desc', label: 'Most CVEs' }, { value: 'url:asc', label: 'Name (A→Z)' },
 ];
+// the two orders used most, as buttons beside the filters
+const QUICK_SORTS = [
+    { value: 'rule_count:desc', label: 'Most rules', icon: 'fas fa-shield-halved', title: 'The repositories that bring the most rules first' },
+    { value: 'stars:desc', label: 'Most stars', icon: 'fas fa-star', title: 'The most starred on their host first (those without known stars come last)' },
+];
 const VIEW_KEY = 'rz_v2_git_view';
 const PER_KEY = 'rz_v2_git_per_page';
 const PER_PAGE = [{ value: '24', label: '24 per page' }, { value: '48', label: '48 per page' }, { value: '96', label: '96 per page' }];
@@ -46,7 +50,7 @@ export default {
     name: 'GitRepoList',
     components: {
         'pagination-component': PaginationComponent, 'format-chip': FormatChip, 'copy-button': CopyButton, 'filter-menu': FilterMenu,
-        'github-action-modal': GithubActionModal, 'issue-report': IssueReport,
+        'issue-report': IssueReport,
     },
     props: {
         csrfToken: { type: String, required: true },
@@ -66,7 +70,11 @@ export default {
         // ── filters ──
         const search = ref(url0.get('search') || '');
         const f = reactive({ fav: url0.get('scope') === 'favorites', format: url0.get('format') || '', provider: '', license: '', author: '', quality: '', circl: false, conflicts: false, priv: false });
-        const sort = ref(url0.get('sort') ? `${url0.get('sort')}:${url0.get('dir') || 'asc'}` : 'rule_count:desc');
+        // the order: the one of the Sort menu (always one), unless a quick button is on; off again, the menu's is back
+        const menuSort = ref(url0.get('sort') ? `${url0.get('sort')}:${url0.get('dir') || 'asc'}` : 'rule_count:desc');
+        const quick = ref('');
+        const sort = computed(() => quick.value || menuSort.value);
+        function setSort(v) { quick.value = ''; menuSort.value = v || 'rule_count:desc'; }
         const sortLabel = computed(() => (SORTS.find(s => s.value === sort.value) || { label: 'Custom' }).label);
 
         const opts = reactive({ formats: [], providers: [], licenses: [] });
@@ -156,25 +164,6 @@ export default {
             if (days < 365) return `${Math.floor(days / 30)} mo ago`; return `${Math.floor(days / 365)} y ago`;
         }
 
-        // ── selection + export ──
-        const selected = reactive(new Map());
-        const allMode = ref(false);
-        const excluded = reactive(new Map());
-        const isSelected = r => allMode.value ? !excluded.has(rowKey(r)) : selected.has(rowKey(r));
-        function toggle(r) {
-            const k = rowKey(r), v = { url: r.url, branch: r.branch || null };
-            if (allMode.value) excluded.has(k) ? excluded.delete(k) : excluded.set(k, v);
-            else selected.has(k) ? selected.delete(k) : selected.set(k, v);
-        }
-        const selectedCount = computed(() => allMode.value ? Math.max(total.value - excluded.size, 0) : selected.size);
-        const pageAllSelected = computed(() => items.value.length > 0 && items.value.every(isSelected));
-        function togglePage() { const on = !pageAllSelected.value; items.value.forEach(r => { if (isSelected(r) !== on) toggle(r); }); }
-        function clearSelection() { allMode.value = false; selected.clear(); excluded.clear(); }
-        const exportPayload = computed(() => ({
-            mode: allMode.value ? 'all' : 'partial', search_query: search.value.trim(), search_field: 'url', format_filter: f.format,
-            selected_ids: [...selected.values()], excluded_ids: [...excluded.values()],
-        }));
-        function openExport() { bootstrap.Modal.getOrCreateInstance(document.getElementById('gitRepoExportModal')).show(); }
 
         // ── actions ──
         const post = (u, body) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': props.csrfToken }, body: JSON.stringify(body || {}) });
@@ -305,10 +294,9 @@ export default {
         onMounted(() => { loadFavs(); loadOrgBadge().then(o => Object.assign(org, o)); loadOptions(); fetchPage(1); });
 
         return {
-            items, loading, loaded, page, totalPages, total, view, search, f, sort, sortLabel, opts, loadAuthors,
-            QUALITY, SORTS, PER_PAGE, perPage, moreOptions, moreValue, setMore, chips, removeChip, clearFilters, fetchPage,
+            items, loading, loaded, page, totalPages, total, view, search, f, sort, quick, setSort, sortLabel, opts, loadAuthors,
+            QUALITY, SORTS, QUICK_SORTS, PER_PAGE, perPage, moreOptions, moreValue, setMore, chips, removeChip, clearFilters, fetchPage,
             rowKey, repoName, providerIcon, providerLabel, treeUrl, detailUrl, sortedFormats, compact, relDate, qualityBand,
-            isSelected, toggle, selectedCount, pageAllSelected, togglePage, clearSelection, allMode, exportPayload, openExport,
             refreshDetails, resync, backfill, computeQuality, ed, openEdit, setPrivate, touch, favs, favSet, toggleFav, alertUrl, pickFile, dropAvatar, saveEdit, checkUpdates, setBadge, removeRepo, report, org,
         };
     },
@@ -316,6 +304,8 @@ export default {
 <div class="grl">
     <issue-report></issue-report>
 
+    <!-- stays under the top bar while scrolling, as on the rule list -->
+    <div class="grl-sticky" :class="{ 'is-table': view === 'table' }">
     <!-- search + view + tools -->
     <div class="grl-toolbar">
         <div class="grl-seg" role="group" aria-label="Which repositories">
@@ -354,12 +344,12 @@ export default {
 
     <!-- count + filter menus -->
     <div class="grl-head" :class="{ 'is-table': view === 'table' }">
-        <label v-if="canManage" class="grl-check grl-check--page" title="Select the page"><input type="checkbox" :checked="pageAllSelected" @change="togglePage" /></label>
         <span v-if="!loaded" class="grl-count">Loading…</span>
         <span v-else class="grl-count"><b>{{ total.toLocaleString() }}</b> repositor{{ total === 1 ? 'y' : 'ies' }}</span>
         <div class="lt-menus">
             <button type="button" class="grl-org-btn" :class="{ 'is-on': f.circl }" @click="setMore(f.circl ? '' : 'circl')" :aria-pressed="f.circl" :title="'Only ' + org.label + ' repositories'">
                 <img v-if="org.logoUrl" :src="org.logoUrl" alt="" />{{ org.label }}</button>
+            <button v-for="q in QUICK_SORTS" :key="q.value" type="button" class="grl-org-btn grl-quick" :class="{ 'is-on': quick === q.value }" :aria-pressed="quick === q.value" :title="q.title" @click="quick = quick === q.value ? '' : q.value"><i :class="q.icon"></i>{{ q.label }}</button>
             <filter-menu label="Format" v-model="f.format" :options="opts.formats" searchable placeholder="Filter formats" align="start"></filter-menu>
             <filter-menu label="Host" v-model="f.provider" :options="opts.providers"></filter-menu>
             <filter-menu label="Owner" v-model="f.author" :load="loadAuthors" placeholder="Filter owners"></filter-menu>
@@ -367,15 +357,11 @@ export default {
             <filter-menu label="Quality" v-model="f.quality" :options="QUALITY"></filter-menu>
             <filter-menu label="Only" :model-value="moreValue" @update:model-value="setMore" :options="moreOptions" title="Show only"></filter-menu>
             <filter-menu :label="perPage + ' / page'" title="Per page" :model-value="perPage" @update:model-value="v => perPage = v || '24'" :options="PER_PAGE"></filter-menu>
-            <filter-menu :label="'Sort: ' + sortLabel" title="Sort by" :model-value="sort" @update:model-value="v => sort = v || 'rule_count:desc'" :options="SORTS"></filter-menu>
+            <filter-menu :label="'Sort: ' + sortLabel" title="Sort by" :model-value="sort" @update:model-value="setSort" :options="SORTS"></filter-menu>
         </div>
     </div>
-
-    <div v-if="canManage && (allMode || (pageAllSelected && total > items.length && !allMode))" class="grl-allbar">
-        <template v-if="!allMode">The {{ items.length }} repositories of this page are selected.
-            <button type="button" @click="allMode = true">Select all {{ total.toLocaleString() }}</button></template>
-        <template v-else>All {{ selectedCount.toLocaleString() }} repositories are selected. <button type="button" @click="clearSelection">Clear</button></template>
     </div>
+
 
     <!-- skeleton -->
     <div v-if="!loaded && view === 'card'" class="grl-cards" aria-busy="true" aria-label="Loading">
@@ -387,10 +373,9 @@ export default {
     </div>
     <div v-else-if="!loaded" class="grl-table-wrap" aria-busy="true" aria-label="Loading">
         <table class="grl-table grl-table--sk">
-            <thead><tr><th v-if="canManage" class="w-check"></th><th>Repository</th><th>Host</th><th>Description</th><th>Formats</th>
+            <thead><tr><th>Repository</th><th>Host</th><th>Description</th><th>Formats</th>
                 <th class="num">Rules</th><th class="num">CVE</th><th class="num">Stars</th><th>Quality</th><th>Pushed</th><th>Imported</th><th>Updated</th><th class="w-act"></th></tr></thead>
             <tbody><tr v-for="i in 20" :key="i">
-                <td v-if="canManage" class="w-check"><span class="sk sk-box"></span></td>
                 <td><div class="grt-repo"><span class="sk sk-av"></span><span class="sk sk-w"></span></div></td>
                 <td><span class="sk sk-xs"></span></td><td><span class="sk sk-wide"></span></td><td><span class="sk sk-chip"></span></td>
                 <td v-for="c in 7" :key="c"><span class="sk sk-xs"></span></td><td class="w-act"><span class="sk sk-box"></span></td>
@@ -407,7 +392,7 @@ export default {
 
     <!-- ══ cards ══ -->
     <div v-else-if="view === 'card'" class="grl-cards" :class="{ 'is-loading': loading }">
-        <article v-for="r in items" :key="rowKey(r)" class="grc" :class="{ 'is-selected': isSelected(r), 'is-archived': r.archived, 'is-selectable': canManage }" @click="canManage && toggle(r)">
+        <article v-for="r in items" :key="rowKey(r)" class="grc" :class="{ 'is-archived': r.archived }">
             <aside class="grc-rail">
                 <span class="grc-avatar" :class="{ 'is-empty': !r.avatar_url }">
                     <img v-if="r.avatar_url" :src="r.avatar_url" alt="" loading="lazy" />
@@ -432,11 +417,8 @@ export default {
             </aside>
             <div class="grc-body">
                 <div class="grc-actions" @click.stop>
-                    <label v-if="canManage" class="grc-sq grc-sel" :class="{ 'is-on': isSelected(r) }" title="Select"><input type="checkbox" :checked="isSelected(r)" @change="toggle(r)" /><i class="fas fa-check"></i></label>
                     <button type="button" class="grc-sq grc-fav" :class="{ 'is-on': favSet.has(r.url) }" @click="toggleFav(r)"
                             :title="favSet.has(r.url) ? 'Remove from your favourites' : 'Add to your favourites'"><i :class="favSet.has(r.url) ? 'fas fa-star' : 'fa-regular fa-star'"></i></button>
-                    <copy-button class="grc-sq" :text="r.url" title="Copy the repository link" said="Repository link copied."></copy-button>
-                    <button v-if="isAdmin" type="button" class="grc-sq" @click="openEdit(r)" title="Edit the details (admins)"><i class="fas fa-pen"></i></button>
                     <a class="grc-sq" :href="treeUrl(r)" target="_blank" rel="noopener" :title="'Open on ' + providerLabel(r)"><i class="fas fa-arrow-up-right-from-square"></i></a>
                     <div class="dropdown">
                         <button class="grc-sq" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
@@ -463,7 +445,7 @@ export default {
                     </div>
                 </div>
                 <h3 class="grc-title">
-                    <span v-if="repoName(r).owner" class="grc-owner">{{ repoName(r).owner }}/</span><a :href="detailUrl(r)" @click.stop>{{ repoName(r).name }}</a>
+                    <span v-if="repoName(r).owner" class="grc-owner">{{ repoName(r).owner }}/</span><a :href="detailUrl(r)" @click.stop>{{ repoName(r).name }}</a><copy-button class="grc-copy" :text="r.url" title="Copy the repository link" said="Repository link copied."></copy-button>
                 </h3>
                 <div class="grc-sub">
                     <span v-if="r.branch" class="grc-branch" title="Branch"><i class="fas fa-code-branch"></i>{{ r.branch }}</span>
@@ -504,16 +486,14 @@ export default {
     <div v-else class="grl-table-wrap" :class="{ 'is-loading': loading }">
         <table class="grl-table">
             <thead><tr>
-                <th v-if="canManage" class="w-check"></th><th>Repository</th><th>Host</th><th>Description</th><th>Formats</th>
+                <th>Repository</th><th>Host</th><th>Description</th><th>Formats</th>
                 <th class="num">Rules</th><th class="num">CVE</th><th class="num">Stars</th><th>Quality</th><th>Pushed</th><th>Imported</th><th>Updated</th><th class="w-act"></th>
             </tr></thead>
             <tbody>
-                <tr v-for="r in items" :key="rowKey(r)" :class="{ 'is-selected': isSelected(r) }">
-                    <td v-if="canManage" class="w-check"><input type="checkbox" class="grl-cb" :checked="isSelected(r)" @change="toggle(r)" /></td>
+                <tr v-for="r in items" :key="rowKey(r)">
                     <td><div class="grt-repo">
                         <span class="grt-avatar"><img v-if="r.avatar_url" :src="r.avatar_url" alt="" loading="lazy" /><i v-else :class="providerIcon(r)"></i></span>
-                        <span class="grt-names"><a :href="detailUrl(r)">{{ repoName(r).name }}<i v-if="r.is_private" class="fas fa-lock grt-lock" title="Private — admins and git managers only"></i></a><small>{{ repoName(r).owner }}<template v-if="r.branch"> · <i class="fas fa-code-branch"></i>{{ r.branch }}</template></small></span>
-                        <copy-button class="grc-sq grt-copy" :text="r.url" title="Copy the repository link" said="Repository link copied."></copy-button>
+                        <span class="grt-names"><span class="grt-name"><a :href="detailUrl(r)">{{ repoName(r).name }}<i v-if="r.is_private" class="fas fa-lock grt-lock" title="Private — admins and git managers only"></i></a><copy-button class="grc-copy" :text="r.url" title="Copy the repository link" said="Repository link copied."></copy-button></span><small>{{ repoName(r).owner }}<template v-if="r.branch"> · <i class="fas fa-code-branch"></i>{{ r.branch }}</template></small></span>
                     </div></td>
                     <td class="grt-host"><i :class="providerIcon(r)"></i>{{ providerLabel(r) }}</td>
                     <td class="grt-desc"><span>{{ r.description || '—' }}</span></td>
@@ -552,13 +532,6 @@ export default {
 
     <pagination-component v-if="loaded && totalPages > 1" :current-page="page" :total-pages="totalPages" @change-page="fetchPage"></pagination-component>
 
-    <!-- selection bar -->
-    <div v-if="canManage && selectedCount > 0" class="grl-bar" role="region" aria-label="Selected repositories">
-        <span class="grl-bar-count"><b>{{ selectedCount.toLocaleString() }}</b> selected</span>
-        <button type="button" class="grl-bar-btn grl-bar-btn--main" @click="openExport"><i class="fas fa-file-export"></i>Export rules</button>
-        <button v-if="canManage && !allMode" type="button" class="grl-bar-btn" @click="refreshDetails(exportPayload.selected_ids.map(x => x.url))"><i class="fas fa-id-card"></i>Refresh details</button>
-        <button type="button" class="grl-bar-clear" @click="clearSelection"><i class="fas fa-xmark"></i>Clear</button>
-    </div>
 
     <div v-if="isAdmin" class="modal fade grl-edit" id="gitRepoEditModal" tabindex="-1" aria-labelledby="gitRepoEditTitle" aria-hidden="true">
       <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
@@ -616,9 +589,5 @@ export default {
       </div></div>
     </div>
 
-    <github-action-modal v-if="canManage" modal-id="gitRepoExportModal" title="Export the rules of these repositories" icon="fa-file-export"
-        variant="primary" confirm-text="Start export" :selected-count="selectedCount" action-type="export"
-        :payload="exportPayload" endpoint="/rule/bulk_action_github" :csrf-token="csrfToken" @success="clearSelection">
-    </github-action-modal>
 </div>`,
 };

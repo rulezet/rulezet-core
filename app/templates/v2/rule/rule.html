@@ -424,6 +424,32 @@
     </v2-window>
 
 {% if is_git %}
+    <!-- a repository link: branch and license, then the import; everything else is in the Git section -->
+    <v2-window v-if="gitWin" :kind="branchesError || importError ? 'bad' : 'todo'" icon="fa-cloud-arrow-down" :width="620" title="Import this repository"
+        text="Every rule file is read. The valid rules are added, the others go to Invalid rules. You follow it live on the next page." @close="closeGit">
+        <div class="cr-git-url"><i class="fab fa-git-alt"></i><span>[[ url ]]</span></div>
+        <div v-if="branchesError" class="cr-alert cr-alert--error" role="alert"><i class="fas fa-triangle-exclamation"></i><div><b>Rulezet cannot read this repository.</b> [[ branchesError ]] A private one needs a token for its host (<a href="/rule/github/settings">Git tokens &amp; hosts</a>).</div></div>
+        <div v-else class="row g-3 v2-form cr-git-form">
+            <div class="col-sm-6">
+                <label class="form-label-styled" for="git-win-branch">Branch<span class="opt-badge">optional</span></label>
+                <span v-if="gitReading" class="v2-sk" style="--h:48px;--r:9px" aria-label="Reading the branches"></span>
+                <select v-else-if="availableBranches.length" id="git-win-branch" class="form-select" v-model="branch">
+                    <option value="">Default branch</option>
+                    <option v-for="b in availableBranches" :key="b" :value="b">[[ b ]]</option>
+                </select>
+                <input v-else type="text" id="git-win-branch" class="form-control" v-model="branch" placeholder="Empty: the default branch">
+            </div>
+            <div class="col-sm-6"><license-input v-model="selectedLicense" label="License" placeholder="Search a license…"></license-input></div>
+            <div class="col-12 cr-hint mt-2">The license is for the rules that do not state one. Without it they are marked “Unknown”.</div>
+        </div>
+        <div v-if="importError" class="cr-alert cr-alert--error mt-3 mb-0" role="alert"><i class="fas fa-circle-exclamation"></i><div><b>The import did not start.</b> [[ importError ]]</div></div>
+        <template #foot>
+            <button type="button" class="cr-btn" @click="closeGit">Cancel</button>
+            <button type="button" class="cr-btn" @click="moreGit">More options</button>
+            <button type="button" class="cr-btn cr-btn--main cr-verdict-main" :disabled="is_loading || gitReading || !!branchesError" @click="import_git_url()"><i v-if="is_loading" class="fas fa-spinner fa-spin"></i>[[ is_loading ? 'Starting…' : 'Start the import' ]]</button>
+        </template>
+    </v2-window>
+
     <!-- a file: what will happen, the license for its rules, then the import -->
     <v2-window v-if="fileWin" kind="todo" icon="fa-file-import" :width="620" :title="'Import ' + fileWin.name"
         text="Every rule in it is checked. The valid ones are added, the others go to Invalid rules. You follow it live on the next page." @close="fileWin = null">

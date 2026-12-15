@@ -88,7 +88,7 @@ def resolve(kind, key):
             return _item('attack', t.technique_id, f'{t.technique_id} {t.name}') if t else None
         if kind == 'repo':
             from app.core.db_class.git import GithubRepo
-            g = GithubRepo.query.filter_by(uuid=key).first()
+            g = _repos().filter_by(uuid=key).first()
             return _item('repo', g.uuid, _short_repo(g.url), extra=g.url) if g else None
         if kind == 'channel':
             from app.features.messages.messages_core import can_view, get_channel
@@ -97,6 +97,13 @@ def resolve(kind, key):
     except Exception:
         db.session.rollback()
     return None
+
+
+def _repos():
+    """The git sources this viewer may name: private ones only for admins and git managers."""
+    from app.core.db_class.git import GithubRepo
+    manager = current_user.is_authenticated and (current_user.is_admin() or current_user.has_permission('github.manage'))
+    return GithubRepo.query if manager else GithubRepo.query.filter(GithubRepo.is_private.is_(False))
 
 
 def _short_repo(url):
@@ -164,8 +171,8 @@ def search(q, kinds=None):
     if 'repo' in kinds:
         from app.core.db_class.git import GithubRepo
         out += [_item('repo', g.uuid, _short_repo(g.url), extra=g.url)
-                for g in (GithubRepo.query.filter(text_match(q, GithubRepo.url, uuid_col=GithubRepo.uuid)) if q
-                          else GithubRepo.query.order_by(GithubRepo.id.desc())).limit(LIMIT)]
+                for g in (_repos().filter(text_match(q, GithubRepo.url, uuid_col=GithubRepo.uuid)) if q
+                          else _repos().order_by(GithubRepo.id.desc())).limit(LIMIT)]
     if 'channel' in kinds:
         from app.features.messages.messages_core import visible_channels_query
         from app.core.db_class.message import Channel

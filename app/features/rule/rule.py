@@ -97,6 +97,18 @@ def _can_manage_update_session(updater) -> bool:
     return updater.mode == 'by_rule' and str(updater.user_id) == str(current_user.id)
 
 
+def _hidden_repo(url) -> bool:
+    """A private git source (the host does not show it, or an admin said so) asked by someone who is neither
+    admin nor git manager: answer as if it did not exist."""
+    from sqlalchemy import func
+    from app.core.db_class.git import GithubRepo
+    url = (url or '').strip().rstrip('/')
+    url = url[:-4] if url.endswith('.git') else url
+    if not url or (current_user.is_authenticated and _is_github_manager()):
+        return False
+    return db.session.query(GithubRepo.id).filter(func.lower(GithubRepo.url) == url.lower(), GithubRepo.is_private.is_(True)).first() is not None
+
+
 def _rule_card(rule):
     """Link preview of a rule page (app/core/utils/share_card.py)."""
     from app.core.utils.share_card import share_card
@@ -4676,6 +4688,8 @@ def get_repo_branches():
     if not (current_user.is_admin() or current_user.has_permission('github.manage')) \
             and not is_known_git_host(split_repo_url(url)[0]):
         return jsonify({'success': False, 'branches': [], 'error': 'Branch suggestions are only available for known git hosts.'}), 200
+    if _hidden_repo(url):
+        return jsonify({'success': False, 'branches': [], 'error': 'Repository not found or is private.'}), 200
     branches, error = get_github_branches(url)
     if error:
         return jsonify({'success': False, 'branches': [], 'error': error}), 200
@@ -5612,7 +5626,7 @@ def set_github_repo_circl_badge():
 @login_required
 def get_github_authors_usage_route():
     search_query = request.args.get('q', '').strip()
-    return jsonify(RuleModel.get_github_authors_usage(search_query=search_query))
+    return jsonify(RuleModel.get_github_authors_usage(search_query=search_query, include_private=_is_github_manager()))
 
 
 @rule_blueprint.route("/get_github_editors_usage", methods=['GET'])
@@ -5627,13 +5641,13 @@ def get_github_editors_usage_route():
 def get_github_providers_usage_route():
     """Repositories per git host type (GitHub, GitLab, …) — the Host filter
     of the Git Sources list."""
-    return jsonify(RuleModel.get_github_providers_usage())
+    return jsonify(RuleModel.get_github_providers_usage(include_private=_is_github_manager()))
 
 
 @rule_blueprint.route("/get_github_licenses_usage", methods=['GET'])
 @login_required
 def get_github_licenses_usage_route():
-    return jsonify(RuleModel.get_github_licenses_usage())
+    return jsonify(RuleModel.get_github_licenses_usage(include_private=_is_github_manager()))
 
 
 LARGE_DELETE_THRESHOLD = 200
@@ -5932,7 +5946,14 @@ def github_repo_live_info_route():
     url = request.args.get("url", type=str)
     if not url or not valider_repo_github(url):
         return jsonify({"message": "No valid git repository URL was provided."}), 400
-    return jsonify(get_github_repo_live_info(url)), 200
+    if _hidden_repo(url):
+        return jsonify({"message": "Unknown source."}), 404
+    info = get_github_repo_live_info(url)
+    # read with the server's token, which may open repositories its owner keeps private
+    repo_info = info.get('repo') if isinstance(info, dict) and isinstance(info.get('repo'), dict) else info
+    if isinstance(repo_info, dict) and (repo_info.get('private') or repo_info.get('visibility') == 'private') and not _is_github_manager():
+        return jsonify({"message": "Unknown source."}), 404
+    return jsonify(info), 200
 
 
 @rule_blueprint.route("/github_detail", methods=['GET'])
@@ -6260,6 +6281,8 @@ def github_source_stats():
     url = request.args.get('url', None, type=str)
     if not url:
         return jsonify({"message": "url is required"}), 400
+    if _hidden_repo(url):
+        return jsonify({"message": "Unknown source."}), 404
     return jsonify(RuleModel.get_github_source_stats(url)), 200
 
 
@@ -6269,6 +6292,9 @@ def get_rule_url_github():
     search = request.args.get("search", default=None, type=str)
     page = request.args.get("page", default=1, type=int)
     url = request.args.get("url", default=None, type=str)
+
+    if _hidden_repo(url):
+        return jsonify({"success": False, "message": "Unknown source."}), 404
 
     pagination, total = RuleModel.get_all_rule_by_url_github_page(page, search, url)
     return jsonify({

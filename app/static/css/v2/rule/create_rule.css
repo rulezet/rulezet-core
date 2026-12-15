@@ -405,3 +405,11 @@ html[data-bs-theme="dark"] .cr-pv-more button { color: #79b8ff; }
 .v2-create .ed-skel { display: block; }
 .v2-create .ed-skel + div { min-height: 0 !important; }
 .v2-create .ed-loading-note { display: none !important; }
+
+/* Git window: the link it is about */
+.cr-git-url { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; padding: .6rem .8rem; border: 1px solid var(--border-color); border-radius: 9px; background: var(--light-bg-color); font: .84rem/1.4 ui-monospace, Menlo, monospace; color: var(--text-color); word-break: break-all; }
+.cr-git-url i { color: #f05032; font-size: 1.1rem; }
+.cr-git-form .form-label-styled { margin: 0 0 .35rem; line-height: 20px; }
+.cr-git-form .license-input > .d-flex { height: 20px; margin-bottom: .35rem !important; }
+.cr-git-form .license-input > .d-flex .form-label-styled { margin: 0; }
+.cr-git-form .form-select, .cr-git-form .form-control:not(.license-input__field) { height: 48px; }
