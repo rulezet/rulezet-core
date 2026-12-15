@@ -116,6 +116,14 @@ class Update_class:
         Callers that wait for the end (Sync Schedules, workflows) wait on _save_done as before."""
         self.preparing = True
         app_obj = current_app._get_current_object()
+        # every update of a repository also re-reads its details from the host (description, picture,
+        # stars… — github_repo_meta.py), so they never depend on the manual "Refresh details" button
+        if self.mode == "by_url" and isinstance(self.repo_sources, str):
+            try:
+                from app.features.rule.github_repo_meta_jobs import queue_meta_refresh
+                queue_meta_refresh([self.repo_sources], getattr(self.current_user, 'id', None))
+            except Exception:
+                pass
         t = Thread(target=self._prepare_and_run, args=[app_obj], daemon=True)
         self._cache_threads.append(t)
         t.start()

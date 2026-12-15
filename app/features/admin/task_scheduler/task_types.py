@@ -62,7 +62,7 @@ TASK_TYPES = {
         'target_picker': 'none',
         'extra_options': [
             {'key': 'only_missing', 'type': 'select', 'label': 'Repositories', 'default': '',
-             'options': [{'value': '', 'label': 'Every Git source'}, {'value': '1', 'label': 'Only those never fetched'}]},
+             'options': [{'value': '', 'label': 'Every Git source'}, {'value': '1', 'label': 'Only those never fetched or in error'}]},
         ],
     },
     'attack_parser': {

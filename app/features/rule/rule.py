@@ -5,7 +5,7 @@ import zipfile
 import os
 import tempfile
 from threading import Thread
-from flask import  request, send_file, current_app
+from flask import  request, send_file, current_app, abort
 from math import ceil
 from urllib.parse import urlparse
 from datetime import datetime,  timezone
@@ -5422,7 +5422,7 @@ def get_url_github():
     editor_names = [e for e in editors_param.split(',') if e] or None
 
     github_data, total_url, total_pages = RuleModel.get_optimized_github_data(
-        page=page, per_page=per_page, favorites_of=favorites_of,
+        page=page, per_page=per_page, favorites_of=favorites_of, include_private=_is_github_manager(), private_only=request.args.get("private_only") == "true",
         search=search,
         search_field=search_field,
         format_filter=format_filter,
@@ -5663,7 +5663,8 @@ def github_repo_favorites():
     """The current user's favourite Git sources (newest first), with their details for the panel."""
     from app.core.db_class.git import GitRepoFavorite, GithubRepo
     rows = (db.session.query(GithubRepo).join(GitRepoFavorite, GitRepoFavorite.repo_id == GithubRepo.id)
-            .filter(GitRepoFavorite.user_id == current_user.id).order_by(GitRepoFavorite.created_at.desc()).limit(200).all())
+            .filter(GitRepoFavorite.user_id == current_user.id)
+            .filter(GithubRepo.is_private.is_(False) if not _is_github_manager() else db.true()).order_by(GitRepoFavorite.created_at.desc()).limit(200).all())
     return jsonify([{"url": r.url, "git_provider": r.git_provider, "rule_count": r.rule_count,
                      "quality_score": r.quality_score, **r.meta_json()} for r in rows])
 
@@ -5809,6 +5810,8 @@ def github_detail():
 
     from app.core.db_class.git import GithubRepo
     repo_row = GithubRepo.query.filter_by(url=url).first()
+    if repo_row and repo_row.is_private and not _is_github_manager():
+        abort(404)   # private source (the host could not find it, or an admin said so)
     return render_template(
         "rule/url_github/detail_url_github.html",
         url=url,

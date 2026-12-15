@@ -64,7 +64,7 @@ export default {
 
         // ── filters ──
         const search = ref(url0.get('search') || '');
-        const f = reactive({ fav: url0.get('scope') === 'favorites', format: url0.get('format') || '', provider: '', license: '', author: '', quality: '', circl: false, conflicts: false });
+        const f = reactive({ fav: url0.get('scope') === 'favorites', format: url0.get('format') || '', provider: '', license: '', author: '', quality: '', circl: false, conflicts: false, priv: false });
         const sort = ref(url0.get('sort') ? `${url0.get('sort')}:${url0.get('dir') || 'asc'}` : 'rule_count:desc');
         const sortLabel = computed(() => (SORTS.find(s => s.value === sort.value) || { label: 'Custom' }).label);
 
@@ -83,9 +83,10 @@ export default {
                 return { items: rows.slice(0, 80).map(a => ({ value: a.name, label: a.name, count: a.count })), has_more: false };
             } catch { return { items: [], has_more: false }; }
         }
-        const moreOptions = [{ value: 'circl', label: 'Organisation repositories only' }, { value: 'conflicts', label: 'With duplicate rules' }];
-        const moreValue = computed(() => f.circl ? 'circl' : f.conflicts ? 'conflicts' : '');
-        function setMore(v) { f.circl = v === 'circl'; f.conflicts = v === 'conflicts'; }
+        const moreOptions = computed(() => [{ value: 'circl', label: 'Organisation repositories only' }, { value: 'conflicts', label: 'With duplicate rules' },
+            ...(props.canManage ? [{ value: 'priv', label: 'Private sources (hidden from users)' }] : [])]);
+        const moreValue = computed(() => f.circl ? 'circl' : f.conflicts ? 'conflicts' : f.priv ? 'priv' : '');
+        function setMore(v) { f.circl = v === 'circl'; f.conflicts = v === 'conflicts'; f.priv = v === 'priv'; }
 
         const chips = computed(() => {
             const c = [];
@@ -96,11 +97,12 @@ export default {
             if (f.quality) c.push({ key: 'quality', label: 'quality', value: (QUALITY.find(q => q.value === f.quality) || {}).label });
             if (f.circl) c.push({ key: 'circl', label: 'only', value: org.label + ' repositories' });
             if (f.conflicts) c.push({ key: 'conflicts', label: 'only', value: 'with duplicates' });
+            if (f.priv) c.push({ key: 'priv', label: 'only', value: 'private sources' });
             if (search.value.trim()) c.push({ key: 'search', label: 'text', value: search.value.trim() });
             return c;
         });
-        function removeChip(k) { if (k === 'search') search.value = ''; else if (k === 'circl' || k === 'conflicts') f[k] = false; else f[k] = ''; }
-        function clearFilters() { search.value = ''; Object.assign(f, { fav: f.fav, format: '', provider: '', license: '', author: '', quality: '', circl: false, conflicts: false }); }
+        function removeChip(k) { if (k === 'search') search.value = ''; else if (k === 'circl' || k === 'conflicts' || k === 'priv') f[k] = false; else f[k] = ''; }
+        function clearFilters() { search.value = ''; Object.assign(f, { fav: f.fav, format: '', provider: '', license: '', author: '', quality: '', circl: false, conflicts: false, priv: false }); }
 
         // ── fetch ──
         let seq = 0;
@@ -115,6 +117,7 @@ export default {
             });
             if (f.author) params.set('authors', f.author);
             if (f.fav) params.set('favorites', 'true');
+            if (f.priv) params.set('private_only', 'true');
             try {
                 const r = await fetch('/rule/get_url_github?' + params);
                 const data = await r.json();
@@ -227,14 +230,14 @@ export default {
         const report = r => openIssueReport('/rule/github/issue_report?url=' + encodeURIComponent(r.url));
 
         // ── edit the host details by hand (admins) ──
-        const FIELDS = ['description', 'homepage', 'language', 'topics', 'default_branch', 'archived', 'stars', 'forks', 'avatar'];
+        const FIELDS = ['is_private', 'description', 'homepage', 'language', 'topics', 'default_branch', 'archived', 'stars', 'forks', 'avatar'];
         const ed = reactive({ repo: null, form: {}, auto: {}, file: null, preview: null, removeAvatar: false, saving: false });
         function openEdit(r) {
             ed.repo = r; ed.file = null; ed.preview = r.avatar_url; ed.removeAvatar = false;
-            ed.form = { description: r.description || '', homepage: r.homepage || '', language: r.language || '',
+            ed.form = { is_private: !!r.is_private, description: r.description || '', homepage: r.homepage || '', language: r.language || '',
                 topics: (r.topics || []).join(', '), default_branch: r.default_branch || '', archived: !!r.archived,
                 stars: r.stars ?? '', forks: r.forks ?? '' };
-            ed.auto = Object.fromEntries(FIELDS.map(k => [k, !(r.meta_manual || []).includes(k)]));
+            ed.auto = Object.fromEntries(FIELDS.map(k => [k, !(r.meta_manual || []).includes(k === 'is_private' ? 'private' : k)]));
             bootstrap.Modal.getOrCreateInstance(document.getElementById('gitRepoEditModal')).show();
         }
         function touch(k) { ed.auto[k] = false; }
@@ -243,6 +246,16 @@ export default {
             ed.file = f; ed.removeAvatar = false; ed.auto.avatar = false; ed.preview = URL.createObjectURL(f);
         }
         function dropAvatar() { ed.file = null; ed.preview = null; ed.removeAvatar = true; ed.auto.avatar = false; }
+        // one click: private <-> public (admins), set by hand so a fetch keeps it
+        async function setPrivate(r, value) {
+            const fd = new FormData();
+            fd.append('url', r.url); fd.append('values', JSON.stringify({ is_private: value })); fd.append('automatic', '[]');
+            const res = await fetch('/rule/github/repo_meta/edit', { method: 'POST', headers: { 'X-CSRFToken': props.csrfToken }, body: fd });
+            const d = await res.json().catch(() => ({}));
+            create_message(res.ok ? (value ? 'Now private — only admins and git managers see it.' : 'Now public.') : (d.message || 'Could not change it.'),
+                res.ok ? 'success-subtle' : 'danger-subtle');
+            if (res.ok) items.value.forEach(x => { if (x.url === r.url) Object.assign(x, d.repo, { avatar_url: x.avatar_url }); });
+        }
         async function saveEdit() {
             const r = ed.repo; if (!r) return;
             const fd = new FormData();
@@ -295,7 +308,7 @@ export default {
             QUALITY, SORTS, PER_PAGE, perPage, moreOptions, moreValue, setMore, chips, removeChip, clearFilters, fetchPage,
             rowKey, repoName, providerIcon, providerLabel, treeUrl, detailUrl, sortedFormats, compact, relDate, qualityBand,
             isSelected, toggle, selectedCount, pageAllSelected, togglePage, clearSelection, allMode, exportPayload, openExport,
-            refreshDetails, resync, backfill, computeQuality, ed, openEdit, touch, favs, favSet, toggleFav, alertUrl, pickFile, dropAvatar, saveEdit, checkUpdates, setBadge, removeRepo, report, org,
+            refreshDetails, resync, backfill, computeQuality, ed, openEdit, setPrivate, touch, favs, favSet, toggleFav, alertUrl, pickFile, dropAvatar, saveEdit, checkUpdates, setBadge, removeRepo, report, org,
         };
     },
     template: `
@@ -321,7 +334,7 @@ export default {
             <button class="grl-tools" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Maintenance"><i class="fas fa-screwdriver-wrench"></i></button>
             <ul class="dropdown-menu dropdown-menu-end grl-menu">
                 <li class="grl-menu-head">Details from the hosts</li>
-                <li><button class="dropdown-item" @click="refreshDetails(null, true)"><i class="fas fa-id-card"></i>Fetch the missing details</button></li>
+                <li><button class="dropdown-item" @click="refreshDetails(null, true)"><i class="fas fa-id-card"></i>Fetch the missing or failed details</button></li>
                 <li><button class="dropdown-item" @click="refreshDetails(null)"><i class="fas fa-arrows-rotate"></i>Refresh every repository's details</button></li>
                 <li><hr class="dropdown-divider"></li>
                 <li class="grl-menu-head">Registry</li>
@@ -341,7 +354,8 @@ export default {
     <!-- count + filter menus -->
     <div class="grl-head" :class="{ 'is-table': view === 'table' }">
         <label v-if="canManage" class="grl-check grl-check--page" title="Select the page"><input type="checkbox" :checked="pageAllSelected" @change="togglePage" /></label>
-        <span class="grl-count"><b>{{ total.toLocaleString() }}</b> repositor{{ total === 1 ? 'y' : 'ies' }}</span>
+        <span v-if="!loaded" class="grl-count">Loading…</span>
+        <span v-else class="grl-count"><b>{{ total.toLocaleString() }}</b> repositor{{ total === 1 ? 'y' : 'ies' }}</span>
         <div class="lt-menus">
             <button type="button" class="grl-org-btn" :class="{ 'is-on': f.circl }" @click="setMore(f.circl ? '' : 'circl')" :aria-pressed="f.circl" :title="'Only ' + org.label + ' repositories'">
                 <img v-if="org.logoUrl" :src="org.logoUrl" alt="" />{{ org.label }}</button>
@@ -363,8 +377,24 @@ export default {
     </div>
 
     <!-- skeleton -->
-    <div v-if="!loaded" class="grl-cards">
-        <div v-for="i in 6" :key="i" class="grc grc--sk"><div class="grc-rail"></div><div class="grc-body"><div class="sk sk-t"></div><div class="sk"></div><div class="sk sk-s"></div></div></div>
+    <div v-if="!loaded && view === 'card'" class="grl-cards" aria-busy="true" aria-label="Loading">
+        <div v-for="i in 16" :key="i" class="grc grc--sk">
+            <div class="grc-rail"><span class="sk sk-pic"></span><span class="sk sk-s"></span><span class="sk sk-q"></span><span class="sk sk-n"></span></div>
+            <div class="grc-body"><div class="sk sk-t"></div><div class="sk sk-s"></div><div class="sk"></div><div class="sk sk-m"></div>
+                <div class="sk sk-block"></div><div class="sk sk-block sk-block--half"></div></div>
+        </div>
+    </div>
+    <div v-else-if="!loaded" class="grl-table-wrap" aria-busy="true" aria-label="Loading">
+        <table class="grl-table grl-table--sk">
+            <thead><tr><th v-if="canManage" class="w-check"></th><th>Repository</th><th>Host</th><th>Description</th><th>Formats</th>
+                <th class="num">Rules</th><th class="num">CVE</th><th class="num">Stars</th><th>Quality</th><th>Pushed</th><th>Imported</th><th>Updated</th><th class="w-act"></th></tr></thead>
+            <tbody><tr v-for="i in 20" :key="i">
+                <td v-if="canManage" class="w-check"><span class="sk sk-box"></span></td>
+                <td><div class="grt-repo"><span class="sk sk-av"></span><span class="sk sk-w"></span></div></td>
+                <td><span class="sk sk-xs"></span></td><td><span class="sk sk-wide"></span></td><td><span class="sk sk-chip"></span></td>
+                <td v-for="c in 7" :key="c"><span class="sk sk-xs"></span></td><td class="w-act"><span class="sk sk-box"></span></td>
+            </tr></tbody>
+        </table>
     </div>
 
     <div v-else-if="!items.length" class="grl-empty">
@@ -417,6 +447,7 @@ export default {
                                 <li><button class="dropdown-item" :disabled="r.isUpdating" @click="checkUpdates(r)"><i class="fas fa-rotate" :class="{ 'fa-spin': r.isUpdating }"></i>Check for updates</button></li>
                                 <li><button class="dropdown-item" @click="refreshDetails([r.url])"><i class="fas fa-id-card"></i>Refresh its details</button></li>
                                 <li v-if="isAdmin"><button class="dropdown-item" @click="openEdit(r)"><i class="fas fa-pen"></i>Edit its details</button></li>
+                                <li v-if="isAdmin"><button class="dropdown-item" @click="setPrivate(r, !r.is_private)"><i :class="r.is_private ? 'fas fa-lock-open' : 'fas fa-lock'"></i>{{ r.is_private ? 'Make it public' : 'Make it private' }}</button></li>
                                 <li><button class="dropdown-item" @click="report(r)"><i class="fas fa-bug"></i>Import report</button></li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li class="grl-menu-head">{{ org.label }} badge</li>
@@ -434,6 +465,7 @@ export default {
                 </h3>
                 <div class="grc-sub">
                     <span v-if="r.branch" class="grc-branch" title="Branch"><i class="fas fa-code-branch"></i>{{ r.branch }}</span>
+                    <span v-if="r.is_private" class="grc-flag grc-flag--private" :title="r.meta_error ? 'Hidden from users: ' + r.meta_error : 'Hidden from users (set by an admin)'"><i class="fas fa-lock"></i>Private</span>
                     <span v-if="r.archived" class="grc-flag">Archived</span>
                     <span v-if="r.language"><i class="fas fa-code"></i>{{ r.language }}</span>
                     <span v-if="r.pushed_at" :title="'Last push ' + r.pushed_at"><i class="fas fa-clock-rotate-left"></i>pushed {{ relDate(r.pushed_at) }}</span>
@@ -478,7 +510,7 @@ export default {
                     <td v-if="canManage" class="w-check"><input type="checkbox" class="grl-cb" :checked="isSelected(r)" @change="toggle(r)" /></td>
                     <td><div class="grt-repo">
                         <span class="grt-avatar"><img v-if="r.avatar_url" :src="r.avatar_url" alt="" loading="lazy" /><i v-else :class="providerIcon(r)"></i></span>
-                        <span class="grt-names"><a :href="detailUrl(r)">{{ repoName(r).name }}</a><small>{{ repoName(r).owner }}<template v-if="r.branch"> · <i class="fas fa-code-branch"></i>{{ r.branch }}</template></small></span>
+                        <span class="grt-names"><a :href="detailUrl(r)">{{ repoName(r).name }}<i v-if="r.is_private" class="fas fa-lock grt-lock" title="Private — admins and git managers only"></i></a><small>{{ repoName(r).owner }}<template v-if="r.branch"> · <i class="fas fa-code-branch"></i>{{ r.branch }}</template></small></span>
                     </div></td>
                     <td class="grt-host"><i :class="providerIcon(r)"></i>{{ providerLabel(r) }}</td>
                     <td class="grt-desc"><span>{{ r.description || '—' }}</span></td>
@@ -503,6 +535,7 @@ export default {
                                     <li><button class="dropdown-item" :disabled="r.isUpdating" @click="checkUpdates(r)"><i class="fas fa-rotate"></i>Check for updates</button></li>
                                     <li><button class="dropdown-item" @click="refreshDetails([r.url])"><i class="fas fa-id-card"></i>Refresh its details</button></li>
                                 <li v-if="isAdmin"><button class="dropdown-item" @click="openEdit(r)"><i class="fas fa-pen"></i>Edit its details</button></li>
+                                <li v-if="isAdmin"><button class="dropdown-item" @click="setPrivate(r, !r.is_private)"><i :class="r.is_private ? 'fas fa-lock-open' : 'fas fa-lock'"></i>{{ r.is_private ? 'Make it public' : 'Make it private' }}</button></li>
                                     <li><button class="dropdown-item" @click="report(r)"><i class="fas fa-bug"></i>Import report</button></li>
                                     <li><button class="dropdown-item text-danger" @click="removeRepo(r)"><i class="fas fa-trash"></i>Delete its rules</button></li>
                                 </template>
@@ -532,6 +565,12 @@ export default {
         </div>
         <div class="modal-body" v-if="ed.repo">
             <p class="grl-edit-intro">What you change here is kept: a fetch from the host leaves it alone. Tick <b>From the host</b> to hand a field back.</p>
+            <div class="grl-edit-private">
+                <label class="form-check m-0"><input class="form-check-input" type="checkbox" v-model="ed.form.is_private" @change="touch('is_private')" />
+                    <span class="form-check-label"><i class="fas fa-lock me-1"></i><b>Private</b> — only admins and git managers see this source</span></label>
+                <label class="grl-edit-auto"><input type="checkbox" v-model="ed.auto.is_private" />Automatic</label>
+            </div>
+            <p class="grl-edit-hint" v-if="ed.repo.meta_error"><i class="fas fa-circle-exclamation me-1"></i>Last fetch: {{ ed.repo.meta_error }}</p>
             <div class="grl-edit-row grl-edit-row--avatar">
                 <span class="grl-edit-pic"><img v-if="ed.preview" :src="ed.preview" alt="" /><i v-else :class="providerIcon(ed.repo)"></i></span>
                 <div class="grl-edit-field">

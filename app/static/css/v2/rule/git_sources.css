@@ -288,3 +288,30 @@ html[data-bs-theme="dark"] .grl-bar { background: rgba(22, 29, 42, .94); border-
 .grl-seg-n { padding: 0 .4rem; border-radius: 999px; background: rgba(255, 255, 255, .25); font: .7rem var(--g-mono); }
 .grl-seg button:not(.on) .grl-seg-n { background: var(--light-bg-color); }
 @media (max-width: 640px) { .grl-toolbar { flex-wrap: wrap; } .grl-search { flex-basis: 100%; order: 3; } }
+
+/* private sources (host could not find it, or set by an admin) */
+.grc-flag--private { display: inline-flex; align-items: center; gap: .3rem; background: rgba(100, 116, 139, .14); color: var(--text-color); }
+.grc-flag--private i { margin: 0; font-size: .62rem; }
+.grt-lock { margin-left: .35rem; font-size: .7rem; color: var(--subtle-text-color); }
+.grl-edit-private { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem .8rem; margin-bottom: .6rem;
+    border: 1px solid var(--border-color); border-radius: 10px; background: var(--light-bg-color); font-size: .86rem; }
+.grl-edit-hint { font-size: .78rem; color: #b45309; }
+
+/* skeletons shaped like the real cards / rows (16 cards, 20 rows) */
+.grc--sk .grc-rail .sk { margin: 0; }
+.grc--sk .sk-pic { width: 56px; height: 56px; border-radius: 12px; }
+.grc--sk .sk-q { width: 70%; height: 22px; margin-top: .4rem !important; }
+.grc--sk .sk-n { width: 60%; height: 26px; margin-top: auto !important; }
+.grc--sk .sk-m { width: 80%; }
+.grc--sk .sk-block { height: 48px; border-radius: 8px; margin-top: .9rem; }
+.grc--sk .sk-block--half { width: 60%; }
+.grc--sk .grc-rail .sk-s { width: 70%; }
+.grl-table--sk .sk { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--light-bg-color), var(--border-color), var(--light-bg-color)); background-size: 200% 100%; animation: grl-sk 1.4s infinite; }
+.grl-table--sk td { height: 58px; }
+.grl-table--sk .sk-av { flex: 0 0 34px; height: 34px; border-radius: 8px; }
+.grl-table--sk .sk-w { width: 160px; }
+.grl-table--sk .sk-wide { width: 240px; }
+.grl-table--sk .sk-chip { width: 70px; height: 20px; border-radius: 999px; }
+.grl-table--sk .sk-xs { width: 38px; }
+.grl-table--sk .sk-box { width: 16px; height: 16px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .grl-table--sk .sk { animation: none; } }

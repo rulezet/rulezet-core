@@ -619,6 +619,8 @@ class GithubRepo(db.Model):
     meta_error      = db.Column(db.String(255), nullable=True)
     # fields an admin set by hand ("description", "topics", "avatar"…): a fetch from the host leaves them alone
     meta_manual     = db.Column(db.JSON, nullable=True)
+    # the host could not find it (404 / no access) or an admin said so: hidden from everyone but admins and git managers
+    is_private      = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false(), index=True)
 
     def to_json(self):
         return {
@@ -651,6 +653,7 @@ class GithubRepo(db.Model):
             'meta_synced_at': self.meta_synced_at.strftime('%Y-%m-%d %H:%M') if self.meta_synced_at else None,
             'meta_error': self.meta_error,
             'meta_manual': self.meta_manual or [],
+            'is_private': bool(self.is_private),
         }
 
 

@@ -102,6 +102,11 @@ def refresh_repo(repo):
             if not out['rate_limited']:
                 repo.meta_error = out['error'][:255]
                 repo.meta_synced_at = _now()
+                # the host says it does not exist / we may not see it (deleted, made private, no token
+                # for it): the source turns private — only admins and git managers see it in the lists
+                if resp is not None and resp.status_code in (401, 403, 404) and 'private' not in (repo.meta_manual or []):
+                    repo.is_private = True
+                    out['private'] = True
                 db.session.commit()
             return out
         meta = git_provider._normalize_metadata(kind, resp.json())
@@ -121,6 +126,8 @@ def refresh_repo(repo):
     for field, value in fetched.items():
         if field not in manual:  # set by hand by an admin: kept until "back to automatic"
             setattr(repo, field, value)
+    if 'private' not in manual:
+        repo.is_private = False   # the host shows it again
     if 'avatar' not in manual:
         repo.avatar_file = _store_avatar(repo, meta.get('author_avatar'))
     repo.meta_error = None
@@ -132,13 +139,13 @@ def refresh_repo(repo):
 
 def refresh_many(urls=None, only_missing=False, progress_cb=None, log_cb=None):
     """Refresh the given repositories (every one when urls is None; with only_missing, those never
-    fetched). Stops at the first rate limit. Returns {'total', 'done', 'ok', 'failed',
+    fetched or whose last fetch failed — so a private / vanished source is checked again). Stops at the first rate limit. Returns {'total', 'done', 'ok', 'failed',
     'rate_limited', 'reset_at'}."""
     query = GithubRepo.query
     if urls:
         query = query.filter(GithubRepo.url.in_(list(urls)))
     if only_missing:
-        query = query.filter(GithubRepo.meta_synced_at.is_(None))
+        query = query.filter(db.or_(GithubRepo.meta_synced_at.is_(None), GithubRepo.meta_error.isnot(None)))
     repos = query.order_by(GithubRepo.id).all()
     result = {'total': len(repos), 'done': 0, 'ok': 0, 'failed': 0, 'rate_limited': False, 'reset_at': None}
     for i, repo in enumerate(repos, 1):
@@ -162,7 +169,7 @@ def refresh_many(urls=None, only_missing=False, progress_cb=None, log_cb=None):
 
 # ── Edited by hand (admins) ──────────────────────────────────────────────────
 
-EDITABLE = ('description', 'homepage', 'language', 'topics', 'default_branch', 'archived', 'stars', 'forks')
+EDITABLE = ('is_private', 'description', 'homepage', 'language', 'topics', 'default_branch', 'archived', 'stars', 'forks')
 
 
 def _clean(field, value):
@@ -171,7 +178,7 @@ def _clean(field, value):
             return max(int(value), 0) if value not in (None, '') else None
         except (TypeError, ValueError):
             raise ValueError(f'{field} must be a number')
-    if field == 'archived':
+    if field in ('archived', 'is_private'):
         return bool(value)
     if field == 'topics':
         items = value if isinstance(value, list) else str(value or '').split(',')
@@ -196,7 +203,7 @@ def edit_repo(repo, values: dict, automatic: list = None, avatar_bytes: bytes = 
         if field not in EDITABLE:
             continue
         setattr(repo, field, _clean(field, value))
-        manual.add(field)
+        manual.add('private' if field == 'is_private' else field)
     if avatar_bytes is not None:
         repo.avatar_file = store_avatar_bytes(repo, avatar_bytes)
         manual.add('avatar')
@@ -205,7 +212,7 @@ def edit_repo(repo, values: dict, automatic: list = None, avatar_bytes: bytes = 
         repo.avatar_file = None
         manual.add('avatar')
     for field in (automatic or []):
-        manual.discard(field)
+        manual.discard('private' if field == 'is_private' else field)
     repo.meta_manual = sorted(manual)
     db.session.commit()
     return repo

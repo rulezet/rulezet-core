@@ -3955,7 +3955,7 @@ def rule_org_badge(rule):
     return None
 
 
-def get_optimized_github_data(page: int = 1, search: str = None, search_field: str = 'url', format_filter: str = None, author_filter: str = None, author_names: list = None, editor_names: list = None, license_filter: str = None, conflicts_only: bool = False, sort: str = None, sort_dir: str = 'asc', provider_filter: str = None, circl_only: bool = False, quality_filter: str = None, per_page: int = 20, favorites_of: int = None):
+def get_optimized_github_data(page: int = 1, search: str = None, search_field: str = 'url', format_filter: str = None, author_filter: str = None, author_names: list = None, editor_names: list = None, license_filter: str = None, conflicts_only: bool = False, sort: str = None, sort_dir: str = 'asc', provider_filter: str = None, circl_only: bool = False, quality_filter: str = None, per_page: int = 20, favorites_of: int = None, include_private: bool = False, private_only: bool = False):
     """Paginates AND filters/sorts entirely off GithubRepo (a small,
     incrementally-synced table — see github_repo_core.py) instead of
     running a live GROUP BY / per-rule scan over the whole Rule table.
@@ -4029,6 +4029,11 @@ def get_optimized_github_data(page: int = 1, search: str = None, search_field: s
 
     if circl_only:
         query = query.filter(circl_badge_expr())
+
+    if not include_private:  # private sources: admins and git managers only
+        query = query.filter(GithubRepo.is_private.is_(False))
+    elif private_only:
+        query = query.filter(GithubRepo.is_private.is_(True))
 
     if favorites_of:  # the user's favourite sources only (git_repo_favorite)
         from app.core.db_class.git import GitRepoFavorite

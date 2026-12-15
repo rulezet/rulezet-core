@@ -869,6 +869,9 @@ def handle_git_repo_metadata(job, app):
         reset = f" — resets at {result['reset_at']}" if result['reset_at'] else ''
         log_job(job, f"Stopped at the host's API rate limit after {result['done']}/{result['total']} source(s){reset}. "
                      f"Run it again later (\"only missing\" to skip the done ones).", level='warning', event='done')
+    elif not result['total']:
+        log_job(job, "Nothing to fetch — every Git source already has its details. Use \"Refresh every "
+                     "repository's details\" to read them all again.", level='success', event='done')
     else:
         log_job(job, f"Done — {result['ok']} source(s) updated, {result['failed']} without details "
                      f"(host unreachable, private repository…).", level='success', event='done')
