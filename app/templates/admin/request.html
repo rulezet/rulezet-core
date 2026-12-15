@@ -385,6 +385,9 @@ createApp({
 
         fetchPending(1);
         fetchHistory(1);
+        // /requests?tab=mine|history opens on that tab (e.g. after "Claim ownership" on the create page)
+        const wantedTab = new URLSearchParams(location.search).get('tab');
+        if (wantedTab === 'mine' || wantedTab === 'history') switchTab(wantedTab);
 
         return {
             gitProviderIcon,

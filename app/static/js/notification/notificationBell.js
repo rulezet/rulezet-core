@@ -194,7 +194,10 @@ const NotificationBell = {
             // Browser tab title "(3) Rulezet — …": seen from another tab. A light count
             // request every minute keeps it current while the user is elsewhere.
             const baseTitle = document.title.replace(/^\(\d+\+?\)\s*/, '')
-            watch(unreadCount, n => {
+            // v2 bar: the unread messages count too (js/messages/messagesBell.js; never sent in the classic interface)
+            const messages = ref(window.RZ_MESSAGES_UNREAD || 0)
+            window.addEventListener('rz:messages-unread', e => { messages.value = e.detail || 0 })
+            watch(() => unreadCount.value + messages.value, n => {
                 document.title = n > 0 ? `(${n > 99 ? '99+' : n}) ${baseTitle}` : baseTitle
             }, { immediate: true })
             setInterval(refreshCount, 60000)
@@ -331,6 +334,8 @@ const NotificationPanel = {
         })
 
         return {
+            // v2 panel: down to the bottom (what overflows is cut by the list)
+            skeletonRows: document.querySelector('#notifOffcanvas.v2-notifs') ? 16 : 4,
             items, jobItems, loading, activeTab, unreadCount, unreadJobCount, filteredItems,
             markRead, deleteNotif, markAllRead, clickNotif,
             progressFillClass, progressWidth,
@@ -353,7 +358,7 @@ const NotificationPanel = {
                     <span class="notif-offcanvas-header__badge">[[ unreadCount ]]</span>
                     unread
                 </div>
-                <div class="notif-offcanvas-header__sub" v-else>All caught up</div>
+                <div class="notif-offcanvas-header__sub" v-else>[[ loading ? 'Loading…' : 'All caught up' ]]</div>
             </div>
         </div>
         <div class="d-flex align-items-center gap-2">
@@ -395,7 +400,7 @@ const NotificationPanel = {
 
         <!-- Loading skeleton -->
         <template v-if="loading">
-            <div v-for="i in 4" :key="i" class="notif-skeleton">
+            <div v-for="i in skeletonRows" :key="i" class="notif-skeleton">
                 <div class="notif-skeleton__bubble"></div>
                 <div class="notif-skeleton__lines">
                     <div class="notif-skeleton__line"></div>

@@ -19,6 +19,7 @@ const TagInput = {
         // is reached replaces the current selection instead of being a no-op,
         // which is the least surprising behavior for a "pick one" field.
         maxTags: { type: Number, default: null },
+        inline: { type: Boolean, default: false },   // v2: chips inside the field (classic keeps its own layout)
         // Opt-in (default off, so rule/bundle/platform-tag pickers keep
         // curating from the existing catalog only): lets the user type a
         // name with no match — or several at once, space/comma-separated,
@@ -395,9 +396,23 @@ const TagInput = {
     },
     template: `
         <div class="tag-input-container text-start position-relative" @focusout="onFocusOut">
-            <label class="form-label fw-bold text-muted small text-uppercase">[[ label ]]</label>
+            <label v-if="inline" class="form-label-styled">[[ label ]]</label>
+            <div v-if="inline" class="v2cf" :class="{ 'is-open': isDropdownOpen }" @click="$refs.tin && $refs.tin.focus()">
+                <i class="fas fa-tags v2cf-icon"></i>
+                <span v-for="tag in modelValue" :key="tag.id" class="v2chip" :style="{ '--chip': tag.color || '#6c757d' }">
+                    <span class="v2chip-dot"></span>[[ tagLabel(tag.name) ]]
+                    <button type="button" class="v2chip-x" aria-label="Remove" @click.stop="toggleTag(tag)">×</button>
+                </span>
+                <input ref="tin" type="text" v-model="searchQuery" @focus="openDropdown" @click="openDropdown" @keydown="onInputKeydown"
+                    @keydown.backspace="!searchQuery && modelValue.length && toggleTag(modelValue[modelValue.length - 1])"
+                    role="combobox" aria-autocomplete="list" :aria-expanded="isDropdownOpen ? 'true' : 'false'"
+                    class="v2cf-input" :placeholder="modelValue.length ? 'Add…' : placeholder">
+                <span v-if="isLoading || isSearching" class="spinner-border spinner-border-sm text-primary"></span>
+                <button type="button" class="v2cf-caret" title="Show tag panel" @click.stop="toggleDropdown"><i class="fas fa-chevron-down" :class="{ 'is-up': isDropdownOpen }"></i></button>
+            </div>
+            <label v-if="!inline" class="form-label fw-bold text-muted small text-uppercase">[[ label ]]</label>
 
-            <div class="input-group shadow-sm rounded-3 border" style="border-width:2px; background: var(--card-bg-color)">
+            <div v-if="!inline" class="input-group shadow-sm rounded-3 border" style="border-width:2px; background: var(--card-bg-color)">
                 <span class="input-group-text border-0" style="background: var(--card-bg-color); cursor:pointer">
                     <i class="fas fa-tags small" style="color: #0d6efd"></i>
                 </span>
@@ -548,7 +563,7 @@ const TagInput = {
             </div>
 
             <!-- Selected tags -->
-            <div class="d-flex flex-wrap gap-2 mt-3">
+            <div v-if="!inline" class="d-flex flex-wrap gap-2 mt-3">
                 <span v-for="tag in modelValue" :key="tag.id" class="tag-split shadow-sm">
                     <span class="tag-left" v-html="mapIcon(tag.icon)"></span>
                     <span class="tag-right" :style="{ backgroundColor: tag.color || '#6c757d' }">

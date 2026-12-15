@@ -118,12 +118,21 @@ class Update_class:
         app_obj = current_app._get_current_object()
         # every update of a repository also re-reads its details from the host (description, picture,
         # stars… — github_repo_meta.py), so they never depend on the manual "Refresh details" button
-        if self.mode == "by_url" and isinstance(self.repo_sources, str):
-            try:
-                from app.features.rule.github_repo_meta_jobs import queue_meta_refresh
-                queue_meta_refresh([self.repo_sources], getattr(self.current_user, 'id', None))
-            except Exception:
-                pass
+        # by_rule: the git sources of the rules being checked
+        try:
+            from app.features.rule.github_repo_meta_jobs import queue_meta_refresh
+            from app.features.rule.rule_format.utils_format.git_provider import is_git_repo_url
+            if self.mode == "by_url" and isinstance(self.repo_sources, str):
+                urls = [self.repo_sources]
+            else:
+                from app.core.db_class.rule import Rule
+                ids = [int(i) for i in (self.repo_sources or []) if str(i).isdigit()][:5000]
+                urls = sorted({s for (s,) in Rule.query.with_entities(Rule.source)
+                               .filter(Rule.id.in_(ids)).distinct() if s and is_git_repo_url(s)}) if ids else []
+            if urls:
+                queue_meta_refresh(urls, getattr(self.current_user, 'id', None))
+        except Exception:
+            pass
         t = Thread(target=self._prepare_and_run, args=[app_obj], daemon=True)
         self._cache_threads.append(t)
         t.start()

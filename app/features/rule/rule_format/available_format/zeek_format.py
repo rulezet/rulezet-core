@@ -32,6 +32,7 @@ class ZeekRule(RuleType):
                 input=content.encode("utf-8"),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
+                timeout=30,          # an uploaded rule must never hang the import
             )
 
             if process.returncode == 0:

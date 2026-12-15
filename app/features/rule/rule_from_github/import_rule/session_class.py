@@ -2,6 +2,8 @@ import threading
 import datetime
 import json
 import os
+import shutil
+import tempfile
 from queue import Queue
 from threading import Event, Lock, Thread
 from uuid import uuid4
@@ -96,8 +98,23 @@ class Session_class:
             self.count_per_format.setdefault(ri.format, {"bad_rule": 0, "skipped": 0, "imported": 0})
         return rule_instances
 
+    def _queue_repo_details(self):
+        """Every import of a git repository (page, API, jobs, proposals, schedules — they all come
+        here) also reads the source's details from its host: description, picture, stars…
+        (github_repo_meta.py). The job waits until the first rules have created the GithubRepo row.
+        A feed or an upload (no git repository address) is left alone. Never breaks the import."""
+        try:
+            url = (self.info or {}).get('repo_url')
+            from app.features.rule.rule_format.utils_format.git_provider import is_git_repo_url
+            if url and is_git_repo_url(url):
+                from app.features.rule.github_repo_meta_jobs import queue_meta_refresh
+                queue_meta_refresh([url], self.user_id, wait_for_repo=True)
+        except Exception:
+            pass
+
     def start(self, app_obj=None, user_obj=None):
         self._cache_threads.append(threading.current_thread())
+        self._queue_repo_details()
         self.phase = 'scanning'
         rule_instances = self._build_rule_instances()
 
@@ -321,6 +338,16 @@ class Session_class:
             pass
         finally:
             self._save_done.set()   # always unblock stop(), even on error
+            self._drop_upload()
+
+    def _drop_upload(self):
+        """An uploaded file / ZIP is only needed while it is read: its temp folder is deleted once the
+        import is over. Never a repository clone (kept, see the clone cache)."""
+        path = os.path.realpath(self.repo_dir or '')
+        if ((self.info or {}).get('origin') == 'zip_upload'
+                and os.path.dirname(path) == os.path.realpath(tempfile.gettempdir())
+                and os.path.basename(path).startswith('rules_zip_')):
+            shutil.rmtree(path, ignore_errors=True)
 
     def stop(self):
         self.jobs.queue.clear()
@@ -437,6 +464,7 @@ class Session_class:
                     pass
                 finally:
                     self._save_done.set()
+                    self._drop_upload()
             if self in sessions:
                 sessions.remove(self)
 

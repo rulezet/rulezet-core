@@ -4,9 +4,9 @@
     One classification-picker each (static/js/components/classification-picker.js), posting
     platforms_state / malware_state (rule_metadata_core.apply_hand_fields).
 #}
-{% macro classification_fields(states={}, is_new=False) %}
+{% macro classification_fields(states={}, is_new=False, always_open=False, inline=False) %}
 {% set manual = '"manual"' in (states.platforms or '') or '"manual"' in (states.malware or '') %}
-<details class="clp-section mb-4" {% if manual %}open{% endif %}>
+<details class="clp-section mb-4{% if always_open %} clp-section--open{% endif %}" {% if manual or always_open %}open{% endif %}>
     <summary class="clp-section__summary">
         <i class="fa-solid fa-sliders"></i>Platforms &amp; malware
         <span class="clp-section__sub">read from the rule automatically — set them by hand only if the detection is wrong</span>
@@ -15,12 +15,12 @@
         <div class="col-md-6">
             <classification-picker name="platforms_state" :initial='{{ (states.platforms or "") | tojson }}'
                 options-url="/rule/get_rules_platforms_usage" label="Platforms" icon="fa-desktop"
-                placeholder="Windows, Linux:auditd, AWS…" {% if is_new %}:is-new="true"{% endif %}></classification-picker>
+                placeholder="Windows, Linux:auditd, AWS…" {% if is_new %}:is-new="true"{% endif %}{% if inline %} :inline="true"{% endif %}></classification-picker>
         </div>
         <div class="col-md-6">
             <classification-picker name="malware_state" :initial='{{ (states.malware or "") | tojson }}'
                 options-url="/rule/get_rules_malware_usage" label="Malware &amp; tools" icon="fa-virus"
-                placeholder="Ransomware:LockBit, Tool:Mimikatz…" {% if is_new %}:is-new="true"{% endif %}></classification-picker>
+                placeholder="Ransomware:LockBit, Tool:Mimikatz…" {% if is_new %}:is-new="true"{% endif %}{% if inline %} :inline="true"{% endif %}></classification-picker>
         </div>
     </div>
 </details>

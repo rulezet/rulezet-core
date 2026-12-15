@@ -1,0 +1,662 @@
+<script>
+window.__manual_content = {{ (form.to_string.data or '') | tojson }};
+window.__manual_format  = {{ (form.format.data  or '') | tojson }};
+window.__manual_license = {{ (form.license.data or '') | tojson }};
+window.__manual_version = {{ (form.version.data or '1.0') | tojson }};
+window.__trash_conflict_title = {{ trash_conflict_title | tojson }};
+window.__flash_messages = {{ flash_messages | tojson }};
+window.__title_error = {{ (form.title.errors[0] if form.title.errors else none) | tojson }};
+window.__deep_validation_available = {{ deep_validation_available | default(false) | tojson }};
+</script>
+<script type="module">
+
+      const { createApp, ref, computed, onMounted, watch } = Vue;
+      import { message_list, create_message } from '/static/js/toaster.js';
+      import { gitProvider, gitProviderLabel } from '/static/js/components/git-links.js';
+      import VulnerabilityInput from '/static/js/vulnerability/vulnerabilityInput.js';
+      import SmartEditor from '/static/js/components/smart-editor.js';
+      import TagInput from '/static/js/tags/tagInput.js';
+      import VersionPicker from '/static/js/tags/utils/versionPicker.js';
+      import AttackInput from '/static/js/attack/attackInput.js';
+      import RelatedRuleInput from '/static/js/rule_relation/relatedRuleInput.js';
+      import LicenseInput from '/static/js/components/LicenseInput.js';
+      import AIThinkingSteps from '/static/js/components/ai-thinking-steps.js';
+      import DeepValidateSuricata from '/static/js/rule/DeepValidateSuricata.js';
+      import YaraEditorPanel from '/static/js/rule/YaraEditorPanel.js';
+      import RuleImportPreview from '/static/js/components/RuleImportPreview.js';
+    import ClassificationPicker from '/static/js/components/classification-picker.js'
+
+      const VALID_TABS = ['manual', 'parse', 'github', 'zip', 'json', 'yara_editor', 'sigma_editor', 'ai_generate'];
+
+      createApp({
+            delimiters: ['[[', ']]'],
+            components: {
+                  'vulnerability-input': VulnerabilityInput,
+                  'smart-editor': SmartEditor,
+                  'tag-input': TagInput,
+                  'version-picker': VersionPicker,
+                  'attack-input': AttackInput,
+                  'related-rule-input': RelatedRuleInput,
+                  'license-input': LicenseInput,
+                  'ai-thinking-steps': AIThinkingSteps,
+                  'deep-validate-suricata': DeepValidateSuricata,
+                  'yara-editor-panel': YaraEditorPanel,
+                  'rule-import-preview': RuleImportPreview,
+                  'classification-picker': ClassificationPicker,
+                  ...(window.__rzCreateComponents || {}),   // v2 page only (createRuleV2.js)
+            },
+            setup() {
+                  const pageParams   = new URLSearchParams(window.location.search);
+                  const requestedTab = pageParams.get('tab');
+                  // Prefill from a link (e.g. the CVE response kit): ?format=sigma&cve=CVE-…&prompt=…
+                  const requestedCve    = (pageParams.get('cve') || '').trim().toUpperCase();
+                  const requestedPrompt = (pageParams.get('prompt') || '').slice(0, 2000);
+                  // v2 sets window.__rzCreateLanding: no ?tab= → the starting page (activeTab '') instead of Manual
+                  const activeTab = ref(VALID_TABS.includes(requestedTab) ? requestedTab : (window.__rzCreateLanding ? '' : 'manual'));
+
+                  // Keep ?tab= in sync so a reload (or a copy-pasted link) lands
+                  // back on the same panel. replaceState, not pushState — tab
+                  // clicks shouldn't pile up in the browser's back-button history.
+                  watch(activeTab, (val) => {
+                        const url = new URL(window.location.href);
+                        if (val) url.searchParams.set('tab', val); else url.searchParams.delete('tab');
+                        history.replaceState(history.state, '', url);
+                  });
+
+                  // A draft handed over by the CVE page ("Open the draft", vulnerability/cveKit.js)
+                  let handedDraft = null;
+                  if (pageParams.get('draft')) {
+                        try { handedDraft = JSON.parse(sessionStorage.getItem('rz-rule-draft') || 'null'); sessionStorage.removeItem('rz-rule-draft'); } catch {}
+                  }
+                  const manualContent = ref(window.__manual_content || (handedDraft && handedDraft.content) || '');
+                  const manualFormat  = ref(window.__manual_format  || (pageParams.get('format') || '').toLowerCase());
+                  const manualLicense = ref(window.__manual_license || '');
+                  const parseContent  = ref('');
+                  const jsonContent = ref('');
+
+                  // Re-evaluated on every keystroke (it's a computed over
+                  // jsonContent) — no separate "validate" step needed.
+                  const jsonValidity = computed(() => {
+                        if (!jsonContent.value.trim()) return { valid: null, message: '' };
+                        try {
+                              JSON.parse(jsonContent.value);
+                              return { valid: true, message: 'Valid JSON.' };
+                        } catch (e) {
+                              return { valid: false, message: 'Invalid JSON: ' + e.message };
+                        }
+                  });
+
+                  // Purely cosmetic — only re-indents, doesn't validate (the
+                  // message above already does that live). No-ops if invalid.
+                  function formatJsonContent() {
+                        try {
+                              jsonContent.value = JSON.stringify(JSON.parse(jsonContent.value), null, 2);
+                        } catch {}
+                  }
+
+                  const trashConflictTitle = ref(window.__trash_conflict_title || null);
+                  const flashMessages      = ref(window.__flash_messages || []);
+                  const titleError         = ref(window.__title_error || null);
+
+                  const selectedLicense = ref("");
+                  const url              = ref("");
+                  const branch           = ref("");
+                  // Host detected from the URL — sent along so older code paths
+                  // that still read is_generic_source behave.
+                  const isGenericSource  = computed(() => url.value.trim() !== '' && gitProvider(url.value.trim()) !== 'github');
+                  const detectedHost     = computed(() => {
+                        try { return new URL(url.value.trim()).hostname ? gitProviderLabel(url.value.trim()) : ''; } catch { return ''; }
+                  });
+                  const availableBranches = ref([]);
+                  const branchesLoading  = ref(false);
+                  const branchesError    = ref("");
+                  const importError      = ref("");
+
+                  let _branchDebounce = null;
+                  let _branchRequestId = 0;
+                  watch(url, (val) => {
+                        availableBranches.value = [];
+                        branchesError.value     = "";
+                        clearTimeout(_branchDebounce);
+                        const trimmed = val.trim();
+                        // Any git host (GitHub, GitLab, Gitea, …) — the server lists
+                        // the branches with `git ls-remote` or the host's API.
+                        let parsed;
+                        try { parsed = new URL(trimmed); } catch { return; }
+                        if (!/^https?:$/.test(parsed.protocol) || parsed.pathname.split('/').filter(Boolean).length < 2) return;
+                        _branchDebounce = setTimeout(async () => {
+                              const requestId = ++_branchRequestId;
+                              branchesLoading.value = true;
+                              try {
+                                    const res  = await fetch(`/rule/get_github_branches?url=${encodeURIComponent(trimmed)}`);
+                                    const data = await res.json();
+                                    if (requestId !== _branchRequestId) return; // a newer request already resolved
+                                    if (data.success && data.branches.length) {
+                                          availableBranches.value = data.branches;
+                                    } else if (!data.success) {
+                                          branchesError.value = data.error || "Could not fetch branches — check the URL.";
+                                    } else {
+                                          branchesError.value = "No branches found for this repository.";
+                                    }
+                              } catch {
+                                    if (requestId !== _branchRequestId) return;
+                                    branchesError.value = "Network error while fetching branches.";
+                              } finally {
+                                    if (requestId === _branchRequestId) branchesLoading.value = false;
+                              }
+                        }, 700);
+                  });
+
+                  const rules_formats = ref([])
+                  const number_rules_formats = ref(0)
+
+                  const is_loading = ref(false)
+                  const ruleType = ref('');
+
+                  async function fetchRulesFormats() {
+                        const res = await fetch('/rule/get_rules_formats')
+                        const data = await res.json()
+                        if (res.status === 200) {
+                              rules_formats.value = data.formats
+                              number_rules_formats.value = data.length | 0
+
+                              if (rules_formats.value.length > 0) {
+                                    ruleType.value = rules_formats.value[0].name;
+                                    if (!manualFormat.value && !window.__rzCreateLanding) manualFormat.value = rules_formats.value[0].name;
+                              }
+                        }
+                  }
+
+                  // ── Generate with AI (Beta) ──────────────────────────────
+                  const ruleDescription = ref({{ (form.description.data or '') | tojson }});
+                  const aiGenDescription = ref(requestedPrompt);
+                  const aiGenSample      = ref('');
+                  const aiGenBusy        = ref(false);
+                  const aiGenSteps       = ref([]);
+                  const aiGenError       = ref('');
+                  const aiGenDraft       = ref('');
+                  const aiGenTitle       = ref('');
+                  const aiGenExplanation = ref('');
+                  const aiGenValid       = ref(false);
+                  const aiGenModel       = ref('');
+
+                  // Click Rulezy for a worked example — shows what a good
+                  // description/sample pair looks like, doesn't submit anything.
+                  // A different one each click (never the one currently shown).
+                  const AI_GEN_EXAMPLES = [
+                        {
+                              description: 'Detect a Windows executable (PE file) that imports the function CredEnumerateW from advapi32.dll and also contains the string "Mimikatz" — commonly used for credential dumping.',
+                              sample: 'Mimikatz',
+                        },
+                        {
+                              description: 'Detect a ransom note text file containing phrases like "your files have been encrypted" alongside a bitcoin wallet address or payment instructions.',
+                              sample: 'your files have been encrypted',
+                        },
+                        {
+                              description: 'Detect a script that combines PowerShell\'s -EncodedCommand flag with an Invoke-Expression (IEX) call — a common way to run an obfuscated payload.',
+                              sample: '-EncodedCommand',
+                        },
+                        {
+                              description: 'Detect a Windows executable with an unusually high number of PE sections and no digital signature — a pattern often seen in packed or obfuscated malware.',
+                              sample: '',
+                        },
+                        {
+                              description: 'Detect a file that contains a hardcoded IP address followed by an uncommon port such as 4444 or 8080, a pattern often seen in hardcoded C2 configuration.',
+                              sample: ':4444',
+                        },
+                  ];
+                  let _lastExampleIndex = -1;
+                  function fillAiGenExample() {
+                        let idx = Math.floor(Math.random() * AI_GEN_EXAMPLES.length);
+                        if (AI_GEN_EXAMPLES.length > 1 && idx === _lastExampleIndex) {
+                              idx = (idx + 1) % AI_GEN_EXAMPLES.length;
+                        }
+                        _lastExampleIndex = idx;
+                        aiGenDescription.value = AI_GEN_EXAMPLES[idx].description;
+                        aiGenSample.value = AI_GEN_EXAMPLES[idx].sample;
+                        create_message('Example filled in — feel free to edit it, then click Generate. Click me again for a different one!', 'success-subtle');
+                  }
+
+                  async function generateWithAi() {
+                        if (!aiGenDescription.value.trim()) return;
+                        aiGenBusy.value  = true;
+                        aiGenError.value = '';
+                        aiGenSteps.value = [];
+                        aiGenDraft.value = '';
+                        aiGenTitle.value = '';
+                        aiGenExplanation.value = '';
+
+                        try {
+                              const res = await fetch('/rule/ai_generate_rule', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': $("#csrf_token").val() },
+                                    body: JSON.stringify({ description: aiGenDescription.value, sample: aiGenSample.value }),
+                              });
+                              if (!res.ok || !res.body) {
+                                    const data = await res.json().catch(() => ({}));
+                                    aiGenError.value = data.error || `Request failed (${res.status}).`;
+                                    return;
+                              }
+
+                              const reader = res.body.getReader();
+                              const decoder = new TextDecoder();
+                              let buffer = '';
+
+                              while (true) {
+                                    const { done, value } = await reader.read();
+                                    if (done) break;
+                                    buffer += decoder.decode(value, { stream: true });
+
+                                    let newlineIndex;
+                                    while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
+                                          const line = buffer.slice(0, newlineIndex).trim();
+                                          buffer = buffer.slice(newlineIndex + 1);
+                                          if (!line) continue;
+
+                                          const event = JSON.parse(line);
+                                          if (event.type === 'step') {
+                                                aiGenSteps.value = [...aiGenSteps.value, { stage: event.stage, text: event.text }];
+                                          } else if (event.type === 'result') {
+                                                if (event.ok && event.rule_content) {
+                                                      aiGenDraft.value       = event.rule_content;
+                                                      aiGenTitle.value       = event.title || '';
+                                                      aiGenExplanation.value = event.explanation || '';
+                                                      aiGenValid.value       = !!event.valid;
+                                                      aiGenModel.value       = event.model || '';
+                                                } else if (!event.ok) {
+                                                      aiGenError.value = event.error || 'Could not generate a draft.';
+                                                }
+                                          }
+                                    }
+                              }
+                        } catch (e) {
+                              aiGenSteps.value = [...aiGenSteps.value, { stage: 'error', text: String(e) }];
+                        } finally {
+                              aiGenBusy.value = false;
+                        }
+                  }
+
+                  // Hands the draft to the existing Manual tab — the human still
+                  // reviews/edits every field and clicks the normal Save button;
+                  // this never submits on its own. Title/source/description are
+                  // pre-filled defaults, not locked — everything stays editable,
+                  // and tags/license/ATT&CK/etc. still need to be filled in by hand.
+                  function useAiDraft() {
+                        manualContent.value = aiGenDraft.value;
+                        manualFormat.value  = 'yara';
+                        if (aiGenTitle.value) {
+                              const titleInput = document.getElementById('title');
+                              if (titleInput) titleInput.value = aiGenTitle.value;
+                        }
+                        const sourceInput = document.getElementById('source');
+                        if (sourceInput) sourceInput.value = `AI Generator (${aiGenModel.value || 'unknown model'})`;
+                        ruleDescription.value = aiGenExplanation.value || '';
+
+                        activeTab.value = 'manual';
+                        create_message(
+                              'Draft loaded into the Manual tab — Source and Description were pre-filled from the AI generation, both fully editable. Add license, tags, ATT&CK techniques etc. as usual, then click Save.',
+                              'success-subtle'
+                        );
+                  }
+
+                  async function import_git_url() {
+                        is_loading.value  = true;
+                        importError.value = "";
+                        $("#github-url-error").text("");
+                        if (!url.value.trim()) {
+                              $("#github-url-error").text("Please provide a git repository URL.");
+                              is_loading.value = false;
+                              return;
+                        }
+                        try {
+                              const res  = await fetch('/rule/import_rules_from_github', {
+                                    headers: { "X-CSRFToken": $("#csrf_token").val(), "Content-Type": "application/json" },
+                                    method:  "POST",
+                                    body:    JSON.stringify({ "url": url.value, "license": selectedLicense.value, "branch": branch.value.trim() || null, "is_generic_source": isGenericSource.value, "force_format": forceFormat.value || null })
+                              });
+                              const data = await res.json();
+                              if (res.status === 201) {
+                                    const b = branch.value.trim();
+                                    window.location.href = "/rule/import_loading/" + data.session_uuid + (b ? "?branch=" + encodeURIComponent(b) : "");
+                              } else {
+                                    importError.value = data.message || "An unexpected error occurred.";
+                                    create_message(data.message, data.toast_class || "danger-subtle");
+                              }
+                        } catch (e) {
+                              importError.value = "Network error — please try again.";
+                        }
+                        is_loading.value = false;
+                  }
+
+                  const fileZip = ref(null)
+                  const selectedLicenseZip = ref("")
+                  // Format forced for files without a known extension (issue #9) — the formats this instance knows
+                  const forceFormat = ref("");
+                  const forceFormatZip = ref("");
+                  const importFormats = ref([]);
+                  fetch('/api/config/formats').then(r => r.ok ? r.json() : null)
+                        .then(d => { importFormats.value = ((d && d.formats) || []).filter(f => f.key && f.key !== 'no format'); })
+                        .catch(() => {});
+                  const is_loading_zip = ref(false)
+                  const isDraggingZip = ref(false)
+                  const zipFileError = ref("")
+
+                  function validateZipFile(file) {
+                        if (!file) return false;
+                        if (!file.name.toLowerCase().endsWith('.zip')) {
+                              zipFileError.value = 'Only .zip files are accepted.';
+                              return false;
+                        }
+                        zipFileError.value = '';
+                        return true;
+                  }
+                  function onZipFileChange(event) {
+                        const file = event.target.files[0];
+                        if (file && validateZipFile(file)) fileZip.value = file;
+                  }
+                  function onZipDrop(event) {
+                        isDraggingZip.value = false;
+                        const file = event.dataTransfer.files[0];
+                        if (file && validateZipFile(file)) fileZip.value = file;
+                  }
+                  function clearZipFile() {
+                        fileZip.value = null;
+                        zipFileError.value = '';
+                  }
+                  function formatFileSize(bytes) {
+                        if (bytes < 1024) return bytes + ' B';
+                        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+                  }
+
+                  async function import_zip() {
+                        is_loading_zip.value = true;
+                        zipFileError.value = "";
+
+                        if (!fileZip.value) {
+                              zipFileError.value = "You must select a ZIP file.";
+                              is_loading_zip.value = false;
+                              return;
+                        }
+
+                        let formData = new FormData();
+                        formData.append("zipfile", fileZip.value);
+                        formData.append("license", selectedLicenseZip.value);
+                        if (forceFormatZip.value) formData.append("force_format", forceFormatZip.value);
+
+                        try {
+                              const res = await fetch('/rule/import_rules_from_zip', {
+                                    method: "POST",
+                                    headers: { "X-CSRFToken": $("#csrf_token").val() },
+                                    body: formData
+                              });
+                              const data = await res.json().catch(() => ({}));
+                              if (res.status === 201) {
+                                    window.location.href = "/rule/import_loading/" + data.session_uuid;
+                                    return;
+                              }
+                              zipFileError.value = data.message || `The upload failed (${res.status}).`;
+                              create_message(zipFileError.value, data.toast_class || 'danger-subtle');
+                        } catch (e) {
+                              zipFileError.value = 'Network error — the file could not be sent.';
+                        }
+
+                        is_loading_zip.value = false;
+                  }
+
+                  const detectedVulnerabilities = ref(/^[A-Z0-9][A-Z0-9-]{3,40}$/.test(requestedCve) ? [requestedCve] : []);
+                  const selectedTags = ref([]);
+                  // ?attack=T1003&attack_name=… (technique page's "Write it" links)
+                  const requestedAttack = (pageParams.get('attack') || '').trim().toUpperCase();
+                  const selectedAttacks = ref(/^T\d{4}(\.\d{3})?$/.test(requestedAttack)
+                        ? [{ technique_id: requestedAttack, name: (pageParams.get('attack_name') || requestedAttack).slice(0, 200), tactic_keys: [] }]
+                        : []);
+                  const selectedRelatedRules = ref([]);
+
+                  const formData = Vue.reactive({
+                        version: window.__manual_version || '1.0',
+                  });
+
+                  // ── GitHub import proposal (non-admin) ──────────────────────
+                  const isAdminUser        = {{ (current_user.is_admin() or current_user.has_permission('github.manage')) | tojson }};
+                  const proposalMessage    = ref("");
+                  const proposalSubmitting = ref(false);
+                  const myProposals        = ref([]);
+                  const myProposalsLoading = ref(false);
+
+                  async function fetchMyProposals() {
+                        myProposalsLoading.value = true;
+                        try {
+                              const res  = await fetch('/rule/github_proposal/mine');
+                              const data = await res.json();
+                              if (res.ok) myProposals.value = data.items || [];
+                        } catch (e) {
+                              // silent — non-critical widget
+                        }
+                        myProposalsLoading.value = false;
+                  }
+
+                  async function submitGithubProposal() {
+                        if (!url.value.trim()) {
+                              create_message('The repository URL is required.', 'warning-subtle');
+                              return;
+                        }
+                        proposalSubmitting.value = true;
+                        try {
+                              const res  = await fetch('/rule/github_proposal/create', {
+                                    method:  "POST",
+                                    headers: { "X-CSRFToken": $("#csrf_token").val(), "Content-Type": "application/json" },
+                                    body:    JSON.stringify({
+                                          repo_url: url.value.trim(),
+                                          branch:   branch.value.trim() || null,
+                                          license:  selectedLicense.value || null,
+                                          message:  proposalMessage.value || null,
+                                          is_generic_source: isGenericSource.value,
+                                    })
+                              });
+                              const data = await res.json();
+                              create_message(data.message, data.toast_class || (res.ok ? "success-subtle" : "danger-subtle"));
+                              if (res.ok) {
+                                    url.value = "";
+                                    branch.value = "";
+                                    selectedLicense.value = "";
+                                    proposalMessage.value = "";
+                                    fetchMyProposals();
+                              }
+                        } catch (e) {
+                              create_message('Network error — please try again.', 'danger-subtle');
+                        }
+                        proposalSubmitting.value = false;
+                  }
+
+                  async function cancelMyProposal(proposal) {
+                        if (!(await window.rzConfirm(`Cancel your proposal for ${proposal.repo_url}?`))) return;
+                        const res  = await fetch(`/rule/github_proposal/${proposal.uuid}/cancel`, {
+                              method:  "POST",
+                              headers: { "X-CSRFToken": $("#csrf_token").val(), "Content-Type": "application/json" },
+                        });
+                        const data = await res.json();
+                        create_message(data.message, data.toast_class || (res.ok ? "success-subtle" : "danger-subtle"));
+                        if (res.ok) fetchMyProposals();
+                  }
+
+                  // ── Parse tab: don't lose typed content across a server redirect ──
+                  const PARSE_DRAFT_KEY = 'rz-parse-draft';
+                  function saveParseDraft() {
+                        try {
+                              sessionStorage.setItem(PARSE_DRAFT_KEY, JSON.stringify({
+                                    content: parseContent.value,
+                                    format:  ruleType.value,
+                              }));
+                        } catch {}
+                  }
+                  function restoreParseDraft() {
+                        try {
+                              const raw = sessionStorage.getItem(PARSE_DRAFT_KEY);
+                              if (!raw) return;
+                              sessionStorage.removeItem(PARSE_DRAFT_KEY);
+                              const draft = JSON.parse(raw);
+                              if (draft.content) parseContent.value = draft.content;
+                              if (draft.format)  ruleType.value = draft.format;
+                        } catch {}
+                  }
+
+                  // ── JSON tab: server preview of every imported field, refreshed
+                  // (debounced) whenever the pasted JSON parses ──
+                  const jsonPreview = ref(null);
+                  const jsonPreviewError = ref('');
+                  const jsonPreviewLoading = ref(false);
+                  let jsonPreviewTimer = null;
+                  let jsonPreviewSeq = 0;
+                  async function fetchJsonPreview() {
+                        const seq = ++jsonPreviewSeq;
+                        jsonPreviewLoading.value = true;
+                        try {
+                              const res = await fetch('/rule/import_from_json/preview', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': $("#csrf_token").val() },
+                                    body: JSON.stringify({ rule_json: jsonContent.value }),
+                              });
+                              const data = await res.json().catch(() => ({}));
+                              if (seq !== jsonPreviewSeq) return;
+                              jsonPreview.value = data.success ? data.preview : null;
+                              jsonPreviewError.value = data.success ? '' : (data.message || 'Preview failed.');
+                        } catch {
+                              if (seq === jsonPreviewSeq) { jsonPreview.value = null; jsonPreviewError.value = 'Preview failed.'; }
+                        } finally {
+                              if (seq === jsonPreviewSeq) jsonPreviewLoading.value = false;
+                        }
+                  }
+                  watch(jsonContent, () => {
+                        clearTimeout(jsonPreviewTimer);
+                        jsonPreview.value = null;
+                        jsonPreviewError.value = '';
+                        jsonPreviewSeq++;
+                        jsonPreviewLoading.value = false;
+                        if (jsonValidity.value.valid) jsonPreviewTimer = setTimeout(fetchJsonPreview, 500);
+                  });
+                  const jsonCanImport = computed(() =>
+                        !!jsonPreview.value && jsonPreview.value.valid && !jsonPreview.value.existing);
+
+                  // ── JSON tab: same safety net as Parse ──
+                  const JSON_DRAFT_KEY = 'rz-json-draft';
+                  function saveJsonDraft() {
+                        try { sessionStorage.setItem(JSON_DRAFT_KEY, jsonContent.value); } catch {}
+                  }
+                  function restoreJsonDraft() {
+                        try {
+                              const raw = sessionStorage.getItem(JSON_DRAFT_KEY);
+                              if (!raw) return;
+                              sessionStorage.removeItem(JSON_DRAFT_KEY);
+                              jsonContent.value = raw;
+                        } catch {}
+                  }
+
+                  // ── GitHub API rate-limit status (admin/GitHub-manager only,
+                  // same audience as the import form above) — GET /rate_limit
+                  // is exempt from the quota it reports on, so it's free to
+                  // call; fetched on mount and on-demand, never on a timer. ──
+                  const rateLimitStatus = ref(null);
+                  async function fetchRateLimitStatus() {
+                        try {
+                              const res = await fetch('/rule/github/rate_limit_status');
+                              if (res.ok) rateLimitStatus.value = await res.json();
+                        } catch { rateLimitStatus.value = null; }
+                  }
+                  const rateLimitResetLabel = Vue.computed(() => {
+                        const s = rateLimitStatus.value;
+                        if (!s || s.reset_in_seconds == null) return '';
+                        const mins = Math.ceil(s.reset_in_seconds / 60);
+                        if (mins <= 1) return 'less than a minute';
+                        if (mins < 60) return `${mins} min`;
+                        return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+                  });
+
+                  onMounted(() => {
+                        fetchRulesFormats();
+                        if (!isAdminUser) fetchMyProposals();
+                        else fetchRateLimitStatus();
+                        if (activeTab.value === 'parse') restoreParseDraft();
+                        if (activeTab.value === 'json')  restoreJsonDraft();
+                  });
+
+
+                  const base = {
+                        activeTab,
+                        message_list,
+                        isAdminUser, rateLimitStatus, rateLimitResetLabel, fetchRateLimitStatus,
+                        trashConflictTitle, flashMessages, titleError,
+                        manualLicense,
+                        selectedLicense,
+                        url,
+                        branch,
+                        isGenericSource,
+                        detectedHost,
+                        availableBranches,
+                        branchesLoading,
+                        branchesError,
+                        importError,
+                        rules_formats,
+                        number_rules_formats,
+                        is_loading,
+                        fetchRulesFormats,
+                        import_git_url,
+                        ruleType,
+                        fileZip,
+                        selectedLicenseZip,
+                        is_loading_zip,
+                        import_zip,
+                        isDraggingZip,
+                        zipFileError,
+                        onZipFileChange,
+                        onZipDrop,
+                        clearZipFile,
+                        formatFileSize,
+
+                        manualContent,
+                        manualFormat,
+                        parseContent,
+                        saveParseDraft,
+                        jsonContent,
+                        saveJsonDraft,
+                        jsonValidity,
+                        jsonPreview, jsonPreviewError, jsonPreviewLoading, jsonCanImport,
+                        formatJsonContent,
+                        detectedVulnerabilities,
+                        selectedTags,
+                        selectedAttacks,
+                        selectedRelatedRules,
+                        formData,
+
+                        proposalMessage,
+                        proposalSubmitting,
+                        myProposals,
+                        myProposalsLoading,
+                        submitGithubProposal,
+                        cancelMyProposal,
+
+                        ruleDescription,
+                        forceFormat, forceFormatZip, importFormats,
+                        aiGenDescription,
+                        aiGenSample,
+                        aiGenBusy,
+                        aiGenSteps,
+                        aiGenError,
+                        aiGenDraft,
+                        aiGenTitle,
+                        aiGenExplanation,
+                        aiGenValid,
+                        aiGenModel,
+                        fillAiGenExample,
+                        generateWithAi,
+                        useAiDraft,
+                  };
+                  // v2 page (templates/v2/rule/rule.html) adds its own state on top — the classic page has none
+                  const extra = window.__rzCreateExtend
+                        ? window.__rzCreateExtend({ ref, computed, watch, onMounted, create_message, state: base, Vue })
+                        : {};
+                  return Object.assign(base, extra);
+            }
+      }).mount('#main-container');
+
+</script>

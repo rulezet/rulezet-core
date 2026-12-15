@@ -3,6 +3,7 @@ import io
 import json
 import zipfile
 import os
+import shutil
 import tempfile
 from threading import Thread
 from flask import  request, send_file, current_app, abort
@@ -130,7 +131,7 @@ def rule() -> render_template:
         valide , error = verify_syntax_rule_by_format(rule_dict)
 
         if valide == False:
-                return render_template("rule/rule.html", error=error, form=form, ai_generate_available=ai_generate_available,
+                return render_ui("rule/rule.html", error=error, form=form, ai_generate_available=ai_generate_available,
                                        deep_validation_available=deep_validation_available)
 
         v_data = request.form.get('vulnerabilities')
@@ -180,7 +181,7 @@ def rule() -> render_template:
             t_id    = parts[2] if len(parts) > 2 else ''
             t_title = parts[3] if len(parts) > 3 else 'deleted rule'
             flash(f'TRASH_CONFLICT:{t_uuid}:{t_id}:{t_title}', 'warning')
-            return render_template("rule/rule.html", form=form, ai_generate_available=ai_generate_available,
+            return render_ui("rule/rule.html", form=form, ai_generate_available=ai_generate_available,
                                    deep_validation_available=deep_validation_available)
         elif isinstance(message, str) and (message.startswith("DUPLICATE:") or message.startswith("UUID_DUPLICATE:")):
             # An active rule with this exact content (or the same uuid) already
@@ -195,13 +196,13 @@ def rule() -> render_template:
                 flash(f'A rule with {reason} already exists: "{dup_title}".', 'info')
                 return redirect(url_for('rule.detail_rule', rule_id=int(dup_id)))
             flash(f'A rule with {reason} already exists: "{dup_title}".', 'danger')
-            return render_template("rule/rule.html", form=form, ai_generate_available=ai_generate_available,
+            return render_ui("rule/rule.html", form=form, ai_generate_available=ai_generate_available,
                                    deep_validation_available=deep_validation_available)
         else:
             flash(message, 'danger')
-            return render_template("rule/rule.html", form=form, ai_generate_available=ai_generate_available,
+            return render_ui("rule/rule.html", form=form, ai_generate_available=ai_generate_available,
                                    deep_validation_available=deep_validation_available)
-    return render_template("rule/rule.html", form=form, ai_generate_available=ai_generate_available,
+    return render_ui("rule/rule.html", form=form, ai_generate_available=ai_generate_available,
                                    deep_validation_available=deep_validation_available)
 
 
@@ -4107,7 +4108,11 @@ def rename_format_json():
 
 @rule_blueprint.route("/get_rules_formats", methods=['GET'])
 def get_rules_format() -> dict:
-    formats = RuleModel.get_all_rule_format()
+    # asked by most pages and counts every rule: from the shared cache, new key on any change of
+    # a rule (cache_versions) or of the formats themselves (added, renamed, removed)
+    from app.core.db_class.rule import FormatRule
+    known = sorted((f.id, f.name) for f in FormatRule.query.all())
+    formats = cached_value(rules_key('formats', known), RuleModel.get_all_rule_format, timeout=600)
     if formats:
         return {"success": True, "formats": formats, "length": len(formats)}, 200
     return {"message": "No formats"}, 404
@@ -4447,6 +4452,32 @@ def delete_format_rule():
 #       - comment bug (found a solution to not mix a rule corp and a comment section)
 #       - external variable ?
 #
+@rule_blueprint.route("/analyze_content", methods=['POST'])
+@login_required
+def analyze_rule_content():
+    """Read a pasted rule without saving it: format (detected unless given), validity + errors,
+    metadata found in its text, existing copy — the create page fills its form from this
+    (rule_analyze_core.py). Body JSON: {content, format?, original_uuid?, title?} — the last two from the form, for the duplicate check before creating."""
+    from app.features.rule.rule_analyze_core import analyze
+    data = request.get_json(silent=True) or {}
+    content = data.get("content")
+    if not isinstance(content, str):
+        return jsonify({"errors": ["Paste a rule first."]}), 400
+    fmt = data.get("format") if isinstance(data.get("format"), str) else None
+    uuid_ = data.get("original_uuid") if isinstance(data.get("original_uuid"), str) else None
+    title = data.get("title") if isinstance(data.get("title"), str) else None
+    return jsonify(analyze(content, fmt, current_user, original_uuid=uuid_, title=title))
+
+
+@rule_blueprint.route("/same_title", methods=['GET'])
+@login_required
+def same_title_rules():
+    """Rules that already have this title, asked while it is typed on the create page (?title=)."""
+    from app.features.rule.rule_analyze_core import same_titles
+    title = (request.args.get("title") or "").strip()[:500]
+    return jsonify({"rules": same_titles(title, current_user) if len(title) >= 3 else []})
+
+
 @rule_blueprint.route("/parse_rule", methods=['GET','POST'])
 @login_required
 def parse_rule() -> dict:
@@ -4671,10 +4702,7 @@ def import_rules_from_github():
                     session_th.repo_dir = repo_dir
                     session_th.info = full_info
 
-                    session_th.start(app_obj=app_obj, user_obj=local_user)
-                    # the source's details (description, picture…) once its first rules exist
-                    from app.features.rule.github_repo_meta_jobs import queue_meta_refresh
-                    queue_meta_refresh([repo_url], local_user.id, wait_for_repo=True)
+                    session_th.start(app_obj=app_obj, user_obj=local_user)   # also queues the source's details
 
                     try:
                         from app.features.notification.notification_core import notify_admins_session_started
@@ -4707,17 +4735,56 @@ def import_rules_from_github():
     except Exception as e:
         return {"message": f"An error occurred during import: {str(e)}", "toast_class": "danger-subtle"}, 400
     
+# one rule file sent instead of a .zip (a bundle of rules in one .yar / .rules can be big)
+_SINGLE_FILE_MAX = 20 * 1024 * 1024
+
+
+def _save_single_rule_file(upload, dest_dir, force_format):
+    """One rule file sent to the import instead of a .zip: written alone in dest_dir, so the same scan
+    reads it. (format to force or None, None), or (None, error answer). A format is only forced when the
+    extension says nothing: the user's choice, else the one recognised in the content."""
+    from app.features.rule.rule_analyze_core import detect, known_formats
+    from app.features.rule.rule_format.main_format import forced_format_claims
+    from werkzeug.utils import secure_filename
+
+    def refuse(message, **more):
+        return None, ({"message": message, "toast_class": "danger-subtle", **more}, 400)
+
+    name = secure_filename(upload.filename or '')
+    if not name or not forced_format_claims(name):
+        return refuse("This is not a rule file: choose a rule file or a .zip.")
+    data = upload.read(_SINGLE_FILE_MAX + 1)
+    if len(data) > _SINGLE_FILE_MAX:
+        return refuse("This file is too big (20 MB max): put the rules in a .zip.")
+    if not data.strip():
+        return refuse("This file is empty.")
+    if b'\0' in data:
+        return refuse("This is not a text file: choose a rule file or a .zip.")
+    formats = known_formats()
+    if any(f.get_rule_files(name) for f in formats.values()):
+        force_format = None
+    elif not force_format:
+        force_format = detect(data.decode('utf-8', errors='replace')[:500000], formats)[0]
+        if not force_format:
+            return refuse("Rulezet cannot tell the format of this file: choose it, then start again.", need_format=True)
+    with open(os.path.join(dest_dir, name), 'wb') as f:
+        f.write(data)
+    return force_format, None
+
+
 @rule_blueprint.route("/import_rules_from_zip", methods=["POST"])
 @login_required
 def import_rules_from_zip():
     """
-    Import and process all YARA rules inside an uploaded ZIP file.
-    The ZIP is extracted into a temp folder, and processed the same way
+    Import and process the rules of an uploaded ZIP file, or of a single rule file
+    (same "zipfile" field). It is put in a temp folder, and processed the same way
     as GitHub repositories were.
     """
     if not _is_github_manager():
         return {"message": "Admin access required.", "toast_class": "danger-subtle"}, 403
 
+    temp_dir = None      # deleted by the session once the import is over, or here if it never starts
+    started = False
     try:
 
         if 'zipfile' not in request.files:
@@ -4734,17 +4801,24 @@ def import_rules_from_zip():
        
 
         temp_dir = tempfile.mkdtemp(prefix="rules_zip_")
+        force_format = _import_force_format(request.form.get('force_format'))
+        is_zip = (filename or '').lower().endswith('.zip')
 
-        with zipfile.ZipFile(zip_file) as z:
-            total_size = sum(m.file_size for m in z.infolist())
-            if total_size > 500 * 1024 * 1024:
-                return {"message": "ZIP too large when uncompressed (max 500 MB).", "toast_class": "danger"}, 400
-            real_temp = os.path.realpath(temp_dir)
-            for member in z.infolist():
-                dest = os.path.realpath(os.path.join(real_temp, member.filename))
-                if not dest.startswith(real_temp + os.sep) and dest != real_temp:
-                    return {"message": "Invalid ZIP: path traversal detected.", "toast_class": "danger"}, 400
-            z.extractall(temp_dir)
+        if not is_zip:
+            force_format, refused = _save_single_rule_file(zip_file, temp_dir, force_format)
+            if refused:
+                return refused
+        else:
+            with zipfile.ZipFile(zip_file) as z:
+                total_size = sum(m.file_size for m in z.infolist())
+                if total_size > 500 * 1024 * 1024:
+                    return {"message": "ZIP too large when uncompressed (max 500 MB).", "toast_class": "danger"}, 400
+                real_temp = os.path.realpath(temp_dir)
+                for member in z.infolist():
+                    dest = os.path.realpath(os.path.join(real_temp, member.filename))
+                    if not dest.startswith(real_temp + os.sep) and dest != real_temp:
+                        return {"message": "Invalid ZIP: path traversal detected.", "toast_class": "danger"}, 400
+                z.extractall(temp_dir)
 
         repo_dir = temp_dir  
         if filename:
@@ -4759,7 +4833,6 @@ def import_rules_from_zip():
             "url": "zip_upload",
             "repo_url": source
         }
-        force_format = _import_force_format(request.form.get('force_format'))
         if force_format:
             info['force_format'] = force_format      # files with no / an unknown extension (#9)
 
@@ -4771,26 +4844,32 @@ def import_rules_from_zip():
         # already-finished session then gets appended right after and
         # never gets cleaned up.
         SessionModel.sessions.append(session_th)
+        started = True
         session_th.start()
 
         log_activity("github.import_started",
-                     f"Started ZIP import '{source}'",
+                     f"Started {'ZIP' if is_zip else 'file'} import '{source}'",
                      target_type="github_import",
                      target_uuid=session_th.uuid,
                      extra={"source": source},
                      is_public=True,
-                     icon="fa-solid fa-file-zipper")
+                     icon="fa-solid fa-file-zipper" if is_zip else "fa-solid fa-file-lines")
         return {
-            "message": "ZIP uploaded and processing started!",
+            "message": f"{'ZIP' if is_zip else 'File'} uploaded and processing started!",
             "toast_class": "success-subtle",
             "session_uuid": session_th.uuid
         }, 201
 
+    except zipfile.BadZipFile:
+        return {"message": "This .zip cannot be opened: the file is damaged or is not a ZIP.", "toast_class": "danger-subtle"}, 400
     except Exception as e:
         return {
             "message": f"Error while importing ZIP: {str(e)}",
             "toast_class": "danger-subtle"
         }, 400
+    finally:
+        if temp_dir and not started:
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 @rule_blueprint.route("/import_loading/<sid>", methods=['GET'])

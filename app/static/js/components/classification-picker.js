@@ -40,6 +40,7 @@ export default {
         icon:        { type: String, default: 'fa-tag' },
         placeholder: { type: String, default: '' },
         isNew:       { type: Boolean, default: false },   // create page: nothing detected yet
+        inline:      { type: Boolean, default: false },   // v2: one chip field like tags — adding a value sets it by hand
     },
     setup(props) {
         let start = props.initial
@@ -65,8 +66,16 @@ export default {
             if (!clean || values.value.includes(clean)) { typed.value = ''; return }
             values.value.push(clean)
             typed.value = ''
+            if (props.inline) mode.value = 'manual'
         }
-        function remove(v) { values.value = values.value.filter(x => x !== v) }
+        function remove(v) {
+            values.value = values.value.filter(x => x !== v)
+            if (props.inline && props.isNew && !values.value.length) mode.value = 'auto'
+        }
+        async function onFocusInline() {
+            focused.value = true
+            if (!options.value.length) options.value = await loadOptions(props.optionsUrl)
+        }
         function onKey(e) {
             if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(typed.value) }
             else if (e.key === 'Backspace' && !typed.value && values.value.length) values.value.pop()
@@ -84,11 +93,33 @@ export default {
         const state = computed(() => JSON.stringify(mode.value === 'manual'
             ? { mode: 'manual', values: values.value } : { mode: 'auto', values: [] }))
 
-        return { mode, values, typed, focused, suggestions, isNewValue, state, editByHand, backToAuto, add, remove, onKey, onBlur }
+        return { mode, values, typed, focused, suggestions, isNewValue, state, editByHand, backToAuto, add, remove, onKey, onBlur, onFocusInline }
     },
     template: `
-<div class="clp" :class="{ 'clp--manual': mode === 'manual' }">
+<div class="clp" :class="{ 'clp--manual': mode === 'manual', 'clp--inline': inline }">
   <input type="hidden" :name="name" :value="state">
+  <template v-if="inline">
+    <label class="form-label-styled">[[ label ]]
+      <span v-if="mode === 'manual' && !isNew" class="opt-badge">set by hand</span>
+      <button v-if="mode === 'manual' && !isNew" type="button" class="clp__back" @click="backToAuto">back to automatic</button></label>
+    <div class="v2cf" :class="{ 'is-open': focused }" @click="$refs.input.focus()">
+      <i class="fa-solid v2cf-icon" :class="icon"></i>
+      <span v-for="v in values" :key="v" class="v2chip" :style="{ '--chip': '#1d4ed8' }">
+        <span class="v2chip-dot"></span>[[ v ]]<button v-if="mode === 'manual' || isNew" type="button" class="v2chip-x" @click.stop="remove(v)" :aria-label="'Remove ' + v">×</button>
+      </span>
+      <input ref="input" v-model="typed" class="v2cf-input" :placeholder="values.length ? 'Add…' : (isNew ? placeholder : 'Read from the rule — type to set by hand')"
+             @keydown="onKey" @focus="onFocusInline" @blur="onBlur" @input="mode === 'auto' && !isNew && typed && editByHand()">
+    </div>
+    <div v-if="focused && (suggestions.length || isNewValue)" class="clp__menu">
+      <button v-if="isNewValue" type="button" class="clp__opt" @mousedown.prevent="add(typed)">
+        <i class="fa-solid fa-plus me-2"></i>Create "[[ typed.trim() ]]" <span class="clp__new">new</span>
+      </button>
+      <button v-for="o in suggestions" :key="o.value" type="button" class="clp__opt" @mousedown.prevent="add(o.value)">
+        [[ o.value ]] <span class="clp__count">[[ o.count ]] rule[[ o.count === 1 ? '' : 's' ]]</span>
+      </button>
+    </div>
+  </template>
+  <template v-else>
   <div class="clp__head">
     <i class="fa-solid" :class="icon"></i>
     <span class="clp__label">[[ label ]]</span>
@@ -128,6 +159,7 @@ export default {
       </button>
     </div>
     <div class="clp__hint mt-1">Name, or Name:Detail (e.g. Windows:Sysmon). Kept as you set them: the automatic detection no longer changes them on this rule.</div>
+  </template>
   </template>
 </div>`,
 }

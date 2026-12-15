@@ -1,0 +1,51 @@
+/* RuleDrop (components/RuleDrop.js): paste / type / file zone — a flat card like the others of the page */
+.rdrop { position: relative; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); transition: border-color .15s, box-shadow .15s; }
+.rdrop:focus-within, .rdrop.is-drag { border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, .12); }
+.rdrop-field { position: relative; }
+.rdrop-ta {
+    display: block; width: 100%; height: 170px; min-height: 130px; padding: 1rem 1.15rem; border: 0; border-radius: 12px 12px 0 0; outline: none !important; box-shadow: none !important;
+    resize: vertical; background: transparent; color: var(--text-color); font: .84rem/1.65 ui-monospace, Menlo, monospace;
+}
+.rdrop-ta.has-text { min-height: 320px; }
+.rdrop-ta::placeholder { color: var(--subtle-text-color); font: 1rem/1.5 var(--bs-body-font-family, sans-serif); opacity: 1; }
+/* what is accepted: at the bottom of the empty field, gone once there is text (clicks go to the field) */
+.rdrop-types { position: absolute; left: 1.15rem; right: 1.15rem; bottom: .9rem; pointer-events: none; }
+.rdrop-foot { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .7rem .9rem; border-top: 1px solid var(--border-color); }
+.rdrop-btn, .rdrop-go { display: inline-flex; align-items: center; gap: .45rem; height: 36px; padding: 0 .85rem; border: 1px solid var(--border-color); border-radius: 9px; background: var(--card-bg-color); color: var(--text-color); font-size: .85rem; font-weight: 600; }
+.rdrop-btn i { color: var(--subtle-text-color); }
+.rdrop-btn:hover { border-color: rgba(29, 78, 216, .45); }
+.rdrop-btn--quiet { border-color: transparent; background: transparent; color: var(--subtle-text-color); }
+.rdrop-go { margin-left: auto; border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
+.rdrop-go:hover { background: #1e40af; }
+.rdrop-go:disabled { border-color: var(--border-color); background: var(--light-bg-color); color: var(--subtle-text-color); }
+.rdrop-btn:focus-visible, .rdrop-go:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(29, 78, 216, .25); }
+.rdrop-dragmsg { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: .6rem; border-radius: 12px; background: var(--card-bg-color); color: #1d4ed8; font-weight: 700; pointer-events: none; }
+@media (max-width: 640px) { .rdrop-ta { height: 230px; min-height: 230px; } .rdrop-go { flex: 1 1 100%; justify-content: center; } }
+
+/* loading screen: only over the zone, the Rulezet logo at work */
+.rdrop-loading { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem;
+    border-radius: 12px; background: rgba(248, 250, 252, .6); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: rdrop-in .15s ease-out; }
+html[data-bs-theme="dark"] .rdrop-loading { background: rgba(15, 23, 42, .6); }
+.rdrop-logo { width: 64px; height: 64px; object-fit: contain; animation: rdrop-pulse 1.2s ease-in-out infinite; }
+.rdrop-loading-text { font: 700 .92rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+@keyframes rdrop-pulse { 0%, 100% { transform: scale(1) rotate(0); opacity: 1; } 50% { transform: scale(1.12) rotate(8deg); opacity: .8; } }
+@keyframes rdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rdrop-logo, .rdrop-loading { animation: none; } }
+
+/* a chosen file: its name only, the sheet lands then the tick pops */
+.rdrop-file { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; min-height: 170px; padding: 1.2rem; text-align: center; }
+.rdrop-file-icon { position: relative; margin-bottom: .35rem; font-size: 2.6rem; line-height: 1; color: #1d4ed8; animation: rdrop-land .4s cubic-bezier(.2, .9, .3, 1.2) both; }
+.rdrop-file-ok { position: absolute; right: -12px; bottom: -6px; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--card-bg-color); border-radius: 50%; background: #15803d; color: #fff; font-size: .62rem; animation: rdrop-pop .3s .35s cubic-bezier(.2, .9, .3, 1.6) both; }
+.rdrop-file-name { max-width: 100%; font: 700 1rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); word-break: break-all; }
+.rdrop-file-size { font-size: .84rem; color: var(--subtle-text-color); }
+html[data-bs-theme="dark"] .rdrop-file-icon { color: #79b8ff; }
+@keyframes rdrop-land { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: none; } }
+@keyframes rdrop-pop { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rdrop-file-icon, .rdrop-file-ok { animation: none; } }
+.rdrop-file-what { max-width: 520px; margin-top: .3rem; font-size: .86rem; color: var(--text-color); }
+.rdrop-file-error { max-width: 520px; margin-top: .3rem; font-size: .86rem; font-weight: 600; color: #b91c1c; }
+html[data-bs-theme="dark"] .rdrop-file-error { color: #f87171; }
+.rdrop-file-format { width: min(280px, 100%); margin-top: .5rem; }
+.rdrop-file-options { width: min(340px, 100%); margin-top: .7rem; text-align: left; }
+.rdrop-file-options:empty { display: none; }
+.rdrop-file-options small { display: block; margin-top: .3rem; font-size: .78rem; color: var(--subtle-text-color); }

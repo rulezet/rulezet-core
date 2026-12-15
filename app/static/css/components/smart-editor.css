@@ -465,3 +465,14 @@
 @media (max-width: 640px) {
     .se-tb-btn { width: 24px; height: 24px; font-size: .68rem; }
 }
+
+/* "Wrap" toggle (prop wrapToggle): long lines on several lines, the text keeps its own line breaks.
+   Line numbers would no longer match the wrapped rows: the gutter is hidden while wrapping. */
+.se-wrap .se-overlay, .se-wrap .se-ta--code { white-space: pre-wrap !important; overflow-wrap: anywhere; word-break: break-word; overflow-x: hidden !important; }
+.se-wrap .se-gutter { display: none; }
+.se-tb-wrap { width: auto !important; padding: 0 .45rem !important; gap: .3rem; font-size: .72rem; }
+.se-tb-wrap.is-active { color: #1d4ed8; background: rgba(29, 78, 216, .08); }
+
+/* code mode draws its text transparent (the highlighted copy sits behind it): the placeholder
+   must get its own visible colour, or an empty editor shows nothing at all */
+.se-ta--code::placeholder { color: var(--text-muted); -webkit-text-fill-color: var(--text-muted); opacity: .85; }

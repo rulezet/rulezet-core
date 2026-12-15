@@ -1,0 +1,633 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — create a rule (/rule/create_rule), shown instead of rule/rule.html in v2 mode.
+   Same logic as the classic page (rule/_create_rule_script.html, shared) + js/rule/create/createRuleV2.js:
+   a starting page that explains each way in (cards shown by role and settings), then numbered steps.
+   "Write or paste" reads the rule as it is pasted (POST /rule/analyze_content) and fills the form —
+   no separate Parse section. Styled by css/v2/rule/create_rule.css + css/v2/forms.css. #}
+{% import 'macros/classification_fields.html' as clf %}
+{% block title %}New rule — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/classification-picker.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/base/rule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/base/detail_rule_section_card.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/theme-bridge.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/smart-editor.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/license-input.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/ai-thinking-steps.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule_relation/rulePicker.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/editor/editor-ui.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/rule-import-preview.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/rule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/json-tree.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/rule-drop.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/create_rule.css') }}">
+{% endblock %}
+{% set trash_conflict_title = none %}
+{% set flash_messages = [] %}
+{% for category, message in get_flashed_messages(with_categories=True) %}
+  {% if message.startswith('TRASH_CONFLICT:') %}
+    {% set parts = message.split(':', 3) %}
+    {% set trash_conflict_title = parts[3] if parts|length > 3 else 'deleted rule' %}
+  {% elif category != 'warning' or not message.startswith('TRASH') %}
+    {% set _ = flash_messages.append({'category': category, 'message': message}) %}
+  {% endif %}
+{% endfor %}
+{% set is_git = current_user.is_admin() or current_user.has_permission('github.manage') %}
+{% set author_name = ((current_user.first_name or "") ~ " " ~ (current_user.last_name or ""))|trim or current_user.get_username() %}
+
+{% block content %}
+<div id="main-container" class="v2-page v2-page--wide v2-create" v-cloak>
+<div class="v2-ph">
+    <nav aria-label="breadcrumb" class="v2-ph-crumb">
+        <ol class="breadcrumb mb-0" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
+            <li class="breadcrumb-item"><a href="/rule/rules_list" class="text-decoration-none text-muted">Rules</a></li>
+            <li class="breadcrumb-item active text-muted" aria-current="page">New rule</li>
+        </ol>
+    </nav>
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-file-circle-plus"></i></span>
+        <div>
+            <h1 class="v2-ph-title">New rule</h1>
+            <p class="v2-ph-desc">Add one rule or a whole collection. Every rule is checked by its format's validator before it is saved.</p>
+        </div>
+    </div>
+</div>
+
+<!-- ══ mode bar (inside a mode) ══ -->
+<div v-if="activeTab" class="cr-modebar">
+    <button type="button" class="cr-back" @click="activeTab = ''"><i class="fas fa-arrow-left"></i>All the ways to add rules</button>
+</div>
+
+<!-- ══════════════ starting page ══════════════ -->
+<section v-if="!activeTab" class="cr-start" aria-label="How do you want to add rules?">
+    <header class="v2-sec"><h2>Add a rule</h2><span class="v2-sec__note">A pasted rule is shown to you before it is created</span></header>
+    <rule-drop csrf="{{ csrf_token() }}" :can-files="{{ is_git | tojson }}" :formats="dropFormats" :file-license="selectedLicenseZip" :active="!activeTab" data-tour="create-tab-manual" @route="routeDrop">
+{% if is_git %}
+        <template #file-options><license-input v-model="selectedLicenseZip" label="License"></license-input>
+            <small>Optional, for the rules that do not state one.</small></template>
+{% endif %}
+        <template #types><span class="cr-drop-types">
+            <span v-for="fm in dropFormats" :key="fm.name" :title="fm.title"><img v-if="fm.logo" :src="fm.logo" alt=""><b>[[ fm.title ]]</b></span>
+        </span>
+        <span class="cr-drop-also">{% if is_git %}You can also drop a rule file, a .zip or a Rulezet JSON, or paste the link of a Git repository.{% else %}You can also paste a Rulezet JSON, or the link of a Git repository to propose it.{% endif %}</span></template>
+    </rule-drop>
+
+    <header class="v2-sec"><h2>Other ways</h2></header>
+    <div class="cr-rows">
+        <button type="button" class="cr-row" @click="openMode('manual')">
+            <span class="cr-row-vis"><i class="fas fa-list-check"></i></span>
+            <span class="cr-row-text"><span class="cr-row-title">Fill in the full form</span><span class="cr-row-desc">The rule and its details side by side: tags, CVEs, ATT&amp;CK, platforms, malware, references, linked rules.</span></span>
+            <i class="fas fa-chevron-right cr-row-go" aria-hidden="true"></i>
+        </button>
+{% if can_use_editor %}
+        <button type="button" class="cr-row" @click="openMode('yara_editor')" data-tour="create-tab-editor">
+            <span class="cr-row-vis"><img src="{{ url_for('static', filename='images/formats/yara.png') }}" alt="YARA" loading="lazy"></span>
+            <span class="cr-row-text"><span class="cr-row-title">YARA editor <span class="cr-beta">Beta</span></span><span class="cr-row-desc">Write YARA with completion, live checks{% if can_use_tests %}, tests on samples{% endif %} and the external linters, then create from the editor.</span></span>
+            <i class="fas fa-chevron-right cr-row-go" aria-hidden="true"></i>
+        </button>
+{% endif %}
+{% if can_use_sigma_editor %}
+        <button type="button" class="cr-row" @click="openMode('sigma_editor')">
+            <span class="cr-row-vis"><img src="{{ url_for('static', filename='images/formats/sigma.svg') }}" alt="Sigma" loading="lazy"></span>
+            <span class="cr-row-text"><span class="cr-row-title">Sigma editor <span class="cr-beta">Beta</span></span><span class="cr-row-desc">Write Sigma with the schema checked as you type — one rule per --- document.</span></span>
+            <i class="fas fa-chevron-right cr-row-go" aria-hidden="true"></i>
+        </button>
+{% endif %}
+{% if ai_generate_available %}
+        <button type="button" class="cr-row" @click="openMode('ai_generate')">
+            <span class="cr-row-vis">{% if mascot_enabled %}<img src="{{ url_for('static', filename='images/rulezy/rule-generator.png') }}" alt="Rulezy" loading="lazy">{% else %}<i class="fas fa-wand-magic-sparkles"></i>{% endif %}</span>
+            <span class="cr-row-text"><span class="cr-row-title">Draft with AI <span class="cr-beta">Beta</span></span><span class="cr-row-desc">Describe what to catch and get a YARA draft — it always comes back to the form for you to review.</span></span>
+            <i class="fas fa-chevron-right cr-row-go" aria-hidden="true"></i>
+        </button>
+{% endif %}
+        <button type="button" class="cr-row" @click="openMode('json')">
+            <span class="cr-row-vis"><img src="{{ url_for('static', filename='images/icons/json.svg') }}" alt="JSON" loading="lazy"></span>
+            <span class="cr-row-text"><span class="cr-row-title">From a rule's JSON</span><span class="cr-row-desc">Recreate a rule exported from Rulezet (Download → JSON) — every field previewed before import.</span></span>
+            <i class="fas fa-chevron-right cr-row-go" aria-hidden="true"></i>
+        </button>
+{% if is_git %}
+        <button type="button" class="cr-row" @click="openMode('github')" data-tour="create-tab-git">
+            <span class="cr-row-vis"><i class="fa-brands fa-git-alt cr-git"></i></span>
+            <span class="cr-row-text"><span class="cr-row-title">Import a Git repository</span><span class="cr-row-desc">GitHub, GitLab, Gitea, Bitbucket or any git server — every file read, the ones that fail kept in Invalid rules.</span></span>
+            <i class="fas fa-chevron-right cr-row-go" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="cr-row" @click="openMode('zip')" data-tour="create-tab-zip">
+            <span class="cr-row-vis"><i class="fas fa-file-zipper cr-zip"></i></span>
+            <span class="cr-row-text"><span class="cr-row-title">Upload a ZIP</span><span class="cr-row-desc">A folder of rule files in a .zip — each file classified by format and checked.</span></span>
+            <i class="fas fa-chevron-right cr-row-go" aria-hidden="true"></i>
+        </button>
+{% else %}
+        <button type="button" class="cr-row" @click="openMode('github')" data-tour="create-tab-git">
+            <span class="cr-row-vis"><i class="fa-brands fa-git-alt cr-git"></i></span>
+            <span class="cr-row-text"><span class="cr-row-title">Propose a Git repository</span><span class="cr-row-desc">Know a repository of good rules? Send it: a Git manager reviews it and imports it for everyone.</span></span>
+            <i class="fas fa-chevron-right cr-row-go" aria-hidden="true"></i>
+        </button>
+{% endif %}
+    </div>
+</section>
+
+<!-- ══════════════ Write or paste ══════════════ -->
+<section v-show="activeTab === 'manual'" class="cr-flow">
+<form action="{{ url_for('rule.rule') }}" method="post" id="form" @submit="onSubmit" novalidate>
+    {{ form.hidden_tag() }}
+    <input type="hidden" name="format" :value="manualFormat">
+
+    <div v-if="trashConflictTitle" class="cr-alert cr-alert--warn">
+        <i class="fa-solid fa-trash-can-arrow-up"></i>
+        <div><b>This rule is in the trash.</b> A deleted rule named “[[ trashConflictTitle ]]” has the same content — restore it instead of creating a copy.</div>
+        {% if current_user.is_admin() %}<a href="/rule/trash" class="cr-btn cr-btn--sm">Go to the trash</a>{% endif %}
+    </div>
+    <div v-for="(fm, i) in flashMessages" :key="i" class="cr-alert" :class="fm.category === 'danger' ? 'cr-alert--error' : fm.category === 'success' ? 'cr-alert--ok' : 'cr-alert--warn'">
+        <i class="fas" :class="fm.category === 'danger' ? 'fa-circle-exclamation' : 'fa-circle-info'"></i><div>[[ fm.message ]]</div>
+    </div>
+    {% if error %}<div class="cr-alert cr-alert--error"><i class="fas fa-circle-exclamation"></i><div>{{ error }}</div></div>{% endif %}
+
+    <div class="cr-split">
+    <!-- left: the rule, read as it is pasted -->
+    <div class="cr-pane cr-pane--rule" data-tour="create-content">
+        <header class="v2-sec"><h2>Your rule</h2><span class="v2-sec__note">format, check and details read as you paste</span></header>
+            <div class="cr-format-row">
+                <label class="cr-check-label" for="cr-format">Format</label>
+                <select id="cr-format" class="form-select form-select-sm cr-format-select" :value="manualFormat" @change="pickFormat($event.target.value)">
+                    <option value="" disabled>Choose…</option>
+                    <option v-for="fmt in rules_formats" :key="fmt.id" :value="fmt.name">[[ fmt.name ]]</option>
+                </select>
+                <span v-if="analyzing" class="cr-fstate"><span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem;border-width:.12em"></span>guessing…</span>
+                <span v-else-if="analysis && analysis.format && !formatPicked && analysis.certain" class="cr-fstate cr-fstate--ok"><i class="fas fa-check"></i>detected</span>
+                <span v-else-if="analysis && analysis.format && !formatPicked" class="cr-fstate cr-fstate--warn">a guess — check it</span>
+                <span v-else-if="formatPicked" class="cr-fstate">chosen by you · <button type="button" @click="autoFormat">detect again</button></span>
+                <span v-else class="cr-fstate">detected when you paste</span>
+                <button type="button" class="cr-btn cr-btn--sm cr-sync" :disabled="syncing || !manualContent.trim()" @click="syncFromRule"
+                    title="Read the rule again and fill the details on the right with what it states (title, description, license, CVEs, ATT&CK…). The rule itself is never changed.">
+                    <i class="fas" :class="syncing ? 'fa-spinner fa-spin' : 'fa-arrow-right-arrow-left'"></i>Fill the details from the rule</button>
+            </div>
+            <!-- what Rulezet read -->
+            <div class="cr-check" :class="{ 'is-busy': analyzing }" v-if="manualContent.trim() || analyzeFailed" aria-live="polite">
+                <div v-if="analyzing && !analysis" class="cr-check-row cr-check-row--busy">Reading the rule…</div>
+                <div v-else-if="analyzeFailed" class="cr-alert cr-alert--error"><i class="fas fa-circle-exclamation"></i><div>[[ analyzeFailed ]]</div>
+                    <button type="button" class="cr-btn cr-btn--sm" @click="autoFormat">Try again</button></div>
+                <template v-else-if="analysis">
+                    <div v-if="analysis.candidates && analysis.candidates.length > 1 && !formatPicked && !analysis.certain" class="cr-check-row cr-check-row--sub">
+                        <span class="cr-check-label">Also possible</span>
+                        <button v-for="c in analysis.candidates.filter(x => x !== manualFormat).slice(0, 4)" :key="c" type="button" class="cr-alt" @click="pickFormat(c)">[[ c ]]</button>
+                    </div>
+                    <div v-if="analysis.valid" class="cr-alert cr-alert--ok"><i class="fas fa-circle-check"></i>
+                        <div><b>Valid [[ manualFormat ]] rule.</b> <template v-if="found.length">Found in it: [[ found.join(' · ') ]] — filled in below.</template><template v-else>Nothing to fill in from its text — add the details below.</template></div></div>
+                    <div v-else class="cr-alert cr-alert--error"><i class="fas fa-circle-exclamation"></i>
+                        <div><b>The [[ manualFormat || 'rule' ]] validator found a problem.</b>
+                            <ul class="cr-errors"><li v-for="(e, i) in analysis.errors" :key="i">[[ e ]]</li></ul>
+                            <a href="/rule/how_validation_works" target="_blank" rel="noopener">How validation works</a></div></div>
+                    <div v-if="analysis.existing" class="cr-alert cr-alert--warn"><i class="fas fa-clone"></i>
+                        <div><b>Rulezet already has this rule:</b> <a :href="'/rule/detail_rule/' + analysis.existing.id">[[ analysis.existing.title ]]</a>. Open it to propose an edit instead of creating a copy.</div></div>
+                </template>
+            </div>
+            <smart-editor v-model="manualContent" mode="code" :language="manualFormat || 'text'" name="to_string"
+                placeholder="Paste your rule here, or write it — YARA, Sigma, Suricata, Zeek, KQL, Elastic, Splunk…&#10;&#10;rule My_Detection {&#10;    strings:&#10;        $a = &quot;suspicious string&quot;&#10;    condition:&#10;        $a&#10;}" min-height="460px" max-height="4000px"></smart-editor>
+            {% if form.to_string.errors %}<div class="cr-field-error">{{ form.to_string.errors[0] }}</div>{% endif %}
+
+            <deep-validate-suricata :format="manualFormat" :content="manualContent"></deep-validate-suricata>
+    </div>
+
+    <!-- right: details (filled in automatically) + create, sticky -->
+    <aside class="cr-pane cr-pane--side v2-form" data-tour="create-identity">
+        <header class="v2-sec"><h2>Details</h2><span class="v2-sec__note">filled in from the rule</span></header>
+        <div class="cr-side-scroll">
+            <details class="cr-sec" open>
+                <summary>Identity<span class="cr-sec-sum" v-if="f.title">[[ f.title ]]</span></summary>
+                <div class="row g-3">
+                <div class="col-sm-8">
+                    <label class="form-label-styled" for="title">Title<span class="req-badge">required</span></label>
+                    <input id="title" name="title" class="form-control" v-model="f.title" @input="touch('title')" placeholder="e.g. Detect_Mimikatz_Sekurlsa" maxlength="500">
+                    <div v-if="titleError" class="cr-field-error" v-html="titleError"></div>
+                </div>
+                <div class="col-sm-4">
+                    <version-picker v-model="formData.version" label="Version"></version-picker>
+                    <input type="hidden" name="version" :value="formData.version">
+                </div>
+                <div class="col-12">
+                    <license-input v-model="manualLicense" required @update:model-value="touch('license')"></license-input>
+                    <input type="hidden" name="license" :value="manualLicense">
+                </div>
+                <div class="col-12">
+                    <label class="form-label-styled" for="source">Source<span class="opt-badge">optional</span></label>
+                    <input id="source" name="source" class="form-control" v-model="f.source" @input="touch('source')" placeholder="https://github.com/org/repo or a name">
+                </div>
+                </div>
+            </details>
+            <details class="cr-sec" :open="!!ruleDescription">
+                <summary>Description<span class="cr-sec-sum">[[ ruleDescription ? ruleDescription.slice(0, 60) + (ruleDescription.length > 60 ? '…' : '') : 'empty' ]]</span></summary>
+                    <smart-editor v-model="ruleDescription" mode="markdown" name="description" @update:model-value="touch('description')"
+                        placeholder="What this rule detects and why it matters (Markdown)…" min-height="90px" max-height="360px" :hardened-preview="true"></smart-editor>
+            </details>
+            <details class="cr-sec" open data-tour="create-classification">
+                <summary>Classification<span class="cr-sec-sum">[[ selectedTags.length ]] tags · [[ detectedVulnerabilities.length ]] CVE · [[ selectedAttacks.length ]] ATT&amp;CK</span></summary>
+                <div class="row g-3">
+                <div class="col-12">
+                    <tag-input :inline="true" v-model="selectedTags" label="Tags" :user-id="{{ current_user.id }}" placeholder="Search and add tags…"></tag-input>
+                    <input type="hidden" name="tags" :value="JSON.stringify(selectedTags)">
+                </div>
+                <div class="col-12">
+                    <vulnerability-input :inline="true" v-model="detectedVulnerabilities" target-type="rule" label="Vulnerabilities (CVE, GHSA…)"></vulnerability-input>
+                    <input type="hidden" name="vulnerabilities" :value="JSON.stringify(detectedVulnerabilities)">
+                </div>
+                <div class="col-12">
+                    <attack-input :inline="true" v-model="selectedAttacks" label="ATT&CK techniques" csrf-token="{{ csrf_token() }}"></attack-input>
+                    <input type="hidden" name="attacks" :value="JSON.stringify(selectedAttacks)">
+                </div>
+                            </div>
+            </details>
+            <details class="cr-sec" :open="!!(selectedRelatedRules.length || f.original_uuid || f.references)">
+                <summary>Links<span class="cr-sec-sum">[[ selectedRelatedRules.length ]] linked · [[ f.references ? f.references.split('\n').filter(Boolean).length : 0 ]] references<template v-if="f.original_uuid"> · UUID</template></span></summary>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <related-rule-input v-model="selectedRelatedRules" label="Linked rules" csrf-token="{{ csrf_token() }}"></related-rule-input>
+                        <input type="hidden" name="related_rules" :value="JSON.stringify(selectedRelatedRules)">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label-styled" for="original_uuid">Original UUID<span class="opt-badge">optional</span></label>
+                        <input id="original_uuid" name="original_uuid" class="form-control" v-model="f.original_uuid" @input="touch('original_uuid')" placeholder="Kept from the source system — empty: a new one">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label-styled" for="references">References<span class="opt-badge">optional</span></label>
+                        <textarea id="references" name="references" class="form-control" rows="3" v-model="f.references" @input="touch('references')" placeholder="One per line — those in the rule are added automatically"></textarea>
+                    </div>
+                                </div>
+            </details>
+            <details class="cr-sec">
+                <summary>Platforms &amp; malware<span class="cr-sec-sum">read from the rule — open to set them by hand</span></summary>
+                {{ clf.classification_fields(is_new=True, always_open=True, inline=True) }}
+            </details>
+        </div>
+        <div class="cr-side-foot">
+            <p class="cr-foot-msg" :class="{ 'is-warn': missing.length || (analysis && (analysis.existing || !analysis.valid)) }">
+                <template v-if="missing.length">Still missing: [[ missing.join(', ') ]].</template>
+                <template v-else-if="analysis && analysis.existing">This rule already exists — open it instead.</template>
+                <template v-else-if="analysis && !analysis.valid">The validator found a problem: it will be refused until fixed.</template>
+                <template v-else>Ready — check it: duplicates and a preview before it is created.</template></p>
+            <button type="submit" class="cr-btn cr-btn--main cr-create" :disabled="submitting" :class="{ 'is-off': !canCreate }">
+                <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'"></i>Check and preview</button>
+        </div>
+    </aside>
+    </div>
+
+</form>
+</section>
+
+    <!-- preview before creating (createRuleV2.js onSubmit) -->
+    <div v-if="preview.open" class="cr-modal" role="dialog" aria-modal="true" aria-labelledby="cr-verdict-title" @click.self="closePreview" @keydown.esc="closePreview">
+      <div class="cr-modal-box">
+        <!-- the verdict, in plain words -->
+        <header class="cr-verdict" :class="'is-' + verdict.kind">
+          <span class="cr-verdict-icon"><i class="fas" :class="verdict.icon"></i></span>
+          <div><h3 id="cr-verdict-title">[[ verdict.title ]]</h3><p>[[ verdict.text ]]</p></div>
+          <button type="button" class="btn-close" aria-label="Close" @click="closePreview"></button>
+        </header>
+        <div v-if="preview.loading || preview.data" class="cr-modal-body">
+          <div v-if="preview.loading" class="cr-pv-skel"><span></span><span></span><span></span></div>
+          <!-- already there -->
+          <a v-else-if="preview.data.existing" class="cr-pv-found" :href="'/rule/detail_rule/' + preview.data.existing.id">
+            <format-chip v-if="manualFormat" :format="manualFormat" :plain="true"></format-chip>
+            <span>[[ preview.data.existing.title ]]</span><i class="fas fa-chevron-right"></i></a>
+          <!-- an error: what the validator says, and where -->
+          <div v-else-if="!preview.data.valid" class="cr-pv-err">
+            <p v-for="(e, i) in preview.data.errors" :key="i" class="cr-pv-err-msg">[[ e ]]</p>
+            <div v-if="errorLines.length" class="cr-pv-err-code"><div v-for="l in errorLines" :key="l.n" :class="{ 'is-err': l.n === errorLine }"><span>[[ l.n ]]</span><code>[[ l.text || ' ' ]]</code></div></div>
+          </div>
+          <template v-else>
+            <div v-if="!f.title.trim() || titleAsked" class="cr-pv-ask" :class="'is-' + titleState">
+              <div><b>Give it a title<i v-if="titleState === 'done'" class="fas fa-circle-check"></i></b>
+                <span v-if="titleState === 'busy'">Looking for a rule with the same title…</span>
+                <span v-else-if="titleState === 'same'">This title is already used, see below.</span>
+                <span v-else-if="titleState === 'done'">No other rule has this title.</span>
+                <span v-else>The rule has no name of its own. People will find it by this title.</span></div>
+              <input type="text" class="form-control cr-pv-title-in" :value="f.title" placeholder="Title of the rule" @input="typeTitle($event.target.value)" @keydown.enter.prevent="verdictMain">
+            </div>
+            <div v-if="!manualLicense || licenseAsked" class="cr-pv-ask" :class="manualLicense ? 'is-done' : 'is-todo'">
+              <div><b>Choose a license<i v-if="manualLicense" class="fas fa-circle-check"></i></b>
+                <span>[[ manualLicense ? 'The rule will be shared under ' + manualLicense + '.' : 'The rule does not say under which license it is shared.' ]]</span></div>
+              <license-input v-model="manualLicense" label="License" required @update:model-value="licenseAsked = true; touch('license')"></license-input>
+            </div>
+            <!-- same title: the same rule, or another one? -->
+            <section v-if="f.title.trim() && preview.data.same_title && preview.data.same_title.length" class="cr-pv-same">
+              <h4>A rule with this title already exists</h4>
+              <p>Is yours a new version of it? Then change that rule. If it is another rule, you can still add yours, with a more precise title if possible.</p>
+              <div v-for="r in preview.data.same_title" :key="r.id" class="cr-pv-same-row">
+                <format-chip :format="r.format" :plain="true"></format-chip>
+                <span class="cr-pv-same-title">[[ r.title ]]</span>
+                <a class="cr-btn cr-btn--sm" :href="'/rule/detail_rule/' + r.id" target="_blank">View this rule</a>
+                <button v-if="sameFormat(r)" type="button" class="cr-btn cr-btn--sm" @click="changeExisting(r)">[[ r.mine ? 'Edit my rule' : 'Propose an edit' ]]</button>
+              </div>
+            </section>
+
+            <!-- the rule as a v2 card -->
+            <article class="cr-pv-card">
+              <aside class="cr-pv-rail">
+                <format-chip :format="manualFormat" :plain="true"></format-chip>
+                <span class="cr-pv-meta"><small>License</small>[[ manualLicense || '—' ]]</span>
+                <span class="cr-pv-meta"><small>Version</small>[[ formData.version || '1.0' ]]</span>
+              </aside>
+              <div class="cr-pv-main">
+                <h4 class="cr-pv-title">[[ f.title || 'Untitled rule' ]]</h4>
+                <div class="cr-pv-by">{{ author_name }} · now<template v-if="f.source"> · [[ f.source ]]</template></div>
+                <p v-if="f.description" class="cr-pv-desc">[[ f.description ]]</p>
+                <div class="cr-pv-blocks">
+                  <div class="cr-pv-block" data-label="Tags">
+                    <span v-for="t in selectedTags" :key="t.id" class="v2chip" :style="{ '--chip': t.color || '#6c757d' }"><span class="v2chip-dot"></span>[[ t.name ]]</span>
+                    <span class="v2chip" style="--chip:#16a34a"><span class="v2chip-dot"></span>tlp:clear</span><span class="v2chip" style="--chip:#16a34a"><span class="v2chip-dot"></span>pap:clear</span>
+                  </div>
+                  <div v-if="detectedVulnerabilities.length" class="cr-pv-block" data-label="CVE">
+                    <span v-for="c in detectedVulnerabilities" :key="c" class="v2chip v2chip--mono" style="--chip:#dc2626"><span class="v2chip-dot"></span>[[ c ]]</span></div>
+                  <div v-if="selectedAttacks.length" class="cr-pv-block" data-label="ATT&amp;CK">
+                    <span v-for="a in selectedAttacks" :key="a.technique_id" class="v2chip v2chip--mono" style="--chip:#e67e22"><span class="v2chip-dot"></span>[[ a.technique_id ]]</span></div>
+                  <div v-if="selectedRelatedRules.length" class="cr-pv-block" data-label="Linked">[[ selectedRelatedRules.length ]] rule[[ selectedRelatedRules.length > 1 ? 's' : '' ]]</div>
+                </div>
+              </div>
+            </article>
+
+            <details class="cr-pv-code">
+              <summary><i class="fas fa-code"></i>Show the rule content</summary>
+              <code-viewer :code="manualContent" :language="manualFormat || 'text'" :filename="(f.title || 'rule')"></code-viewer>
+            </details>
+            <p class="cr-pv-done">Checked: accepted by the [[ manualFormat.toUpperCase() ]] validator, and no other rule in Rulezet has the same content.</p>
+          </template>
+        </div>
+        <footer class="cr-modal-foot">
+          <button v-if="verdict.kind === 'ok' || verdict.kind === 'todo'" type="button" class="cr-btn" @click="closePreview(); openMode('manual')">Add more details first</button>
+          <button v-else type="button" class="cr-btn" @click="closePreview">Close</button>
+          <button v-if="verdict.main" type="button" class="cr-btn cr-btn--main cr-verdict-main" :disabled="verdict.off || submitting || claiming" @click="verdictMain">
+            <i v-if="submitting || claiming" class="fas fa-spinner fa-spin"></i>[[ verdict.main ]]</button>
+        </footer>
+      </div>
+    </div>
+
+<!-- ══════════════ Git ══════════════ -->
+<section v-show="activeTab === 'github'" class="cr-flow cr-flow--two">
+{% if is_git %}
+    <div class="cr-intro">
+        <h3><i class="fa-brands fa-git-alt"></i>Import a Git repository</h3>
+        <p>Rulezet clones the repository, reads every file with the engine of its format and imports the valid rules. Files that fail are kept in <a href="/rule/bad_rules_summary">Invalid rules</a> for review — nothing is lost. You follow the import live on the next page; the repository's details (description, picture, stars) are fetched from its host at the same time.</p>
+    </div>
+
+    <div v-if="!isGenericSource && rateLimitStatus && rateLimitStatus.error" class="cr-alert cr-alert--error"><i class="fas fa-key"></i>
+        <div><b>The GitHub API cannot be reached.</b> [[ rateLimitStatus.error ]]</div><button type="button" class="cr-btn cr-btn--sm" @click="fetchRateLimitStatus">Check again</button></div>
+    <div v-else-if="!isGenericSource && rateLimitStatus && rateLimitStatus.remaining === 0" class="cr-alert cr-alert--error"><i class="fas fa-triangle-exclamation"></i>
+        <div><b>GitHub API limit reached.</b> Imports and branch lookups fail until it resets, in <b>[[ rateLimitResetLabel ]]</b>.
+            <span v-if="!rateLimitStatus.authenticated">Add a <code>GITHUB_TOKEN</code> to go from 60 to 5000 requests an hour.</span></div>
+        <button type="button" class="cr-btn cr-btn--sm" @click="fetchRateLimitStatus">Check again</button></div>
+
+    <div class="cr-step" :class="{ 'is-done': detectedHost && !branchesError }">
+        <div class="cr-step-head"><span class="cr-step-n">1</span><div><h3>Repository</h3><p>Its address — public, or private with a token for its host.</p></div></div>
+        <div class="cr-step-body v2-form">
+            <label class="form-label-styled" for="url">Repository URL<span class="req-badge">required</span></label>
+            <input type="text" id="url" class="form-control" v-model="url" placeholder="https://github.com/owner/project, https://gitlab.com/group/project…" autocomplete="off">
+            <div id="github-url-error" class="cr-field-error"></div>
+            <div v-if="detectedHost" class="cr-hint cr-hint--ok"><i class="fas fa-circle-check"></i>Host: <b>[[ detectedHost ]]</b><template v-if="branchesLoading"> · reading its branches…</template><template v-else-if="availableBranches.length"> · [[ availableBranches.length ]] branch[[ availableBranches.length > 1 ? 'es' : '' ]]</template></div>
+            <div v-if="branchesError" class="cr-alert cr-alert--error"><i class="fas fa-triangle-exclamation"></i>
+                <div><b>Rulezet cannot read this repository.</b> [[ branchesError ]] Check the address; a private repository needs a token for its host (<a href="/rule/github/settings">Git tokens &amp; hosts</a>).</div></div>
+        </div>
+    </div>
+
+    <div class="cr-step">
+        <div class="cr-step-head"><span class="cr-step-n">2</span><div><h3>Options</h3><p>All optional — the defaults suit most repositories.</p></div></div>
+        <div class="cr-step-body v2-form">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label-styled" for="branch">Branch<span class="opt-badge">optional</span></label>
+                    <input type="text" id="branch" class="form-control" v-model="branch" placeholder="Empty: the default branch">
+                    <div v-if="availableBranches.length" class="cr-branches">
+                        <button v-for="b in availableBranches.slice(0, 30)" :key="b" type="button" class="cr-alt" :class="{ 'is-on': branch === b }" @click="branch = b"><i class="fas fa-code-branch"></i>[[ b ]]</button>
+                    </div>
+                </div>
+                <div class="col-md-6"><license-input v-model="selectedLicense"></license-input>
+                    <div class="cr-hint">Used for the rules that do not state their own license.</div></div>
+                <div class="col-md-6">
+                    <label class="form-label-styled" for="import-force-format">Files without a known extension<span class="opt-badge">optional</span></label>
+                    <select id="import-force-format" class="form-select" v-model="forceFormat">
+                        <option value="">Skip them (default)</option>
+                        <option v-for="x in importFormats" :key="x.key" :value="x.key">Read them as [[ x.title ]]</option>
+                    </select>
+                    <div class="cr-hint">Docs, images, archives and code are never read as rules.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cr-step cr-step--last">
+        <div class="cr-step-head"><span class="cr-step-n">3</span><div><h3>Import</h3><p>Opens the live progress page. You can leave it: the import goes on.</p></div>
+            <button type="button" class="cr-btn cr-btn--main cr-create" :disabled="is_loading || !url.trim()" @click="import_git_url()">
+                <i class="fas" :class="is_loading ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'"></i>[[ is_loading ? 'Starting…' : 'Import the rules' ]]</button></div>
+        <div v-if="importError" class="cr-alert cr-alert--error cr-alert--in"><i class="fas fa-circle-exclamation"></i><div><b>The import did not start.</b> [[ importError ]]</div>
+            <button type="button" class="btn-close" aria-label="Close" @click="importError = ''"></button></div>
+    </div>
+{% else %}
+    <div class="cr-intro">
+        <h3><i class="fa-brands fa-git-alt"></i>Propose a Git repository</h3>
+        <p>Importing a repository is done by the Git managers. Send yours and say why it is worth it:</p>
+        <ol class="cr-timeline">
+            <li><b>You send it</b> — address, branch, license.</li>
+            <li><b>A Git manager reviews it</b> — you are notified of the answer.</li>
+            <li><b>It is imported for everyone</b> — and kept up to date.</li>
+        </ol>
+    </div>
+    <div class="cr-step">
+        <div class="cr-step-head"><span class="cr-step-n">1</span><div><h3>The repository</h3><p>GitHub, GitLab, Gitea, Bitbucket or any git server.</p></div></div>
+        <div class="cr-step-body v2-form">
+            <label class="form-label-styled" for="proposal-url">Repository URL<span class="req-badge">required</span></label>
+            <input type="text" id="proposal-url" class="form-control" v-model="url" placeholder="https://github.com/owner/project…" autocomplete="off">
+            <div v-if="detectedHost" class="cr-hint cr-hint--ok"><i class="fas fa-circle-check"></i>Host: <b>[[ detectedHost ]]</b><template v-if="availableBranches.length"> · [[ availableBranches.length ]] branch[[ availableBranches.length > 1 ? 'es' : '' ]]</template></div>
+            <div v-if="branchesError" class="cr-alert cr-alert--error"><i class="fas fa-triangle-exclamation"></i><div><b>This repository cannot be read.</b> [[ branchesError ]] Check the address — a private repository cannot be proposed.</div></div>
+            <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                    <label class="form-label-styled" for="proposal-branch">Branch<span class="opt-badge">optional</span></label>
+                    <input type="text" id="proposal-branch" class="form-control" v-model="branch" placeholder="Empty: the default branch">
+                    <div v-if="availableBranches.length" class="cr-branches">
+                        <button v-for="b in availableBranches.slice(0, 30)" :key="b" type="button" class="cr-alt" :class="{ 'is-on': branch === b }" @click="branch = b"><i class="fas fa-code-branch"></i>[[ b ]]</button>
+                    </div>
+                </div>
+                <div class="col-md-6"><license-input v-model="selectedLicense"></license-input></div>
+            </div>
+        </div>
+    </div>
+    <div class="cr-step cr-step--last">
+        <div class="cr-step-head"><span class="cr-step-n">2</span><div><h3>Why this repository?</h3><p>Optional, but it helps the review.</p></div></div>
+        <div class="cr-step-body">
+            <smart-editor v-model="proposalMessage" mode="markdown" placeholder="What it covers, who maintains it…" min-height="90px" max-height="300px"></smart-editor>
+            <div class="cr-actions"><button type="button" class="cr-btn cr-btn--main" :disabled="proposalSubmitting || !url.trim()" @click="submitGithubProposal()">
+                <i class="fas" :class="proposalSubmitting ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>Send the proposal</button></div>
+        </div>
+    </div>
+    <header class="v2-sec"><h2>My proposals</h2></header>
+    <div v-if="myProposalsLoading" class="cr-hint"><i class="fas fa-spinner fa-spin"></i> Loading…</div>
+    <p v-else-if="!myProposals.length" class="cr-hint">You have not proposed a repository yet.</p>
+    <ul v-else class="cr-proposals">
+        <li v-for="p in myProposals" :key="p.uuid">
+            <span :class="['gp-status-badge', 'gp-status-badge--' + p.status]">[[ p.status ]]</span>
+            <span class="cr-prop-url" :title="p.repo_url">[[ p.repo_url ]]</span>
+            <small>[[ p.created_at ]]</small>
+            <button v-if="p.status === 'pending'" type="button" class="cr-btn cr-btn--sm cr-btn--danger" @click="cancelMyProposal(p)">Cancel</button>
+        </li>
+    </ul>
+{% endif %}
+</section>
+
+<!-- ══════════════ ZIP ══════════════ -->
+{% if is_git %}
+<section v-show="activeTab === 'zip'" class="cr-flow cr-flow--two">
+    <div class="cr-intro">
+        <h3><i class="fas fa-file-zipper"></i>Upload a ZIP</h3>
+        <p>A .zip of rule files (YARA, Sigma, Suricata, Zeek…). Each file is classified by format and checked; those that fail go to <a href="/rule/bad_rules_summary">Invalid rules</a>. You follow it live on the next page.</p>
+    </div>
+    <div class="cr-step">
+        <div class="cr-step-head"><span class="cr-step-n">1</span><div><h3>The archive</h3><p>.zip only.</p></div></div>
+        <div class="cr-step-body">
+            <div class="rf-dropzone" :class="{ 'rf-dropzone--drag': isDraggingZip, 'rf-dropzone--filled': fileZip }"
+                 @dragover.prevent="isDraggingZip = true" @dragleave.prevent="isDraggingZip = false" @drop.prevent="onZipDrop" @click="$refs.zipFileInput.click()">
+                <input type="file" ref="zipFileInput" accept=".zip" style="display:none" @change="onZipFileChange">
+                <template v-if="!fileZip"><i class="fas fa-cloud-arrow-up rf-dropzone__icon"></i><p class="rf-dropzone__text">Drop the <b>.zip</b> here, or click to choose it</p></template>
+                <template v-else><i class="fas fa-file-zipper rf-dropzone__icon rf-dropzone__icon--filled"></i>
+                    <p class="rf-dropzone__text mb-1">[[ fileZip.name ]]</p><p class="rf-dropzone__meta">[[ formatFileSize(fileZip.size) ]]</p>
+                    <button type="button" class="cr-btn cr-btn--sm cr-btn--danger" @click.stop="clearZipFile"><i class="fas fa-xmark"></i>Remove</button></template>
+            </div>
+            <div v-if="zipFileError" class="cr-alert cr-alert--error"><i class="fas fa-circle-exclamation"></i><div>[[ zipFileError ]]</div></div>
+        </div>
+    </div>
+    <div class="cr-step">
+        <div class="cr-step-head"><span class="cr-step-n">2</span><div><h3>Options</h3><p>Optional.</p></div></div>
+        <div class="cr-step-body v2-form"><div class="row g-3">
+            <div class="col-md-6"><license-input v-model="selectedLicenseZip"></license-input></div>
+            <div class="col-md-6">
+                <label class="form-label-styled" for="zip-force-format">Files without a known extension<span class="opt-badge">optional</span></label>
+                <select id="zip-force-format" class="form-select" v-model="forceFormatZip">
+                    <option value="">Skip them (default)</option>
+                    <option v-for="x in importFormats" :key="x.key" :value="x.key">Read them as [[ x.title ]]</option>
+                </select>
+            </div>
+        </div></div>
+    </div>
+    <div class="cr-step cr-step--last">
+        <div class="cr-step-head"><span class="cr-step-n">3</span><div><h3>Import</h3><p>Opens the live progress page.</p></div>
+            <button type="button" class="cr-btn cr-btn--main cr-create" :disabled="is_loading_zip || !fileZip" @click="import_zip()">
+                <i class="fas" :class="is_loading_zip ? 'fa-spinner fa-spin' : 'fa-file-import'"></i>[[ is_loading_zip ? 'Uploading…' : 'Upload and import' ]]</button></div>
+    </div>
+</section>
+{% endif %}
+
+<!-- ══════════════ JSON ══════════════ -->
+<section v-show="activeTab === 'json'" class="cr-flow cr-flow--two">
+<form method="POST" action="{{ url_for('rule.import_rule_from_json') }}" id="json-form" novalidate @submit="saveJsonDraft">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="cr-intro">
+        <h3><i class="fas fa-code"></i>From a rule's JSON</h3>
+        <p>Paste the JSON of a Rulezet rule (its page → Download → JSON). Every field read from it is shown before anything is saved; the rule is created under your account.</p>
+    </div>
+    <div v-for="(fm, i) in flashMessages" :key="'j' + i" class="cr-alert" :class="fm.category === 'danger' ? 'cr-alert--error' : 'cr-alert--warn'"><i class="fas fa-circle-info"></i><div>[[ fm.message ]]</div></div>
+    <div class="cr-step">
+        <div class="cr-step-head"><span class="cr-step-n">1</span><div><h3>The JSON</h3><p>Checked as you type — then Preview.</p></div>
+            <button type="button" class="cr-btn cr-btn--sm" @click="formatJsonContent"><i class="fas fa-broom"></i>Format</button></div>
+        <div class="cr-step-body">
+            <div class="cr-jview" role="tablist" aria-label="JSON view">
+                <button type="button" role="tab" :aria-selected="jsonView === 'tree'" :class="{ 'is-on': jsonView === 'tree' }" :disabled="jsonParsed === undefined" @click="jsonView = 'tree'"><i class="fas fa-sitemap"></i>Tree</button>
+                <button type="button" role="tab" :aria-selected="jsonView === 'edit'" :class="{ 'is-on': jsonView === 'edit' }" @click="jsonView = 'edit'"><i class="fas fa-pen"></i>Edit</button>
+            </div>
+            <json-tree v-if="jsonView === 'tree' && jsonParsed !== undefined" :value="jsonParsed" :open-depth="1"></json-tree>
+            <smart-editor v-show="jsonView === 'edit' || jsonParsed === undefined" :wrap-toggle="true" v-model="jsonContent" mode="code" language="json" name="rule_json" placeholder='{"title": "…", "format": "yara", "to_string": "…"}' min-height="360px" max-height="560px"></smart-editor>
+            <div v-if="jsonValidity.valid === false" class="cr-alert cr-alert--error"><i class="fas fa-circle-exclamation"></i><div>[[ jsonValidity.message ]]</div></div>
+        </div>
+    </div>
+    <div class="cr-actions">
+        <button type="button" class="cr-btn cr-btn--main" :disabled="jsonValidity.valid !== true" @click="jsonModal = true">
+            <i class="fas fa-eye"></i>Preview</button>
+    </div>
+
+    <!-- preview window: every field read from the JSON, duplicate + validation (server preview), then create -->
+    <div v-if="jsonModal" class="cr-modal" role="dialog" aria-modal="true" aria-label="Preview of the imported rule" @click.self="jsonModal = false">
+      <div class="cr-modal-box">
+        <header class="cr-modal-head"><h3>Before creating</h3><button type="button" class="btn-close" aria-label="Close" @click="jsonModal = false"></button></header>
+        <div class="cr-modal-body">
+          <div v-if="jsonPreviewLoading || (!jsonPreview && !jsonPreviewError)" class="cr-hint">Checking the rule and looking for duplicates…</div>
+          <div v-else-if="jsonPreviewError" class="cr-alert cr-alert--error"><i class="fas fa-circle-exclamation"></i><div><b>No preview.</b> [[ jsonPreviewError ]]</div></div>
+          <rule-import-preview v-else :preview="jsonPreview"></rule-import-preview>
+        </div>
+        <footer class="cr-modal-foot">
+          <button type="button" class="cr-btn" @click="jsonModal = false">Back to the JSON</button>
+          <button type="submit" form="json-form" class="cr-btn cr-btn--main" :disabled="!jsonCanImport"><i class="fas fa-check"></i>Create the rule</button>
+        </footer>
+      </div>
+    </div>
+</form>
+</section>
+
+<!-- ══════════════ editors ══════════════ -->
+{% if can_use_editor %}
+<section v-show="activeTab === 'yara_editor'" class="cr-flow cr-flow--editor">
+    <yara-editor-panel :active="activeTab === 'yara_editor'" :tests="{{ can_use_tests | tojson }}" csrf-token="{{ csrf_token() }}" author="{{ author_name }}"></yara-editor-panel>
+</section>
+{% endif %}
+{% if can_use_sigma_editor %}
+<section v-show="activeTab === 'sigma_editor'" class="cr-flow cr-flow--editor">
+    <yara-editor-panel format="sigma" :active="activeTab === 'sigma_editor'" :tests="{{ can_use_tests | tojson }}" csrf-token="{{ csrf_token() }}" author="{{ author_name }}"></yara-editor-panel>
+</section>
+{% endif %}
+
+<!-- ══════════════ AI ══════════════ -->
+{% if ai_generate_available %}
+<section v-show="activeTab === 'ai_generate'" class="cr-flow cr-flow--two">
+    <div class="cr-intro">
+        <h3><i class="fas fa-robot"></i>Draft with AI <span class="cr-beta">Beta</span></h3>
+        <p>Describe what to detect: you get a YARA draft, checked by YARA. It is only a draft — “Use this draft” puts it in the form, where you review every field before creating it.
+        <button type="button" class="cr-link" @click="fillAiGenExample">Show me an example</button></p></div>
+    <div class="cr-step">
+        <div class="cr-step-head"><span class="cr-step-n">1</span><div><h3>What to detect</h3><p>Plain words. A sample string helps.</p></div></div>
+        <div class="cr-step-body v2-form">
+            {% if mascot_enabled %}
+            <button type="button" class="cr-rz" @click="fillAiGenExample" :disabled="aiGenBusy" title="Click Rulezy for an example">
+                <img src="{{ url_for('static', filename='images/rulezy/rule-generator.png') }}" alt="Rulezy" width="64" height="64">
+                <span class="cr-rz-bubble">[[ aiGenBusy ? "I'm writing it — give me a moment…" : (aiGenDescription.trim() ? "Nice. Click “Draft the rule”, or click me for another example." : "Tell me what to catch and I'll draft a YARA rule. Stuck? Click me for an example!") ]]</span>
+            </button>
+            {% else %}
+            <button type="button" class="cr-link mb-3" @click="fillAiGenExample" :disabled="aiGenBusy"><i class="fas fa-wand-magic-sparkles me-1"></i>Show me an example</button>
+            {% endif %}
+            <fieldset :disabled="aiGenBusy">
+                <label class="form-label-styled" for="ai-gen-description">What do you want to detect?<span class="req-badge">required</span></label>
+                <textarea id="ai-gen-description" class="form-control" rows="3" v-model="aiGenDescription" placeholder="e.g. a Windows executable that imports CredEnumerateW and contains the string “Mimikatz”…"></textarea>
+                <label class="form-label-styled mt-3" for="ai-gen-sample">Sample<span class="opt-badge">optional</span></label>
+                <textarea id="ai-gen-sample" class="form-control cr-mono" rows="2" v-model="aiGenSample" placeholder="A distinctive string, hex pattern or short excerpt…"></textarea>
+                <div class="cr-actions"><button type="button" class="cr-btn cr-btn--main" :disabled="aiGenBusy || !aiGenDescription.trim()" @click="generateWithAi">
+                    <i class="fas" :class="aiGenBusy ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'"></i>[[ aiGenBusy ? 'Drafting…' : 'Draft the rule' ]]</button></div>
+            </fieldset>
+        </div>
+    </div>
+    <div class="cr-step cr-step--last" v-if="aiGenSteps.length || aiGenError || aiGenDraft">
+        <div class="cr-step-head"><span class="cr-step-n">2</span><div><h3>The draft</h3><p>Review it, then send it to the form.</p></div></div>
+        <div class="cr-step-body">
+            <ai-thinking-steps v-if="aiGenSteps.length" :steps="aiGenSteps" :active="aiGenBusy"></ai-thinking-steps>
+            <div v-if="aiGenError" class="cr-alert cr-alert--error"><i class="fas fa-circle-exclamation"></i><div><b>No draft.</b> [[ aiGenError ]]</div></div>
+            <template v-if="aiGenDraft">
+                <div class="cr-alert" :class="aiGenValid ? 'cr-alert--ok' : 'cr-alert--warn'"><i class="fas" :class="aiGenValid ? 'fa-circle-check' : 'fa-triangle-exclamation'"></i>
+                    <div>[[ aiGenValid ? 'It compiles — read it before using it.' : 'It does not compile yet — you will need to fix it.' ]] <i v-if="aiGenExplanation">“[[ aiGenExplanation ]]”</i></div></div>
+                <div class="v2-form mb-2"><label class="form-label-styled" for="ai-gen-title">Title</label><input id="ai-gen-title" class="form-control" v-model="aiGenTitle"></div>
+                <smart-editor v-model="aiGenDraft" mode="code" language="yara" name="ai_gen_draft" min-height="220px" max-height="600px"></smart-editor>
+                <div class="cr-actions">
+                    <button type="button" class="cr-btn" @click="aiGenDraft = ''"><i class="fas fa-xmark"></i>Discard</button>
+                    <button type="button" class="cr-btn cr-btn--main" @click="f.title = aiGenTitle || f.title; f.source = 'AI Generator (' + (aiGenModel || 'unknown model') + ')'; touch('title'); touch('source'); useAiDraft()"><i class="fas fa-arrow-right"></i>Use this draft</button>
+                </div>
+            </template>
+        </div>
+    </div>
+</section>
+{% endif %}
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+window.__rzCsrf = {{ csrf_token() | tojson }};
+window.__rzCreateForm = {{ {'title': form.title.data or '', 'source': form.source.data or '', 'original_uuid': form.original_uuid.data or '',
+                            'references': form.references.data or '', 'format': form.format.data or ''} | tojson }};
+</script>
+<script type="module" src="{{ url_for('static', filename='js/rule/create/createRuleV2.js') }}"></script>
+{% include 'rule/_create_rule_script.html' %}
+{% endblock %}

@@ -1413,8 +1413,6 @@ def handle_github_import(job, app):
     log_job(job, f'Done — {session.imported} imported, {session.skipped} skipped (already there), '
                  f'{session.bad_rules} bad rule(s) kept for review. Details in the Git import history.',
             level=level, event='done')
-    from app.features.rule.github_repo_meta_jobs import queue_meta_refresh
-    queue_meta_refresh([repo_url], job.created_by)
 
 
 # ─── feed_sync ─────────────────────────────────────────────────────────────────

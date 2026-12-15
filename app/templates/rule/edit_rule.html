@@ -322,6 +322,7 @@
     import { message_list, create_message } from '/static/js/toaster.js'
     import VulnerabilityInput from '/static/js/vulnerability/vulnerabilityInput.js';
     import SmartEditor from '/static/js/components/smart-editor.js';
+    import { takeCarriedRule } from '/static/js/rule/carriedRule.js';
     import TagInput from '/static/js/tags/tagInput.js';
     import TagSuggest from '/static/js/ai/TagSuggest.js';
     import VersionPicker from '/static/js/tags/utils/versionPicker.js';
@@ -460,6 +461,11 @@
                         const data = await response.json();
                         currentRule.value = data.rule;
                         if (data.rule.format) editFormat.value = data.rule.format;
+                        const carried = restrictedEdit.value ? null : takeCarriedRule(ruleId.value);   // from the create page (same title)
+                        if (carried) {
+                            currentRule.value.to_string = carried;
+                            create_message('The rule you pasted is in the editor. Nothing changes until you save.', 'info');
+                        }
                     }
                 } catch (e) {
                     console.error("Error fetching rule info:", e);

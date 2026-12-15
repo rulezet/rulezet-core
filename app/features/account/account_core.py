@@ -1022,17 +1022,19 @@ def get_total_requests_to_check() -> int:
     ).count()
 
 def get_requests_page_user(page, per_page=20) -> dict:
-    """Return all 'pending' requests that are relevant to the current user, paginated."""
+    """Return all 'pending' requests that are relevant to the current user (received or sent), paginated."""
     return (RequestOwnerRule.query.filter(
-        RequestOwnerRule.user_id_to_send == current_user.id,
+        db.or_(RequestOwnerRule.user_id_to_send == current_user.id,
+               RequestOwnerRule.user_id == current_user.id),
         RequestOwnerRule.status == "pending"
     ).order_by(RequestOwnerRule.created_at.desc())
       .paginate(page=page, per_page=per_page, max_per_page=100))
 
 def get_process_requests_page_user(page, per_page=20) -> dict:
-    """Return all 'process' requests that are relevant to the current user, paginated."""
+    """Return all 'process' requests that are relevant to the current user (received or sent), paginated."""
     return (RequestOwnerRule.query.filter(
-        RequestOwnerRule.user_id_to_send == current_user.id,
+        db.or_(RequestOwnerRule.user_id_to_send == current_user.id,
+               RequestOwnerRule.user_id == current_user.id),
         RequestOwnerRule.status != "pending"
     ).order_by(RequestOwnerRule.updated_at.desc())
       .paginate(page=page, per_page=per_page, max_per_page=100))

@@ -1,0 +1,28 @@
+{
+  "label": "Format detection of a pasted rule",
+  "category": "Rules",
+  "description": "How Rulezet picks the format of a rule pasted on the create page (it tries every format's validator). prefer = formats chosen first when several accept the same text (Sagan's validator also accepts Suricata rules, so Suricata wins). fallback = lax validators that accept almost any text: they only count when no other format accepts it, and the format is then shown as a guess the user must confirm. shapes = when no validator accepts the text (a broken rule), the format whose pattern (regex, multiline, case-insensitive) matches it is used, so its validator can say what is wrong.",
+  "public": false,
+  "value": {
+    "prefer": [
+      "suricata"
+    ],
+    "fallback": [
+      "nse",
+      "kql"
+    ],
+    "max_chars": 500000,
+    "shapes": {
+      "yara": "^\\s*(?:(?:private|global)\\s+)*rule\\s+\\w+[^{]*\\{",
+      "sigma": "^(title|logsource|detection)\\s*:[\\s\\S]*^(logsource|detection)\\s*:",
+      "suricata": "^\\s*(?:alert|drop|reject|pass|rejectsrc|rejectdst|rejectboth)\\s+(?:tcp|udp|icmp|ip|http|dns|tls|smb|ftp|ssh|smtp|any|\\w+)\\s+\\S+\\s+\\S+\\s+(?:->|<>)",
+      "zeek": "^\\s*(?:@load|module\\s+\\w+;|event\\s+\\w+\\s*\\(|signature\\s+\\S+\\s*\\{)",
+      "crs": "^\\s*SecRule\\s",
+      "wazuh": "<group\\s+name=|<rule\\s+id=\"\\d+\"",
+      "elastic": "^\\s*\\[rule\\]",
+      "splunk": "^\\s*(?:index|sourcetype)\\s*=|\\|\\s*(?:stats|tstats|search|eval)\\b",
+      "nse": "^\\s*(?:local\\s+\\w+\\s*=\\s*require|description\\s*=\\s*\\[\\[)",
+      "kql": "^\\s*[A-Z]\\w+\\s*(?:\\r?\\n\\s*)?\\|\\s*(?:where|project|extend|summarize)\\b"
+    }
+  }
+}

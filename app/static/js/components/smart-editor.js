@@ -149,12 +149,15 @@ export default {
         // descriptions): same hardening as where it's displayed — no images
         // loaded, no same-origin links, no foreign classes / ids.
         hardenedPreview: { type: Boolean, default: false },
+        // code mode: a "Wrap" toggle in the bar — long lines shown on several lines, no line break
+        // added to the text (remembered in localStorage). Off by default: the bar is unchanged.
+        wrapToggle: { type: Boolean, default: false },
     },
 
     emits: ['update:modelValue'],
 
     template: `
-<div class="se-root" :class="'se-mode--' + mode">
+<div class="se-root" :class="['se-mode--' + mode, { 'se-wrap': wrap_on }]">
 
     <!-- hidden input for native form submission -->
     <input v-if="name" type="hidden" :name="name" :value="inner_value">
@@ -198,6 +201,11 @@ export default {
 
         <div class="se-toolbar-spacer"></div>
 
+        <button v-if="wrapToggle && mode === 'code'" class="se-tb-btn se-tb-wrap" :class="{ 'is-active': wrap_on }" type="button"
+            :title="wrap_on ? 'Long lines wrapped — click to show them on one line' : 'Wrap long lines (no line break is added to the text)'"
+            :aria-pressed="wrap_on ? 'true' : 'false'" @click="toggle_wrap">
+            <i class="fas fa-arrow-turn-down"></i> Wrap
+        </button>
         <!-- Undo / Redo buttons -->
         <button class="se-tb-btn" type="button" title="Undo (Ctrl+Z)"
             :disabled="undo_count === 0" @click="btn_undo">
@@ -328,6 +336,14 @@ export default {
             if (props.mode === 'code') return `${line_count.value}L · ${c}c`
             return `${c}c`
         })
+
+        const WRAP_KEY = 'rz-se-wrap'
+        const wrap_on = ref(false)
+        try { wrap_on.value = props.wrapToggle && localStorage.getItem(WRAP_KEY) === '1' } catch (e) {}
+        function toggle_wrap() {
+            wrap_on.value = !wrap_on.value
+            try { localStorage.setItem(WRAP_KEY, wrap_on.value ? '1' : '0') } catch (e) {}
+        }
 
         const min_h = computed(() => parseInt(props.minHeight) || 220)
         const max_h = computed(() => parseInt(props.maxHeight) || 600)
@@ -645,7 +661,7 @@ export default {
             ta_ref, overlay_ref, gutter_ref,
             MD_ACTIONS,
             mode_label, mode_icon,
-            line_count, stat_label, body_style, code_wrap_style,
+            line_count, stat_label, body_style, code_wrap_style, wrap_on, toggle_wrap,
             undo_count, redo_count, btn_undo, btn_redo,
             on_input, on_keydown, sync_scroll, md_action, toggle_preview,
         }

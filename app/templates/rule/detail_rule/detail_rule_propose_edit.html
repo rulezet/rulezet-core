@@ -214,6 +214,7 @@
 import SmartEditor from '/static/js/components/smart-editor.js';
 import DiffViewer  from '/static/js/components/diff-viewer.js';
 import { create_message } from '/static/js/toaster.js';
+import { takeCarriedRule } from '/static/js/rule/carriedRule.js';
 const { createApp, ref, computed, onMounted } = Vue;
 
 const RULE_ID     = {{ rule.id }};
@@ -290,8 +291,10 @@ createApp({
                     const res  = await fetch('/rule/get_current_rule?rule_id=' + RULE_ID);
                     const data = await res.json();
                     if (data.rule) {
-                        proposalContent.value = data.rule.to_string || '';
                         originalContent.value = data.rule.to_string || '';
+                        const carried = takeCarriedRule(RULE_ID);   // from the create page (same title)
+                        proposalContent.value = carried || originalContent.value;
+                        if (carried) create_message('Your rule is in the editor. Compare it with the current one, then send your proposal.', 'info');
                         ruleFormat.value      = data.rule.format || RULE_FORMAT;
                     }
                 }

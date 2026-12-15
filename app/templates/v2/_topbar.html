@@ -25,8 +25,9 @@
                 </div>
             </details>
             <div id="v2-ws-create-app"></div>
-            <a href="/notifications/" class="v2-icon-btn" title="Notifications"><i class="fa-regular fa-bell"></i></a>
-            <a href="/messages/" class="v2-icon-btn" title="Messages"><i class="fa-regular fa-envelope"></i></a>
+            {# bell: unread number, also in the browser tab's title; a click opens the latest ones in #notifOffcanvas (js/notification/notificationBell.js) #}
+            <div id="notif-bell-app" class="v2-bell" data-tour="nav-notifications"><a href="/notifications/" class="v2-icon-btn" title="Notifications"><i class="fa-regular fa-bell"></i></a></div>
+            <div id="msg-bell-app" class="v2-bell"><a href="/messages/" class="v2-icon-btn" title="Messages"><i class="fa-regular fa-envelope"></i></a></div>
             <details class="v2-user">
                 <summary class="v2-avatar" title="{{ current_user.first_name }}">{% if current_user.profile_picture %}<img src="{{ current_user.get_avatar_url() }}" alt="">{% else %}{{ (current_user.first_name or '?')[:1] | upper }}{% endif %}</summary>
                 <div class="v2-user-menu">
@@ -45,6 +46,14 @@
             {% endif %}
         </div>
     </header>
+    {% if current_user.is_authenticated %}
+    {# outside the bar: its blur would keep a fixed panel inside it #}
+    <div class="offcanvas offcanvas-end v2-notifs" tabindex="-1" id="notifOffcanvas" aria-label="Latest notifications">
+        <div id="notif-panel-app" class="d-flex flex-column h-100"></div>
+    </div>
+    <div class="offcanvas offcanvas-end v2-notifs" tabindex="-1" id="msgOffcanvas" aria-label="Latest messages"><div id="msg-panel-body" class="h-100"></div></div>
+    <script type="module" src="{{ url_for('static', filename='js/messages/messagesBell.js') }}"></script>
+    {% endif %}
     <script type="module">
         import GlobalSearch from '/static/js/components/GlobalSearch.js'
         Vue.createApp({

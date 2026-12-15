@@ -82,6 +82,7 @@ const AttackInput = {
         label:      { type: String, default: 'ATT&CK Techniques' },
         ruleId:     { type: Number, default: null },
         csrfToken:  { type: String, default: '' },
+        inline: { type: Boolean, default: false },   // v2: chips inside the field (classic keeps its own layout)
     },
     emits: ['update:modelValue'],
     delimiters: ['[[', ']]'],
@@ -236,10 +237,23 @@ const AttackInput = {
     },
     template: `
 <div class="attack-input-container text-start position-relative" @focusout="onFocusOut">
-    <label class="form-label fw-bold text-muted small text-uppercase">[[ label ]]</label>
+    <label v-if="inline" class="form-label-styled">[[ label ]]</label>
+    <div v-if="inline" class="v2cf" :class="{ 'is-open': isDropdownOpen }" @click="$refs.ain && $refs.ain.focus()">
+        <i class="fa-solid fa-crosshairs v2cf-icon"></i>
+        <span v-for="t in modelValue" :key="t.technique_id || t.id" class="v2chip v2chip--mono" :style="{ '--chip': TACTIC_COLORS[(t.tactic_keys || [])[0]] || '#e67e22' }" :title="t.name">
+            <span class="v2chip-dot"></span>[[ t.technique_id || t.id ]]<span class="v2chip-sub">[[ t.name ]]</span>
+            <button type="button" class="v2chip-x" aria-label="Remove" :disabled="saving === (t.technique_id || t.id)"
+                @click.stop="toggleTechnique({ id: t.technique_id || t.id, name: t.name, tactic_keys: t.tactic_keys })">×</button>
+        </span>
+        <input ref="ain" type="text" v-model="searchQuery" class="v2cf-input" :placeholder="modelValue.length ? 'Add…' : 'T1059, PowerShell… or browse'"
+            role="combobox" aria-autocomplete="list" :aria-expanded="isDropdownOpen ? 'true' : 'false'"
+            @focus="openDropdown" @click="openDropdown" @input="isDropdownOpen = true" @keydown="onInputKeydown">
+        <button type="button" class="v2cf-caret" @click.stop="toggleDropdown"><i class="fas fa-chevron-down" :class="{ 'is-up': isDropdownOpen }"></i></button>
+    </div>
+    <label v-if="!inline" class="form-label fw-bold text-muted small text-uppercase">[[ label ]]</label>
 
     <!-- ── Input bar ────────────────────────────────────────────────────── -->
-    <div class="input-group shadow-sm rounded-3 border" style="border-width:2px; background:var(--card-bg-color);">
+    <div v-if="!inline" class="input-group shadow-sm rounded-3 border" style="border-width:2px; background:var(--card-bg-color);">
         <span class="input-group-text border-0" style="background:var(--card-bg-color); cursor:pointer;" @click="toggleDropdown">
             <i class="fa-solid fa-crosshairs small" style="color:#e67e22;"></i>
         </span>
@@ -360,7 +374,7 @@ const AttackInput = {
     </div>
 
     <!-- ── Selected chips ───────────────────────────────────────────────── -->
-    <div v-if="modelValue.length" class="d-flex flex-wrap gap-2 mt-3 p-3 rounded-3 border shadow-sm" style="background:var(--light-bg-color);">
+    <div v-if="modelValue.length && !inline" class="d-flex flex-wrap gap-2 mt-3 p-3 rounded-3 border shadow-sm" style="background:var(--light-bg-color);">
         <span v-for="t in modelValue" :key="t.technique_id || t.id"
               class="d-inline-flex align-items-center gap-1 rounded-pill px-2 py-1"
               :style="chipStyle(t.tactic_keys)"

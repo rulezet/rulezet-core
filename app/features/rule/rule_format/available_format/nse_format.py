@@ -30,11 +30,13 @@ class NseRule(RuleType):
             tmp_path = tmp.name
 
         try:
-            result = subprocess.run(["luac", "-p", tmp_path], capture_output=True, text=True)
+            result = subprocess.run(["luac", "-p", tmp_path], capture_output=True, text=True, timeout=30)
             if result.returncode != 0:
                 errors.append(result.stderr.strip())
         except FileNotFoundError:
             warnings.append("luac not found")
+        except subprocess.TimeoutExpired:
+            errors.append("The Lua check took too long (30 s).")
         finally:
             if os.path.exists(tmp_path):
                 os.unlink(tmp_path)

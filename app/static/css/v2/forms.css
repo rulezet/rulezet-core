@@ -1,0 +1,164 @@
+/* Rulezet v2 — one look for every form field (loaded on every v2 page by base.html).
+   Labels, hints, required / optional markers, inputs, selects, input groups, errors — the same
+   height, border, radius and focus everywhere, whichever component draws them (LicenseInput,
+   VersionPicker, TagInput, VulnerabilityInput, AttackInput, RelatedRuleInput, ClassificationPicker…). */
+:root { --v2-field-h: 40px; --v2-field-r: 9px; --v2-focus: 0 0 0 3px rgba(29, 78, 216, .14); }
+
+/* labels */
+.form-label-styled, .v2-form .form-label {
+    display: inline-flex; align-items: center; gap: .4rem; margin-bottom: .35rem;
+    font-size: .8rem; font-weight: 600; color: var(--text-color); letter-spacing: 0; text-transform: none;
+}
+.req-badge, .opt-badge {
+    display: inline-block; margin-left: .45rem; padding: 0 .4rem; border-radius: 5px; vertical-align: middle;
+    font: 600 .6rem system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; line-height: 1.6;
+}
+.req-badge { background: rgba(29, 78, 216, .09); color: #1d4ed8; }
+.opt-badge { background: var(--light-bg-color); color: var(--subtle-text-color); }
+html[data-bs-theme="dark"] .req-badge { color: #93b4ff; }
+
+/* fields */
+.form-control, .form-select {
+    min-height: var(--v2-field-h); border: 1px solid var(--border-color); border-radius: var(--v2-field-r);
+    background-color: var(--card-bg-color); color: var(--text-color); font-size: .88rem; box-shadow: none;
+}
+textarea.form-control { min-height: 0; }
+.form-control-sm, .form-select-sm { min-height: 32px; font-size: .8rem; border-radius: 7px; }
+.form-control:focus, .form-select:focus { border-color: #1d4ed8; box-shadow: var(--v2-focus); }
+.form-control::placeholder { color: var(--subtle-text-color); opacity: .75; }
+.form-check-input:checked { background-color: #1d4ed8; border-color: #1d4ed8; }
+
+/* input groups (VersionPicker, TagInput, AttackInput, VulnerabilityInput…): one framed field, no shadow */
+.input-group.shadow-sm, .input-group { box-shadow: none !important; }
+.input-group { border-radius: var(--v2-field-r); }
+.input-group > .form-control, .input-group > .form-select, .input-group > .input-group-text, .input-group > .btn { min-height: var(--v2-field-h); }
+.input-group-text { border-color: var(--border-color); background: var(--light-bg-color); color: var(--subtle-text-color); }
+.input-group.border { border-color: var(--border-color) !important; }
+.input-group:focus-within { box-shadow: var(--v2-focus) !important; }
+.input-group:focus-within > .form-control { box-shadow: none; }
+
+/* hints and errors */
+.form-hint, .form-text { font-size: .76rem; color: var(--subtle-text-color); }
+.invalid-feedback { font-size: .78rem; color: #dc2626; }
+.form-control.is-invalid, .form-select.is-invalid { border-color: #dc2626; }
+
+/* buttons inside a field (VersionPicker −/+, VulnerabilityInput type / add…): quiet, same frame */
+.input-group > .btn, .input-group > .dropdown > .btn {
+    background: var(--light-bg-color) !important; border: 1px solid var(--border-color) !important; color: var(--text-color) !important; font-size: .85rem;
+}
+.input-group > .btn:hover { color: #1d4ed8 !important; border-color: #1d4ed8 !important; }
+.input-group > .form-control.border-0 { border: 1px solid var(--border-color) !important; }
+
+/* ── chip field (TagInput / VulnerabilityInput / AttackInput with :inline="true") ──
+   one framed field; the chosen items are chips inside it, typing goes on after them.
+   Each chip takes its colour from --chip (tag colour, ATT&CK tactic, CVE red / GHSA purple). */
+.v2cf {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; min-height: var(--v2-field-h); padding: .25rem .45rem;
+    border: 1px solid var(--border-color); border-radius: var(--v2-field-r); background: var(--card-bg-color); cursor: text;
+}
+.v2cf:focus-within, .v2cf.is-open { border-color: #1d4ed8; box-shadow: var(--v2-focus); }
+.v2cf.is-bad { border-color: #dc2626; }
+.v2cf.is-good { border-color: #16a34a; }
+.v2cf-icon { margin: 0 .2rem 0 .15rem; font-size: .8rem; color: var(--subtle-text-color); }
+.v2cf-input { flex: 1 1 120px; min-width: 90px; height: 28px; border: 0; outline: 0; background: transparent; color: var(--text-color); font-size: .86rem; }
+.v2cf-input::placeholder { color: var(--subtle-text-color); opacity: .75; }
+.v2cf-caret { border: 0; background: none; padding: 0 .3rem; color: var(--subtle-text-color); font-size: .7rem; }
+.v2cf-caret .is-up { transform: rotate(180deg); }
+.v2cf-add { display: inline-flex; align-items: center; gap: .3rem; height: 26px; padding: 0 .55rem; border: 0; border-radius: 6px; background: #1d4ed8; color: #fff; font-size: .74rem; font-weight: 600; }
+.v2cf-msg { margin-top: .3rem; font-size: .76rem; color: #dc2626; }
+
+.v2chip {
+    --chip: #6c757d;
+    display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; height: 26px; padding: 0 .2rem 0 .5rem; border-radius: 6px;
+    border: 1px solid color-mix(in srgb, var(--chip) 35%, transparent); background: color-mix(in srgb, var(--chip) 10%, var(--card-bg-color));
+    color: var(--text-color); font-size: .76rem; font-weight: 600; white-space: nowrap;
+}
+.v2chip--mono { font-family: 'Space Mono', ui-monospace, monospace; font-size: .72rem; }
+.v2chip-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--chip); }
+.v2chip-sub { max-width: 140px; overflow: hidden; text-overflow: ellipsis; font: 500 .74rem system-ui, sans-serif; color: var(--subtle-text-color); }
+.v2chip-x { display: grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 4px; background: none; color: var(--subtle-text-color); font-size: .95rem; line-height: 1; }
+.v2chip-x:hover { background: color-mix(in srgb, var(--chip) 18%, transparent); color: var(--text-color); }
+.v2cf-input, .v2cf-input:focus { border: 0 !important; box-shadow: none !important; outline: 0 !important; padding: 0 .2rem; }
+
+/* LicenseInput, VersionPicker, RelatedRuleInput: the same frame as the chip field */
+.license-input__group, .license-input__selected {
+    min-height: var(--v2-field-h); border: 1px solid var(--border-color) !important; border-radius: var(--v2-field-r) !important;
+    background: var(--card-bg-color) !important; box-shadow: none !important;
+}
+.license-input__group:focus-within { border-color: #1d4ed8 !important; box-shadow: var(--v2-focus) !important; }
+.license-input__icon { background: transparent !important; color: var(--subtle-text-color); }
+.license-input__field { min-height: 38px !important; font-size: .86rem; }
+.license-input__selected { display: flex; align-items: center; gap: .4rem; padding: .25rem .45rem; }
+.license-input__selected > span {
+    display: inline-flex; align-items: center; height: 26px; padding: 0 .55rem; border-radius: 6px;
+    border: 1px solid rgba(29, 78, 216, .3); background: rgba(29, 78, 216, .07); font: 700 .72rem 'Space Mono', monospace; color: var(--text-color);
+}
+.license-input__selected > i { color: var(--subtle-text-color); font-size: .8rem; margin-left: .15rem; }
+.license-input__clear { margin-left: auto; border: 0; background: none; color: var(--subtle-text-color); }
+.version-picker .input-group, .vp-group { border: 1px solid var(--border-color); border-radius: var(--v2-field-r); overflow: hidden; }
+.version-picker .input-group > .btn, .vp-group > .btn { border: 0 !important; background: var(--light-bg-color) !important; color: var(--text-color) !important; }
+.version-picker .input-group > .form-control, .vp-group > .form-control { border: 0 !important; font-family: 'Space Mono', monospace; font-weight: 700; text-align: center; }
+/* VersionPicker (tags/utils/versionPicker.js) */
+.form-group > .input-group.overflow-hidden { border: 1px solid var(--border-color); border-radius: var(--v2-field-r) !important; }
+.form-group > .input-group.overflow-hidden > .btn { border: 0 !important; width: 40px; }
+.form-group > .input-group.overflow-hidden > .form-control { border: 0 !important; font-family: 'Space Mono', monospace; font-weight: 700; text-align: center; }
+/* RelatedRuleInput trigger */
+.related-rule-input-container .form-label { font-size: .8rem !important; font-weight: 600 !important; text-transform: none !important; color: var(--text-color) !important; }
+.related-rule-input-container .rounded-3.border.shadow-sm { min-height: var(--v2-field-h); border-radius: var(--v2-field-r) !important; box-shadow: none !important; background: var(--card-bg-color); }
+.v2cf input.v2cf-input, .v2cf input.v2cf-input:focus { border: 0 !important; box-shadow: none !important; outline: 0 !important; background: transparent !important; }
+
+/* ── v2 forms: flat sections, no framed boxes ──
+   a form is a column of sections, each opened by the v2 section title (.v2-sec);
+   steps (.cr-step) use the same title look: number + title on the grey line, blue underline. */
+.v2-create .cr-pane, .v2-create .cr-step, .v2-create .cr-step--last {
+    border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: 0 !important; box-shadow: none !important;
+}
+.v2-create .cr-pane--side .v2-sec, .v2-create .cr-pane--rule .v2-sec { margin-bottom: 1rem; }
+.v2-create .cr-side-scroll { padding: 0 .25rem 1rem 0; }
+.v2-create .cr-side-foot { border-radius: 0; background: transparent; padding: .85rem 0 0; }
+.v2-create .cr-step { margin-bottom: 1.6rem; }
+.v2-create .cr-step-head { padding: 0 0 .4rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); align-items: flex-end; gap: .6rem; }
+.v2-create .cr-step-head h3 { font-size: 1.05rem; padding-bottom: .4rem; margin-bottom: calc(-.4rem - 1px); background: linear-gradient(#1d4ed8, #1d4ed8) left bottom / 2.2rem 3px no-repeat; display: inline-block; }
+html[data-bs-theme="dark"] .v2-create .cr-step-head h3 { background-image: linear-gradient(#79b8ff, #79b8ff); }
+.v2-create .cr-step-head p { margin-top: .5rem; }
+.v2-create .cr-step-n { flex-basis: 24px; width: 24px; height: 24px; border-width: 1.5px; font-size: .72rem; margin-bottom: .35rem; }
+.v2-create .cr-step-body { padding: 0; }
+.v2-create .cr-alert--in { margin: .6rem 0 0; }
+.v2-create .cr-card { border-radius: 8px; }
+
+/* SmartEditor in v2: a thin bar with only the small actions, on the right (no mode / language badges, no counter) */
+.v2-page .se-toolbar { min-height: 0; padding: .2rem .35rem; gap: .1rem; justify-content: flex-end; background: transparent; border-bottom: 1px solid var(--border-color); }
+.v2-page .se-mode-badge, .v2-page .se-lang-badge, .v2-page .se-char-count { display: none !important; }
+.v2-page .se-toolbar-spacer { flex: 1; }
+.v2-page .se-tb-btn, .v2-page .se-preview-toggle { width: auto; min-width: 24px; height: 24px; padding: 0 .35rem; font-size: .72rem; border-radius: 5px; }
+.v2-page .se-toolbar-sep { height: 14px; }
+.v2-page .se-root { border-radius: 8px; }
+.v2-page .se-mode--code .se-toolbar-sep, .v2-page .se-toolbar > .se-toolbar-sep:first-child { display: none; }
+/* ClassificationPicker inline (platforms / malware) */
+.clp--inline { position: relative; border: 0 !important; padding: 0 !important; background: none !important; }
+.clp--inline .clp__menu { position: absolute; left: 0; right: 0; z-index: 1060; }
+.clp__back { border: 0; background: none; padding: 0; margin-left: .4rem; color: #1d4ed8; font-size: .72rem; text-decoration: underline; }
+html .v2-page .v2cf input.v2cf-input:focus, html .v2-page .v2cf input.v2cf-input:focus-visible { outline: none !important; box-shadow: none !important; border: 0 !important; }
+/* inside a scrolling panel the menu stays in the flow (never clipped) */
+.clp--inline .clp__menu { position: static; margin-top: .3rem; max-height: 240px; overflow-y: auto; }
+.clp-section--open > .row > [class*="col-"] { flex: 0 0 100%; max-width: 100%; }
+
+
+/* ── one focus look for every field on v2 pages (inputs, selects, textareas, chip fields, editors) ──
+   blue border + light halo on the field's own frame; no extra outline ring next to it.
+   Contrast: #1d4ed8 on white 6.7:1, the halo doubles it — still meets the visible-focus rule (issue #87). */
+html .v2-page input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+html .v2-page textarea:focus-visible, html .v2-page select:focus-visible,
+html .v2-page .form-control:focus-visible, html .v2-page .form-select:focus-visible { outline: none !important; }
+html .v2-page .form-control:focus, html .v2-page .form-select:focus { border-color: #1d4ed8 !important; box-shadow: var(--v2-focus) !important; }
+html .v2-page .v2cf:focus-within, html .v2-page .license-input__group:focus-within,
+html .v2-page .input-group:focus-within, html .v2-page .se-root:focus-within { border-color: #1d4ed8 !important; box-shadow: var(--v2-focus) !important; outline: none !important; }
+html .v2-page .input-group:focus-within > *, html .v2-page .license-input__group:focus-within > *, html .v2-page .se-root:focus-within textarea { box-shadow: none !important; }
+html .v2-page .se-ta:focus, html .v2-page .se-ta:focus-visible { outline: none !important; box-shadow: none !important; }
+
+/* ── one look for the highlighted row of every suggestion list (tags, ATT&CK, license, platforms…):
+   pale blue background, no blue bar on the left side */
+html .v2-page .cb-hl, html .v2-page .license-input__option--hl, html .v2-page .clp__opt:hover, html .v2-page .clp__opt:focus-visible {
+    box-shadow: none !important; background: rgba(29, 78, 216, .07) !important; outline: none;
+}
+html .v2-page .bg-primary-subtle.border-primary { border-color: rgba(29, 78, 216, .35) !important; background: rgba(29, 78, 216, .05) !important; }
