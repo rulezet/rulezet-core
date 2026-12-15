@@ -25,12 +25,26 @@ class ImporterResult(db.Model):
     # (None = not from a git repository). Kept up to date by the listeners at
     # the end of this file — see git_provider.detect_provider().
     git_provider = db.Column(db.String(20), nullable=True, index=True)
+    # The rules this import skipped (already in Rulezet): [{name, format, path, reason, rule_id, rule_title}],
+    # at most SKIPPED_KEPT of them. None for the imports made before it was kept (their count only).
+    skipped_rules = db.Column(db.JSON, nullable=True)
+
+    @property
+    def source_kind(self) -> str:
+        """'upload' (a ZIP or rule files sent from the computer) or 'git' (a repository)."""
+        try:
+            info = json.loads(self.info or '{}')
+        except (ValueError, TypeError):
+            info = {}
+        return 'upload' if info.get('origin') == 'zip_upload' or info.get('url') == 'zip_upload' else 'git'
 
     def to_json(self):
         json_dict = {
             "id": self.id,
             "uuid": self.uuid,
             "info": json.loads(self.info),
+            "source_kind": self.source_kind,
+            "skipped_listed": self.skipped_rules is not None,
             "bad_rules": self.bad_rules,
             "imported": self.imported,
             "skipped": self.skipped,

@@ -1,0 +1,167 @@
+{# shared by rule/url_github/manage_github.html (classic) and v2/rule/url_github/manage_github.html #}
+        <div class="tab-pane fade show active" id="github-pane" role="tabpanel" aria-labelledby="github-tab">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-3 p-md-4">
+
+                    <!-- Toolbar: search + columns -->
+                    <div class="dt-toolbar mb-3">
+                        <div class="dt-toolbar-left">
+                            <div class="dt-search">
+                                <i class="fas fa-search dt-search-icon"></i>
+                                <input class="dt-search-input" type="text" placeholder="Search repository…"
+                                    v-model="search" @input="onSearchInput" aria-label="Search imported repositories" />
+                                <button v-if="search" class="dt-search-clear" @click="clearSearch" aria-label="Clear search">
+                                    <i class="fas fa-xmark"></i>
+                                </button>
+                            </div>
+                            <button class="dt-toolbar-btn" :class="{ 'dt-toolbar-btn--active': filtersOpen }"
+                                @click="filtersOpen = !filtersOpen" :aria-expanded="filtersOpen">
+                                <i class="fa-solid fa-filter"></i>
+                                <span>Filters</span>
+                            </button>
+                        </div>
+                        <div class="dt-toolbar-right">
+                            <div class="dropdown">
+                                <button class="dt-toolbar-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Toggle columns">
+                                    <i class="fas fa-table-columns"></i><span>Columns</span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2" style="border-radius:12px;min-width:175px;" @click.stop>
+                                    <li v-for="col in IMPORT_COLS" :key="col.key">
+                                        <label class="dropdown-item rounded-2 d-flex align-items-center gap-2" style="cursor:pointer;font-size:.84rem;user-select:none;">
+                                            <input type="checkbox" :checked="colVisible[col.key]" @change="toggleColumn(col.key)" />
+                                            [[ col.label ]]
+                                        </label>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-show="filtersOpen" class="rl-filter-panel mb-3">
+                        <div class="rl-fp-row">
+                            <div class="rl-fp-item">
+                                <label class="form-label mb-1" style="font-size:.78rem;">Rows per page</label>
+                                <select class="rl-fp-select" v-model.number="per_page" @change="fetchGithubImporter(1)">
+                                    <option :value="10">10</option>
+                                    <option :value="20">20</option>
+                                    <option :value="50">50</option>
+                                    <option :value="100">100</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <template v-if="loading">
+                        <div class="text-center py-4 text-muted">
+                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                            Loading…
+                        </div>
+                    </template>
+
+                    <template v-else-if="history_list.length === 0">
+                        <div class="dt-empty">
+                            <div class="dt-empty-icon"><i class="fa-solid fa-inbox"></i></div>
+                            <p class="dt-empty-text">No history found.</p>
+                        </div>
+                    </template>
+
+                    <!-- Table -->
+                    <template v-if="!loading && history_list.length > 0">
+                        <div class="dt-table-wrap">
+                            <table class="dt-table">
+                                <thead class="dt-thead">
+                                    <tr>
+                                        <th class="dt-th text-center" style="width:44px;">#</th>
+                                        <th class="dt-th">
+                                            <div class="dt-th-inner">Git Importer</div>
+                                        </th>
+                                        <th v-if="colVisible.imported" class="dt-th dt-th--sortable text-center" :class="{ 'dt-th--sorted': sortKey === 'imported' }" @click="setSort('imported')">
+                                            <div class="dt-th-inner justify-content-center">Imported <i class="fas dt-sort-icon" :class="sortIcon('imported')"></i></div>
+                                        </th>
+                                        <th v-if="colVisible.bad_rules" class="dt-th dt-th--sortable text-center" :class="{ 'dt-th--sorted': sortKey === 'bad_rules' }" @click="setSort('bad_rules')">
+                                            <div class="dt-th-inner justify-content-center">Bad rules <i class="fas dt-sort-icon" :class="sortIcon('bad_rules')"></i></div>
+                                        </th>
+                                        <th v-if="colVisible.skipped" class="dt-th dt-th--sortable text-center" :class="{ 'dt-th--sorted': sortKey === 'skipped' }" @click="setSort('skipped')">
+                                            <div class="dt-th-inner justify-content-center">Skipped <i class="fas dt-sort-icon" :class="sortIcon('skipped')"></i></div>
+                                        </th>
+                                        <th v-if="colVisible.total" class="dt-th dt-th--sortable text-center" :class="{ 'dt-th--sorted': sortKey === 'total' }" @click="setSort('total')">
+                                            <div class="dt-th-inner justify-content-center">Total <i class="fas dt-sort-icon" :class="sortIcon('total')"></i></div>
+                                        </th>
+                                        <th v-if="colVisible.date" class="dt-th dt-th--sortable text-center" :class="{ 'dt-th--sorted': sortKey === 'query_date' }" @click="setSort('query_date')">
+                                            <div class="dt-th-inner justify-content-center">Date <i class="fas dt-sort-icon" :class="sortIcon('query_date')"></i></div>
+                                        </th>
+                                        {% if current_user.is_admin() or current_user.has_permission('github.manage') %}
+                                        <th class="dt-th text-center" style="width:60px;">Actions</th>
+                                        {% endif %}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="(history, index) in history_list" :key="index"
+                                        class="dt-row"
+                                        :id="'import-row-' + history.uuid"
+                                        :class="{ 'row-highlight-import': highlightUuid === history.uuid }"
+                                        @click="goto(history.uuid)"
+                                        style="cursor: pointer;">
+                                        <td class="dt-td text-center">[[ (current_page - 1) * per_page + index + 1 ]]</td>
+                                        <td class="dt-td"><i :class="gitProviderIcon(history.info.repo_url, history.git_provider)" class="me-2" style="color:var(--subtle-text-color);"></i>[[ history.info.repo_url ]]</td>
+                                        <td v-if="colVisible.imported" class="dt-td text-center">[[ history.imported ]]</td>
+                                        <td v-if="colVisible.bad_rules" class="dt-td text-center">[[ history.bad_rules ]]</td>
+                                        <td v-if="colVisible.skipped" class="dt-td text-center">[[ history.skipped ]]</td>
+                                        <td v-if="colVisible.total" class="dt-td text-center">[[ history.total ]]</td>
+                                        <td v-if="colVisible.date" class="dt-td text-center">[[ history.query_date ]]</td>
+                                        {% if current_user.is_admin() or current_user.has_permission('github.manage') %}
+                                        <!-- delete button with modal-->
+                                        <td class="dt-td text-center"><button class="dt-action-btn dt-action-btn--danger" data-bs-toggle="modal"
+                                                :data-bs-target="'#delete_import_modal_'+history.uuid" @click.stop title="Delete">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                            <div class="modal fade" :id="'delete_import_modal_'+history.uuid" tabindex="-1"
+                                                aria-hidden="true" @click.stop>
+                                                <div class="modal-dialog modal-dialog-centered">
+                                                    <div class="modal-content border-0 shadow-lg"
+                                                        style="border-radius: 15px;">
+                                                        <div class="modal-header border-0 pb-0">
+                                                            <h5 class="modal-title fw-bold">Confirm Deletion</h5>
+                                                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                                                @click.stop></button>
+                                                        </div>
+                                                        <div class="modal-body py-4 text-center">
+                                                            <div class="text-danger mb-3"><i
+                                                                    class="fas fa-exclamation-triangle fa-3x"></i>
+                                                            </div>
+                                                            <p class="mb-0">Are you sure you want to delete <br><strong>[[
+                                                                    history.info.repo_url
+                                                                    ]]</strong> ?
+                                                            </p>
+                                                        </div>
+                                                        <div class="modal-footer border-0 pt-0">
+                                                            <button type="button" class="btn btn-light rounded-pill px-4"
+                                                                data-bs-dismiss="modal" @click.stop>Cancel</button>
+                                                            <button class="btn btn-danger rounded-pill px-4"
+                                                                @click="deleteImportHistory(history.uuid, index)"
+                                                                data-bs-dismiss="modal" @click.stop>
+                                                                Confirm Delete
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        {% endif %}
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+
+                    <!-- Pagination -->
+                    <pagination-component
+                        :current-page="current_page"
+                        :total-pages="total_pages"
+                        @change-page="fetchGithubImporter">
+                    </pagination-component>
+
+                    <p class="text-center mt-3 text-muted">Total history found: [[ total_history ]]</p>
+                </div>
+            </div>
+        </div>

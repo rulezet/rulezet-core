@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{# Rulezet v2 — Import & update (/rule/github/manage, menu Import & update), shown instead of rule/url_github/manage_github.html
+   in v2 mode (features/ui). Every import is listed — a Git repository, a ZIP or rule files — with what it added, skipped and
+   could not read. Same logic as the classic page (rule/url_github/_manage_script.html); the four tabs are one component,
+   js/rule/github/ImportHistoryList.js (the rule index's toolbar, v2 cards with a rail or the table). CSS: css/v2/rule/imports.css. #}
+{% block title %}Import & update — Rulezet{% endblock %}
+{% set manager = current_user.is_admin() or current_user.has_permission('github.manage') %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/github/git-host-filter.css') }}">
+<link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/rule/github/importer.css') }}">
+<link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/rule/github/sync_schedule.css') }}">
+<link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/rule/github/github-proposal-table.css') }}">
+<link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/components/chart-viewer.css') }}">
+<link rel="stylesheet" type="text/css" href="{{ url_for('static',filename='css/rule/github/ruleOwnerPicker.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/github/manage_github.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/skeleton.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/filter-menu.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/git_sources.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/github/import_history_list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-imphist v2-git v2-rules" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-clock-rotate-left"></i></span>
+        <div class="imp-head">
+            <h1 class="v2-ph-title">Import &amp; update</h1>
+            <p class="v2-ph-desc">Every import of rules — a Git repository, a ZIP or rule files — and every update of them: what each added, skipped or could not read, the updates that run on their own, and the repositories people asked to import.{% if not manager %} Yours only.{% endif %}</p>
+        </div>
+        <div class="imp-head-actions">
+            {% if manager %}
+            <span v-if="rateLimitStatus" class="imp-quota" :class="{ 'is-bad': rateLimitStatus.error || rateLimitStatus.remaining === 0 }" :title="rateLimitStatus.error || 'GitHub API requests left this hour'">
+                <i class="fa-brands fa-github"></i><template v-if="rateLimitStatus.error">Token error</template><template v-else>[[ rateLimitStatus.remaining ]] / [[ rateLimitStatus.limit ]]</template></span>
+            <a href="/rule/github/settings" class="imp-btn"><i class="fas fa-key"></i>Git tokens &amp; hosts</a>
+            <a href="/admin/rule_mirror" class="imp-btn"><i class="fa-brands fa-git-alt"></i>Rulesets</a>
+            {% endif %}
+            <a href="/rule/create_rule" class="imp-btn imp-btn--main"><i class="fas fa-file-import"></i>Import rules</a>
+        </div>
+    </div>
+    <nav class="v2-ph-tabs imp-ph-tabs" id="githubHistoryTabs" role="tablist">
+        <button class="active is-active" id="github-tab" data-bs-toggle="tab" data-bs-target="#github-pane" type="button" role="tab" aria-controls="github-pane" aria-selected="true">
+            <i class="fas fa-file-import"></i>Imports<span v-if="total_history > 0">[[ total_history ]]</span></button>
+        <button id="rule-tab" data-bs-toggle="tab" data-bs-target="#rule-pane" type="button" role="tab" aria-controls="rule-pane" aria-selected="false">
+            <i class="fas fa-rotate"></i>Updates<span v-if="total_history_update > 0">[[ total_history_update ]]</span></button>
+        {% if manager %}
+        <button id="schedule-tab" data-bs-toggle="tab" data-bs-target="#schedule-pane" type="button" role="tab" aria-controls="schedule-pane" aria-selected="false">
+            <i class="fas fa-clock"></i>Sync schedules<span v-if="totalSchedules > 0">[[ totalSchedules ]]</span></button>
+        <button id="proposals-tab" data-bs-toggle="tab" data-bs-target="#proposals-pane" type="button" role="tab" aria-controls="proposals-pane" aria-selected="false">
+            <i class="fas fa-code-pull-request"></i>Proposed repositories<span v-if="totalProposals > 0">[[ totalProposals ]]</span></button>
+        {% endif %}
+    </nav>
+</div>
+
+<!-- running now -->
+<section v-if="runningTotal > 0" class="imp-running" aria-label="Running now">
+    <header class="v2-sec"><h2>Running now</h2><span class="v2-sec__note">[[ runningTotal ]]</span></header>
+    <button v-for="(r, i) in running_sessions" :key="'i' + i" type="button" class="imp-run" @click="goto(r.uuid)">
+        <span class="spinner-border spinner-border-sm"></span>
+        <i :class="(r.info?.origin === 'zip_upload' || r.info?.url === 'zip_upload') ? 'fas fa-file-zipper' : gitProviderIcon(r.info?.repo_url || '')"></i>
+        <b>[[ (r.info?.origin === 'zip_upload' || r.info?.url === 'zip_upload') ? (r.info?.repo_url || '').split(' by ')[0] : (r.info?.repo_url || '—') ]]</b>
+        <span class="imp-kind">Import</span><i class="fas fa-chevron-right"></i></button>
+    <button v-for="(r, i) in running_sessions_update" :key="'u' + i" type="button" class="imp-run" @click="gotoUpdate(r.uuid)">
+        <span class="spinner-border spinner-border-sm"></span><i :class="gitProviderIcon(r.info?.repo_url || '')"></i>
+        <b>[[ r.info?.repo_url || '—' ]]</b><span class="imp-kind is-update">Update</span><i class="fas fa-chevron-right"></i></button>
+</section>
+
+<div class="tab-content">
+    <!-- ══ imports: every source (a Git repository, a ZIP, rule files) ══ -->
+    <div class="tab-pane fade show active" id="github-pane" role="tabpanel" aria-labelledby="github-tab">
+        <import-history-list storage-key="imports" :href="h => '/rule/import_loading/' + h.uuid" noun="import" placeholder="Search a repository, a file, who imported it…"
+            :items="history_list" :total="total_history" :loading="loading" :search="search" @update:search="v => { search = v; fetchGithubImporter(1) }"
+            :filters="[{ key: 'source', label: 'Source', load: loadImportSource, noSearch: true },
+                       { key: 'host', label: 'Host', load: loadImportHost, noSearch: true },
+                       {% if manager %}{ key: 'user_id', label: 'Who', load: loadImportPeople, placeholder: 'Filter people' },{% endif %}
+                       { key: 'only', label: 'Only', title: 'Show only', options: [{value:'imported',label:'Added rules'},{value:'nothing',label:'Added nothing'},{value:'skipped',label:'Skipped rules'},{value:'unreadable',label:'Unreadable files'}] }]"
+            :filter-values="impF" @filter="(k, v) => impF[k] = v" @clear-filters="Object.assign(impF, { source: '', host: '', user_id: '', only: '' })"
+            :sorts="[{value:'query_date:desc',label:'Newest'},{value:'query_date:asc',label:'Oldest'},{value:'imported:desc',label:'Most imported'},{value:'skipped:desc',label:'Most skipped'},{value:'bad_rules:desc',label:'Most unreadable'}]"
+            :sort="sortKey + ':' + sortDir" @update:sort="v => { const [k, d] = v.split(':'); sortKey = k; sortDir = d; fetchGithubImporter(1) }"
+            :per-page="per_page" @update:per-page="n => { per_page = n; fetchGithubImporter(1) }"
+            :page="current_page" :total-pages="total_pages" @page="fetchGithubImporter"
+            :columns="[{label:'Source'},{label:'Imported by'},{label:'Date'},{label:'Result'},{label:'',act:true}]">
+            <template #empty><i class="fas fa-inbox"></i>[[ search || impF.source || impF.host || impF.user_id || impF.only ? 'No import matches these filters.' : 'No import yet.' ]]</template>
+            <template #card="{ item: h }">
+                <aside class="grc-rail">
+                    <span class="grc-avatar ihl-ico" :class="'is-' + (h.source_kind === 'upload' ? (/\.zip(\s|$)/i.test(h.info.repo_url || '') ? 'zip' : 'files') : 'git')"><i :class="(h.source_kind === 'upload' ? (/\.zip(\s|$)/i.test(h.info.repo_url || '') ? 'fas fa-file-zipper' : 'fas fa-file-lines') : gitProviderIcon(h.info.repo_url, h.git_provider))"></i></span>
+                    <span class="ihl-kind" :class="'is-' + (h.source_kind === 'upload' ? (/\.zip(\s|$)/i.test(h.info.repo_url || '') ? 'zip' : 'files') : 'git')">[[ { zip: 'ZIP', files: 'Rule files', git: 'Git' }[(h.source_kind === 'upload' ? (/\.zip(\s|$)/i.test(h.info.repo_url || '') ? 'zip' : 'files') : 'git')] ]]</span>
+                    <div class="grc-key"><b>[[ (h.imported || 0).toLocaleString() ]]</b><span>imported</span></div>
+                </aside>
+                <div class="grc-body">
+                    <div class="grc-actions">
+                        {% if manager %}<button type="button" class="grc-sq ihl-danger" title="Delete this entry of the history" data-bs-toggle="modal" :data-bs-target="'#delete_import_modal_' + h.uuid"><i class="fas fa-trash-can"></i></button>{% endif %}
+                    </div>
+                    <h3 class="grc-title"><a :href="'/rule/import_loading/' + h.uuid">[[ (h.source_kind === 'upload' ? (h.info.repo_url || '').split(' by ')[0] : h.info.repo_url) ]]</a></h3>
+                    <div class="grc-sub">
+                        <span v-if="h.info.branch"><i class="fas fa-code-branch"></i>[[ h.info.branch ]]</span>
+                        <span><i class="fas fa-clock"></i>[[ h.query_date ]]</span>
+                        <user-chip v-if="h.user_id" :user-id="Number(h.user_id)" :username="h.user_name" :avatar="h.user_avatar" size="xs"></user-chip>
+                    </div>
+                    <div class="grc-blocks">
+                        <div class="grc-block ihl-block" data-label="Skipped" :class="{ 'is-zero': !h.skipped }" title="Already in Rulezet"><b class="ihl-skip">[[ h.skipped || 0 ]]</b></div>
+                        <div class="grc-block ihl-block" data-label="Unreadable" :class="{ 'is-zero': !h.bad_rules }"><b class="ihl-bad">[[ h.bad_rules || 0 ]]</b></div>
+                    </div>
+                </div>
+            </template>
+            <template #row="{ item: h }">
+                <td ><div class="ihl-name"><span class="ihl-ico ihl-ico--sm" :class="'is-' + (h.source_kind === 'upload' ? (/\.zip(\s|$)/i.test(h.info.repo_url || '') ? 'zip' : 'files') : 'git')"><i :class="(h.source_kind === 'upload' ? (/\.zip(\s|$)/i.test(h.info.repo_url || '') ? 'fas fa-file-zipper' : 'fas fa-file-lines') : gitProviderIcon(h.info.repo_url, h.git_provider))"></i></span>
+                    <span><a class="ihl-title" :href="'/rule/import_loading/' + h.uuid">[[ (h.source_kind === 'upload' ? (h.info.repo_url || '').split(' by ')[0] : h.info.repo_url) ]]</a>
+                    <small><span class="ihl-kind" :class="'is-' + (h.source_kind === 'upload' ? (/\.zip(\s|$)/i.test(h.info.repo_url || '') ? 'zip' : 'files') : 'git')">[[ { zip: 'ZIP', files: 'Files', git: 'Git' }[(h.source_kind === 'upload' ? (/\.zip(\s|$)/i.test(h.info.repo_url || '') ? 'zip' : 'files') : 'git')] ]]</span><template v-if="h.info.branch"> <i class="fas fa-code-branch"></i>[[ h.info.branch ]]</template></small></span></div></td>
+                <td ><user-chip v-if="h.user_id" :user-id="Number(h.user_id)" :username="h.user_name" :avatar="h.user_avatar" size="xs"></user-chip><span v-else>—</span></td>
+                <td class="grt-date">[[ h.query_date ]]</td>
+                <td ><span class="ihl-res"><b class="ihl-ok" :class="{ 'is-zero': !h.imported }">[[ h.imported || 0 ]]</b> imported<i>·</i><b class="ihl-skip" :class="{ 'is-zero': !h.skipped }">[[ h.skipped || 0 ]]</b> skipped<i>·</i><b class="ihl-bad" :class="{ 'is-zero': !h.bad_rules }">[[ h.bad_rules || 0 ]]</b> unreadable</span></td>
+                <td class="w-act"><div class="ihl-acts">
+                    {% if manager %}<button type="button" class="grc-sq ihl-danger" title="Delete this entry of the history" data-bs-toggle="modal" :data-bs-target="'#delete_import_modal_' + h.uuid"><i class="fas fa-trash-can"></i></button>{% endif %}
+                </div></td>
+            </template>
+        </import-history-list>
+        {% if manager %}
+        <div v-for="(h, index) in history_list" :key="'dm' + h.uuid" class="modal fade" :id="'delete_import_modal_' + h.uuid" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content imp-modal">
+                <div class="modal-body"><h5>Delete this entry?</h5><p>[[ (h.source_kind === 'upload' ? (h.info.repo_url || '').split(' by ')[0] : h.info.repo_url) ]] leaves the import history. Its rules stay in Rulezet.</p></div>
+                <div class="modal-footer"><button type="button" class="imp-btn" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="imp-btn imp-btn--danger" data-bs-dismiss="modal" @click="deleteImportHistory(h.uuid, index)">Delete</button></div>
+            </div></div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ══ updates: new versions of imported rules, by repository or by rule ══ -->
+    <div class="tab-pane fade" id="rule-pane" role="tabpanel" aria-labelledby="rule-tab">
+        <import-history-list storage-key="updates" :href="h => '/rule/update_loading/' + h.uuid" noun="update" placeholder="Search a repository or a rule…"
+            :items="history_list_update" :total="total_history_update" :loading="loading_update" :search="search_update" @update:search="v => { search_update = v; fetchGithubUpdater(1) }"
+            :filters="[{ key: 'mode', label: 'Kind', load: loadUpdateMode, noSearch: true },
+                       { key: 'host', label: 'Host', load: loadUpdateHost, noSearch: true },
+                       {% if manager %}{ key: 'user_id', label: 'Who', load: loadUpdatePeople, placeholder: 'Filter people' },{% endif %}
+                       { key: 'only', label: 'Only', title: 'Show only', options: [{value:'updated',label:'Updated rules'},{value:'nothing',label:'Changed nothing'},{value:'gone',label:'Rules gone from the source'}] }]"
+            :filter-values="{ ...updF, mode: mode_update }" @filter="(k, v) => { if (k === 'mode') { mode_update = v; fetchGithubUpdater(1) } else updF[k] = v }"
+            @clear-filters="mode_update = ''; Object.assign(updF, { host: '', user_id: '', only: '' })"
+            :sorts="[{value:'query_date:desc',label:'Newest'},{value:'query_date:asc',label:'Oldest'},{value:'updated:desc',label:'Most updated'},{value:'found:desc',label:'Most found'},{value:'not_found:desc',label:'Most gone'}]"
+            :sort="sortKeyUpdate + ':' + sortDirUpdate" @update:sort="v => { const [k, d] = v.split(':'); sortKeyUpdate = k; sortDirUpdate = d; fetchGithubUpdater(1) }"
+            :per-page="per_page_update" @update:per-page="n => { per_page_update = n; fetchGithubUpdater(1) }"
+            :page="current_page_update" :total-pages="total_pages_update" @page="fetchGithubUpdater"
+            :columns="[{label:'Updated'},{label:'Run by'},{label:'Date'},{label:'Result'},{label:'',act:true}]">
+            <template #empty><i class="fas fa-rotate"></i>[[ search_update || mode_update || updF.host || updF.user_id || updF.only ? 'No update matches these filters.' : 'No update yet.' ]]</template>
+            <template #card="{ item: h }">
+                <aside class="grc-rail">
+                    <span class="grc-avatar ihl-ico"><i :class="(h.mode === 'by_url' ? gitProviderIcon([].concat(h.repo_sources || [])[0] || h.info?.repo_url || '', h.git_provider) : 'fas fa-file-code')"></i></span>
+                    <span class="ihl-kind" :class="h.mode === 'by_url' ? 'is-git' : 'is-rules'">[[ h.mode === 'by_url' ? 'Repository' : 'Rules' ]]</span>
+                    <div class="grc-key"><b>[[ h.updated ?? 0 ]]</b><span>updated</span></div>
+                </aside>
+                <div class="grc-body">
+                    <div class="grc-actions">
+                        {% if manager %}<button type="button" class="grc-sq ihl-danger" title="Delete this entry of the history" data-bs-toggle="modal" :data-bs-target="'#delete_update_modal_' + h.uuid"><i class="fas fa-trash-can"></i></button>{% endif %}
+                    </div>
+                    <h3 class="grc-title"><a :href="'/rule/update_loading/' + h.uuid">[[ (h.mode === 'by_url' ? ([].concat(h.repo_sources || []).join(', ') || h.info?.repo_url || '—') : (Array.isArray(h.rule_name_by_rule_mode) ? h.rule_name_by_rule_mode.join(', ') : (h.rule_name_by_rule_mode || h.info?.repo_url || '—'))) ]]</a></h3>
+                    <div class="grc-sub">
+                        <span><i class="fas fa-clock"></i>[[ h.query_date ]]</span>
+                        <user-chip v-if="h.user_name" :user-id="Number(h.user_id)" :username="h.user_name" :avatar="h.user_avatar" size="xs"></user-chip>
+                    </div>
+                    <div class="grc-blocks">
+                        <div class="grc-block ihl-block" data-label="New rules" :class="{ 'is-zero': !h.new_rules_count }"><b class="ihl-skip">[[ h.new_rules_count ?? 0 ]]</b></div>
+                        <div class="grc-block ihl-block" data-label="Gone from the source" :class="{ 'is-zero': !h.not_found }"><b class="ihl-bad">[[ h.not_found ?? 0 ]]</b></div>
+                    </div>
+                </div>
+            </template>
+            <template #row="{ item: h }">
+                <td ><div class="ihl-name"><span class="ihl-ico ihl-ico--sm"><i :class="(h.mode === 'by_url' ? gitProviderIcon([].concat(h.repo_sources || [])[0] || h.info?.repo_url || '', h.git_provider) : 'fas fa-file-code')"></i></span>
+                    <span><a class="ihl-title" :href="'/rule/update_loading/' + h.uuid">[[ (h.mode === 'by_url' ? ([].concat(h.repo_sources || []).join(', ') || h.info?.repo_url || '—') : (Array.isArray(h.rule_name_by_rule_mode) ? h.rule_name_by_rule_mode.join(', ') : (h.rule_name_by_rule_mode || h.info?.repo_url || '—'))) ]]</a>
+                    <small><span class="ihl-kind" :class="h.mode === 'by_url' ? 'is-git' : 'is-rules'">[[ h.mode === 'by_url' ? 'Repository' : 'Rules' ]]</span></small></span></div></td>
+                <td ><user-chip v-if="h.user_name" :user-id="Number(h.user_id)" :username="h.user_name" :avatar="h.user_avatar" size="xs"></user-chip><span v-else>—</span></td>
+                <td class="grt-date">[[ h.query_date ]]</td>
+                <td ><span class="ihl-res"><b class="ihl-ok" :class="{ 'is-zero': !h.updated }">[[ h.updated ?? 0 ]]</b> updated<i>·</i><b class="ihl-skip" :class="{ 'is-zero': !h.new_rules_count }">[[ h.new_rules_count ?? 0 ]]</b> new<i>·</i><b class="ihl-bad" :class="{ 'is-zero': !h.not_found }">[[ h.not_found ?? 0 ]]</b> gone</span></td>
+                <td class="w-act"><div class="ihl-acts">
+                    {% if manager %}<button type="button" class="grc-sq ihl-danger" title="Delete this entry of the history" data-bs-toggle="modal" :data-bs-target="'#delete_update_modal_' + h.uuid"><i class="fas fa-trash-can"></i></button>{% endif %}
+                </div></td>
+            </template>
+        </import-history-list>
+        {% if manager %}
+        <div v-for="(h, index) in history_list_update" :key="'du' + h.uuid" class="modal fade" :id="'delete_update_modal_' + h.uuid" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content imp-modal">
+                <div class="modal-body"><h5>Delete this entry?</h5><p>This update leaves the history. The rules stay as they are.</p></div>
+                <div class="modal-footer"><button type="button" class="imp-btn" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="imp-btn imp-btn--danger" data-bs-dismiss="modal" @click="deleteUpdateHistory(h.uuid, index)">Delete</button></div>
+            </div></div>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if manager %}
+    <!-- ══ sync schedules: updates that run on their own ══ -->
+    <div class="tab-pane fade" id="schedule-pane" role="tabpanel" aria-labelledby="schedule-tab">
+        <import-history-list storage-key="schedules" noun="schedule" placeholder="Search a schedule…"
+            :items="schedules" :total="totalSchedules" :loading="loadingSchedules" :search="scheduleSearch" @update:search="v => { scheduleSearch = v; fetchSchedules(1) }"
+            :filters="[{ key: 'state', label: 'State', options: [{value:'active',label:'Active',icon:'fas fa-circle-play'},{value:'paused',label:'Paused',icon:'fas fa-circle-pause'}] },
+                       { key: 'frequency', label: 'Frequency', options: [{value:'daily',label:'Daily'},{value:'weekly',label:'Weekly'},{value:'monthly',label:'Monthly'},{value:'cron',label:'Custom (cron)'}] }]"
+            :filter-values="schedF" @filter="(k, v) => schedF[k] = v" @clear-filters="Object.assign(schedF, { state: '', frequency: '' })"
+            :sorts="[{value:'created_at:desc',label:'Newest'},{value:'created_at:asc',label:'Oldest'},{value:'title:asc',label:'Title'},{value:'next_run_at:asc',label:'Next run'},{value:'last_run_at:desc',label:'Last run'}]"
+            :sort="scheduleSortKey + ':' + scheduleSortDir" @update:sort="v => { const [k, d] = v.split(':'); scheduleSortKey = k; scheduleSortDir = d; fetchSchedules(1) }"
+            :per-page="20" :per-page-options="[20]"
+            :page="scheduleCurrentPage" :total-pages="scheduleTotalPages" @page="fetchSchedules"
+            :columns="[{label:'Schedule'},{label:'State'},{label:'When'},{label:'Repos'},{label:'Next run'},{label:'Last run'},{label:'',act:true}]">
+            <template #tools><button type="button" class="imp-btn imp-btn--main ihl-new" @click="openCreateSchedule()"><i class="fas fa-plus"></i><span>New sync schedule</span></button></template>
+            <template #empty><i class="fas fa-clock"></i>[[ scheduleSearch || schedF.state || schedF.frequency ? 'No schedule matches these filters.' : 'No sync schedule yet: create one to update repositories on their own, at the times you choose.' ]]</template>
+            <template #card="{ item: s }">
+                <aside class="grc-rail">
+                    <span class="grc-avatar ihl-ico" :class="{ 'is-off': !s.is_active && !s.workflow }"><i class="fas fa-clock"></i></span>
+                    <span class="ihl-state" :class="s.workflow ? 'is-flow' : (s.is_active ? 'is-on' : 'is-off')"><i class="fas" :class="s.workflow ? 'fa-diagram-project' : (s.is_active ? 'fa-circle-play' : 'fa-circle-pause')"></i>[[ s.workflow ? 'Workflow' : (s.is_active ? 'Active' : 'Paused') ]]</span>
+                    <div class="grc-key"><b>[[ s.repo_count ]]</b><span>repositor[[ s.repo_count === 1 ? 'y' : 'ies' ]]</span></div>
+                </aside>
+                <div class="grc-body">
+                    <div class="grc-actions"><a v-if="s.workflow && s.workflow.uuid" :href="'/admin/tasks/' + s.workflow.uuid" class="grc-sq" title="Run by this workflow: its dates are the ones of this schedule"><i class="fas fa-diagram-project"></i></a>
+                        <button type="button" class="grc-sq" :title="isLocked(s) ? lockedTitle : 'Run it now'" :disabled="isLocked(s)" @click="runScheduleNow(s)"><i class="fas fa-play"></i></button>
+                        <button v-if="!s.workflow" type="button" class="grc-sq" :title="s.is_active ? 'Pause it' : 'Turn it on'" @click="scheduleSelectedUuids.clear(); scheduleSelectedUuids.add(s.uuid); bulkSetActiveSchedules(!s.is_active)"><i class="fas" :class="s.is_active ? 'fa-pause' : 'fa-power-off'"></i></button>
+                        <div class="dropdown">
+                            <button class="grc-sq" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
+                            <ul class="dropdown-menu dropdown-menu-end grl-menu">
+                                <li><button class="dropdown-item" :disabled="isLocked(s)" @click="openEditSchedule(s)"><i class="fas fa-pen"></i>Edit</button></li>
+                                {% if current_user.is_admin() %}<li v-if="!s.workflow"><button class="dropdown-item" @click="workflowFromSchedule(s)"><i class="fas fa-diagram-project"></i>Make it a workflow</button></li>{% endif %}
+                                <li><hr class="dropdown-divider"></li>
+                                <li><button class="dropdown-item text-danger" :disabled="isLocked(s)" @click="deleteSchedule(s)"><i class="fas fa-trash"></i>Delete</button></li>
+                            </ul>
+                        </div></div>
+                    <h3 class="grc-title"><span>[[ s.title ]]</span></h3>
+                    <div class="grc-sub"><span><i class="fas fa-repeat"></i>[[ frequencySummary(s) ]]</span>
+                        <user-chip v-if="s.editor" :user-id="s.editor.id" :username="s.editor.name" :avatar="s.editor.avatar" size="xs"></user-chip></div>
+                    <p v-if="s.description" class="grc-desc">[[ s.description ]]</p>
+                    <div class="grc-blocks">
+                        <div class="grc-block ihl-block" data-label="Next run"><span>[[ s.next_run_at || '—' ]]</span></div>
+                        <div class="grc-block ihl-block" data-label="Last run"><span>[[ s.last_run_at || 'never' ]]</span></div>
+                    </div>
+                </div>
+            </template>
+            <template #row="{ item: s }">
+                <td ><div class="ihl-name"><span class="ihl-ico ihl-ico--sm" :class="{ 'is-off': !s.is_active && !s.workflow }"><i class="fas fa-clock"></i></span>
+                    <span><b class="ihl-title">[[ s.title ]]</b><small v-if="s.description" class="ihl-desc">[[ s.description ]]</small></span></div></td>
+                <td ><span class="ihl-state" :class="s.workflow ? 'is-flow' : (s.is_active ? 'is-on' : 'is-off')"><i class="fas" :class="s.workflow ? 'fa-diagram-project' : (s.is_active ? 'fa-circle-play' : 'fa-circle-pause')"></i>[[ s.workflow ? 'Workflow' : (s.is_active ? 'Active' : 'Paused') ]]</span></td>
+                <td class="grt-date">[[ frequencySummary(s) ]]</td>
+                <td class="num"><b>[[ s.repo_count ]]</b></td>
+                <td class="grt-date">[[ s.next_run_at || '—' ]]</td>
+                <td class="grt-date">[[ s.last_run_at || 'never' ]]</td>
+                <td class="w-act"><div class="ihl-acts"><a v-if="s.workflow && s.workflow.uuid" :href="'/admin/tasks/' + s.workflow.uuid" class="grc-sq" title="Run by this workflow: its dates are the ones of this schedule"><i class="fas fa-diagram-project"></i></a>
+                        <button type="button" class="grc-sq" :title="isLocked(s) ? lockedTitle : 'Run it now'" :disabled="isLocked(s)" @click="runScheduleNow(s)"><i class="fas fa-play"></i></button>
+                        <button v-if="!s.workflow" type="button" class="grc-sq" :title="s.is_active ? 'Pause it' : 'Turn it on'" @click="scheduleSelectedUuids.clear(); scheduleSelectedUuids.add(s.uuid); bulkSetActiveSchedules(!s.is_active)"><i class="fas" :class="s.is_active ? 'fa-pause' : 'fa-power-off'"></i></button>
+                        <div class="dropdown">
+                            <button class="grc-sq" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
+                            <ul class="dropdown-menu dropdown-menu-end grl-menu">
+                                <li><button class="dropdown-item" :disabled="isLocked(s)" @click="openEditSchedule(s)"><i class="fas fa-pen"></i>Edit</button></li>
+                                {% if current_user.is_admin() %}<li v-if="!s.workflow"><button class="dropdown-item" @click="workflowFromSchedule(s)"><i class="fas fa-diagram-project"></i>Make it a workflow</button></li>{% endif %}
+                                <li><hr class="dropdown-divider"></li>
+                                <li><button class="dropdown-item text-danger" :disabled="isLocked(s)" @click="deleteSchedule(s)"><i class="fas fa-trash"></i>Delete</button></li>
+                            </ul>
+                        </div></div></td>
+            </template>
+        </import-history-list>
+    </div>
+
+    <!-- ══ repositories proposed by the community, to import ══ -->
+    <div class="tab-pane fade" id="proposals-pane" role="tabpanel" aria-labelledby="proposals-tab">
+        <import-history-list storage-key="proposals" :href="pr => '/rule/github_proposal_detail/' + pr.uuid" noun="proposal" placeholder="Search a repository, a message, who proposed it…"
+            :items="proposals" :total="totalProposals" :loading="loadingProposals" :search="proposalsSearch" @update:search="handleProposalsSearch"
+            :filters="[{ key: 'status', label: 'Status', options: [{value:'pending',label:'Waiting for a decision',icon:'fas fa-hourglass-half'},{value:'accepted',label:'Accepted (importing)',icon:'fas fa-check'},{value:'imported',label:'Imported',icon:'fas fa-circle-check'},{value:'rejected',label:'Refused',icon:'fas fa-ban'},{value:'failed',label:'Import failed',icon:'fas fa-triangle-exclamation'}] }]"
+            :filter-values="propF" @filter="(k, v) => propF[k] = v" @clear-filters="propF.status = ''"
+            :per-page="proposalsPerPage" :per-page-options="[20, 50]" @update:per-page="handleProposalsPerPageChange"
+            :page="proposalsCurrentPage" :total-pages="proposalsTotalPages" @page="fetchProposals"
+            :columns="[{label:'Repository'},{label:'Status'},{label:'Proposed by'},{label:'Date'},{label:'',act:true}]">
+            <template #empty><i class="fas fa-code-pull-request"></i>[[ proposalsSearch || propF.status ? 'No proposal matches these filters.' : 'Nobody proposed a repository yet. Users who cannot import propose them from New rule › Git.' ]]</template>
+            <template #card="{ item: pr }">
+                <aside class="grc-rail">
+                    <span class="grc-avatar ihl-ico"><i :class="gitProviderIcon(pr.repo_url, pr.git_provider)"></i></span>
+                    <span class="ihl-pstate" :class="'is-' + pr.status">[[ ({ pending: 'Waiting', accepted: 'Importing', imported: 'Imported', rejected: 'Refused', failed: 'Failed' }[pr.status] || pr.status) ]]</span>
+                    <div class="grc-key ihl-key-sm"><b>[[ (pr.created_at || '').slice(0, 10) ]]</b><span>proposed</span></div>
+                </aside>
+                <div class="grc-body">
+                    <div class="grc-actions"><template v-if="pr.status === 'pending'">
+                            <button type="button" class="grc-sq ihl-yes" title="Accept — the repository is imported" @click="onProposalBulkDecision({ uuids: [pr.uuid], decision: 'accept' })"><i class="fas fa-check"></i></button>
+                            <button type="button" class="grc-sq ihl-danger" title="Refuse — its author is told" @click="onProposalBulkDecision({ uuids: [pr.uuid], decision: 'reject' })"><i class="fas fa-ban"></i></button>
+                        </template>
+                        <div class="dropdown">
+                            <button class="grc-sq" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
+                            <ul class="dropdown-menu dropdown-menu-end grl-menu">
+                                <li><a class="dropdown-item" :href="pr.repo_url" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i>Open the repository</a></li>
+                                <li v-if="pr.importer_result_uuid"><a class="dropdown-item" :href="'/rule/import_loading/' + pr.importer_result_uuid"><i class="fas fa-file-import"></i>Its import</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><button class="dropdown-item text-danger" @click="deleteProposal(pr.uuid)"><i class="fas fa-trash"></i>Delete the proposal</button></li>
+                            </ul>
+                        </div></div>
+                    <h3 class="grc-title"><a :href="'/rule/github_proposal_detail/' + pr.uuid">[[ pr.repo_url.replace(/^https?:\/\//, '') ]]</a></h3>
+                    <div class="grc-sub">
+                        <span v-if="pr.branch"><i class="fas fa-code-branch"></i>[[ pr.branch ]]</span>
+                        <span v-if="pr.license"><i class="fas fa-scale-balanced"></i>[[ pr.license ]]</span>
+                        <user-chip :user-id="pr.user_id" :username="pr.requester_username" :avatar="pr.requester_avatar" size="xs"></user-chip>
+                    </div>
+                    <p class="grc-desc" :class="{ 'grc-desc--none': !pr.message }">[[ pr.message || 'No message.' ]]</p>
+                    <div v-if="pr.decided_by_username || pr.decision_note" class="grc-blocks">
+                        <div class="grc-block ihl-block" data-label="Decision"><span>[[ pr.decided_by_username ? 'by ' + pr.decided_by_username : '' ]][[ pr.decided_at ? ', ' + pr.decided_at : '' ]][[ pr.decision_note ? ' — “' + pr.decision_note + '”' : '' ]]</span></div>
+                    </div>
+                </div>
+            </template>
+            <template #row="{ item: pr }">
+                <td ><div class="ihl-name"><span class="ihl-ico ihl-ico--sm"><i :class="gitProviderIcon(pr.repo_url, pr.git_provider)"></i></span>
+                    <span><a class="ihl-title" :href="'/rule/github_proposal_detail/' + pr.uuid">[[ pr.repo_url.replace(/^https?:\/\//, '') ]]</a>
+                    <small v-if="pr.message" class="ihl-desc">[[ pr.message ]]</small></span></div></td>
+                <td ><span class="ihl-pstate" :class="'is-' + pr.status">[[ ({ pending: 'Waiting', accepted: 'Importing', imported: 'Imported', rejected: 'Refused', failed: 'Failed' }[pr.status] || pr.status) ]]</span></td>
+                <td ><user-chip :user-id="pr.user_id" :username="pr.requester_username" :avatar="pr.requester_avatar" size="xs"></user-chip></td>
+                <td class="grt-date">[[ (pr.created_at || '').slice(0, 16) ]]</td>
+                <td class="w-act"><div class="ihl-acts"><template v-if="pr.status === 'pending'">
+                            <button type="button" class="grc-sq ihl-yes" title="Accept — the repository is imported" @click="onProposalBulkDecision({ uuids: [pr.uuid], decision: 'accept' })"><i class="fas fa-check"></i></button>
+                            <button type="button" class="grc-sq ihl-danger" title="Refuse — its author is told" @click="onProposalBulkDecision({ uuids: [pr.uuid], decision: 'reject' })"><i class="fas fa-ban"></i></button>
+                        </template>
+                        <div class="dropdown">
+                            <button class="grc-sq" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
+                            <ul class="dropdown-menu dropdown-menu-end grl-menu">
+                                <li><a class="dropdown-item" :href="pr.repo_url" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i>Open the repository</a></li>
+                                <li v-if="pr.importer_result_uuid"><a class="dropdown-item" :href="'/rule/import_loading/' + pr.importer_result_uuid"><i class="fas fa-file-import"></i>Its import</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><button class="dropdown-item text-danger" @click="deleteProposal(pr.uuid)"><i class="fas fa-trash"></i>Delete the proposal</button></li>
+                            </ul>
+                        </div></div></td>
+            </template>
+        </import-history-list>
+    </div>
+    {% endif %}
+</div>
+{% include 'rule/url_github/_manage_modals.html' %}
+</div>
+{% endblock %}
+
+{% block script %}
+{% include 'rule/url_github/_manage_script.html' %}
+{% endblock %}

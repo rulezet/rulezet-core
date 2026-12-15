@@ -1,6 +1,7 @@
 import threading
 import datetime
 import json
+import re
 import os
 import shutil
 import tempfile
@@ -36,6 +37,7 @@ class Session_class:
         self.bad_rules = 0
         self.imported = 0
         self.skipped = 0
+        self.skipped_rules = []      # what each skipped rule matched (ImporterResult.skipped_rules)
         self.query_date = datetime.datetime.now(tz=datetime.timezone.utc)
         self.current_user = user
         self.user_id      = user.id if user else None
@@ -83,6 +85,37 @@ class Session_class:
         # retroactively linked (see _resolve_relations' docstring).
         self._correlation_seen = {}
         self._relation_lock = Lock()
+
+    SKIPPED_KEPT = 5000
+
+    def _note_skipped(self, name, fmt, path, msg=None, content=None):
+        """Why a rule was not added: the rule of Rulezet it matches (add_rule_core's DUPLICATE: / UUID_DUPLICATE:
+        uuid:id:title), kept for the import's page."""
+        entry = {"name": name, "format": fmt, "path": path, "reason": "already_there", "rule_id": None, "rule_title": None}
+        text = str(msg or '')
+        for prefix, reason in (("UUID_DUPLICATE:", "same_id"), ("DUPLICATE:", "same_content"), ("TRASH_CONFLICT:", "in_trash")):
+            if text.startswith(prefix):
+                parts = text.split(":", 3)
+                entry["reason"] = reason
+                if len(parts) > 2 and parts[2].isdigit():
+                    entry["rule_id"] = int(parts[2])
+                entry["rule_title"] = parts[3] if len(parts) > 3 else None
+                break
+        else:
+            # another check refused it (its name already used — check_identifier_uniqueness —, a Suricata dataset or bit
+            # collision…): its own message, and the rule it names when it names one ("… by rule 'X' (id=12).")
+            if text:
+                entry["reason"] = "conflict"
+                entry["detail"] = text[:500]
+                m = re.search(r"rule '(.+?)' \(id=(\d+)\)", text)
+                if m:
+                    entry["rule_title"], entry["rule_id"] = m.group(1), int(m.group(2))
+        # the same id with another content: its text, to show the differences (the same content needs none)
+        if entry["reason"] in ("same_id", "conflict") and entry["rule_id"] and content and len(content) <= 20000:
+            entry["content"] = content
+        with self._events_lock:
+            if len(self.skipped_rules) < self.SKIPPED_KEPT:
+                self.skipped_rules.append(entry)
 
     def _log_event(self, kind, name, fmt, count=None):
         with self._events_lock:
@@ -507,6 +540,7 @@ class Session_class:
                     self.skipped += 1
                     self.count_per_format[rule_instance.format]["skipped"] += 1
                     self._log_event("skipped", rule_name, rule_instance.format)
+                    self._note_skipped(rule_name, rule_instance.format, rel_path, msg, clean_text)
             else:
                 dep_status, dep_new_rule = ('no_match', None)
                 if rule_instance.format == 'yara':
@@ -528,6 +562,7 @@ class Session_class:
                     self.skipped += 1
                     self.count_per_format[rule_instance.format]["skipped"] += 1
                     self._log_event("skipped", rule_name, rule_instance.format)
+                    self._note_skipped(rule_name, rule_instance.format, rel_path)
                 else:
                     BadRuleModel.save_invalid_rule(
                         form_dict=metadata,
@@ -578,6 +613,7 @@ class Session_class:
             skipped=self.skipped,
             total=self.total,
             count_per_format=json.dumps(self.count_per_format),
+            skipped_rules=list(self.skipped_rules),
             query_date=self.query_date,
             user_id=self.user_id
         )

@@ -4865,14 +4865,40 @@ def get_rule_update_list_filtered(sid: str,
     return rules, len(rules)
 
 
-def get_importer_list_page(page: int = 1, per_page: int = 20, search: str = '', sort: str = 'query_date', direction: str = 'desc'):
-    per_page = max(1, min(per_page or 20, 100))
-    if current_user.is_admin() or current_user.has_permission('github.manage'):
-        query = ImporterResult.query
-    else:
-        query = ImporterResult.query.filter_by(user_id=current_user.id)
+def _importer_query(search: str = '', source: str = '', host: str = '', user_id: int = None, only: str = ''):
+    """Imports the current user may see, narrowed by the filters of the Import history page (all optional):
+    source 'git' | 'zip' | 'files' · host (git_provider) · user_id (managers only) ·
+    only 'imported' (added rules) | 'nothing' (added none) | 'skipped' | 'unreadable'."""
+    manager = current_user.is_admin() or current_user.has_permission('github.manage')
+    query = ImporterResult.query if manager else ImporterResult.query.filter_by(user_id=current_user.id)
     if search:
         query = query.filter(ImporterResult.info.ilike(f"%{search}%"))
+    # a ZIP or rule files sent from the computer carry 'zip_upload' in their info (see ImporterResult.source_kind)
+    if source == 'git':
+        query = query.filter(~ImporterResult.info.ilike('%zip_upload%'))
+    elif source == 'zip':
+        query = query.filter(ImporterResult.info.ilike('%zip_upload%'), ImporterResult.info.ilike('%.zip%'))
+    elif source == 'files':
+        query = query.filter(ImporterResult.info.ilike('%zip_upload%'), ~ImporterResult.info.ilike('%.zip%'))
+    if host:
+        query = query.filter(ImporterResult.git_provider == host)
+    if manager and user_id:
+        query = query.filter(ImporterResult.user_id == user_id)
+    if only == 'imported':
+        query = query.filter(ImporterResult.imported > 0)
+    elif only == 'nothing':
+        query = query.filter(or_(ImporterResult.imported == 0, ImporterResult.imported.is_(None)))
+    elif only == 'skipped':
+        query = query.filter(ImporterResult.skipped > 0)
+    elif only == 'unreadable':
+        query = query.filter(ImporterResult.bad_rules > 0)
+    return query
+
+
+def get_importer_list_page(page: int = 1, per_page: int = 20, search: str = '', sort: str = 'query_date', direction: str = 'desc',
+                           source: str = '', host: str = '', user_id: int = None, only: str = ''):
+    per_page = max(1, min(per_page or 20, 100))
+    query = _importer_query(search, source, host, user_id, only)
     sort_col = {
         'imported': ImporterResult.imported,
         'bad_rules': ImporterResult.bad_rules,
@@ -4883,12 +4909,12 @@ def get_importer_list_page(page: int = 1, per_page: int = 20, search: str = '', 
     query = query.order_by(sort_col.asc() if direction == 'asc' else sort_col.desc())
     return query.paginate(page=page, per_page=per_page, max_per_page=100)
 
-def get_updater_list_page(page: int = 1, per_page: int = 20, search: str = '', mode: str = '', sort: str = 'query_date', direction: str = 'desc'):
-    per_page = max(1, min(per_page or 20, 100))
-    if current_user.is_admin() or current_user.has_permission('github.manage'):
-        query = UpdateResult.query
-    else:
-        query = UpdateResult.query.filter_by(user_id=str(current_user.id))
+
+def _updater_query(search: str = '', mode: str = '', host: str = '', user_id: int = None, only: str = ''):
+    """Updates the current user may see, narrowed by the filters (all optional): mode 'by_url' | 'by_rule' ·
+    host · user_id (managers only) · only 'updated' | 'nothing' | 'gone' (rules the source no longer has)."""
+    manager = current_user.is_admin() or current_user.has_permission('github.manage')
+    query = UpdateResult.query if manager else UpdateResult.query.filter_by(user_id=str(current_user.id))
     if mode in ('by_url', 'by_rule'):
         query = query.filter(UpdateResult.mode == mode)
     if search:
@@ -4896,6 +4922,23 @@ def get_updater_list_page(page: int = 1, per_page: int = 20, search: str = '', m
             UpdateResult.info.ilike(f"%{search}%"),
             UpdateResult.repo_sources.ilike(f"%{search}%"),
         ))
+    if host:
+        query = query.filter(UpdateResult.git_provider == host)
+    if manager and user_id:
+        query = query.filter(UpdateResult.user_id == str(user_id))
+    if only == 'updated':
+        query = query.filter(UpdateResult.updated > 0)
+    elif only == 'nothing':
+        query = query.filter(or_(UpdateResult.updated == 0, UpdateResult.updated.is_(None)))
+    elif only == 'gone':
+        query = query.filter(UpdateResult.not_found > 0)
+    return query
+
+
+def get_updater_list_page(page: int = 1, per_page: int = 20, search: str = '', mode: str = '', sort: str = 'query_date', direction: str = 'desc',
+                          host: str = '', user_id: int = None, only: str = ''):
+    per_page = max(1, min(per_page or 20, 100))
+    query = _updater_query(search, mode, host, user_id, only)
     sort_col = {
         'found': UpdateResult.found,
         'updated': UpdateResult.updated,
@@ -4907,6 +4950,35 @@ def get_updater_list_page(page: int = 1, per_page: int = 20, search: str = '', m
     }.get(sort, UpdateResult.query_date)
     query = query.order_by(sort_col.asc() if direction == 'asc' else sort_col.desc())
     return query.paginate(page=page, per_page=per_page, max_per_page=100)
+
+
+def history_facet(kind: str, field: str, filters: dict) -> list:
+    """Values of one filter of the Import history page with their count, among the entries matching
+    every OTHER filter (so a menu only offers what the list would show). kind 'import' | 'update';
+    field 'host' | 'source' (imports) | 'mode' (updates). Returns [{value, count}], most frequent first."""
+    f = {k: v for k, v in (filters or {}).items() if k != field}
+    if kind == 'update':
+        q = _updater_query(f.get('search', ''), f.get('mode', ''), f.get('host', ''), f.get('user_id'), f.get('only', ''))
+        if field == 'host':
+            rows = q.with_entities(UpdateResult.git_provider, func.count(UpdateResult.id)).group_by(UpdateResult.git_provider).all()
+        elif field == 'mode':
+            rows = q.with_entities(UpdateResult.mode, func.count(UpdateResult.id)).group_by(UpdateResult.mode).all()
+        else:
+            return []
+    else:
+        q = _importer_query(f.get('search', ''), f.get('source', ''), f.get('host', ''), f.get('user_id'), f.get('only', ''))
+        if field == 'host':
+            rows = q.with_entities(ImporterResult.git_provider, func.count(ImporterResult.id)).group_by(ImporterResult.git_provider).all()
+        elif field == 'source':
+            up = ImporterResult.info.ilike('%zip_upload%')
+            rows = [('git', q.filter(~up).count()),
+                    ('zip', q.filter(up, ImporterResult.info.ilike('%.zip%')).count()),
+                    ('files', q.filter(up, ~ImporterResult.info.ilike('%.zip%')).count())]
+        else:
+            return []
+    out = [{"value": v, "count": n} for v, n in rows if v and n]
+    out.sort(key=lambda r: -r["count"])
+    return out
 #####################
 #   Dump all rules  #
 #####################

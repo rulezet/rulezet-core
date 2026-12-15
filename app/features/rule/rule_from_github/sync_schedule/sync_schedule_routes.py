@@ -73,7 +73,9 @@ def schedule_list():
     sort = request.args.get('sort', 'created_at', type=str)
     direction = request.args.get('dir', 'desc', type=str)
 
-    pagination = SyncScheduleModel.get_schedule_list_page(page, per_page, search, sort, direction)
+    pagination = SyncScheduleModel.get_schedule_list_page(page, per_page, search, sort, direction,
+                                                          state=request.args.get('state', '', type=str),
+                                                          frequency=request.args.get('frequency', '', type=str))
     from app.features.admin.task_scheduler.workflow_spec import git_updater_workflows
     in_workflows = git_updater_workflows([s.uuid for s in pagination.items])
     return jsonify({

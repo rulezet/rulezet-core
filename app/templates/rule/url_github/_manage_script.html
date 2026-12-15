@@ -1,0 +1,868 @@
+{# shared by rule/url_github/manage_github.html (classic) and v2/rule/url_github/manage_github.html #}
+<script type="module">
+    const { createApp, ref, reactive, computed, watch } = Vue
+    import { message_list, create_message } from '/static/js/toaster.js'
+    import PaginationComponent from '/static/js/rule/paginationComponent.js'
+    import RepoSelectionTable from '/static/js/rule/repoSelectionTable.js'
+    // who may give the new rules of a scheduled repo to someone else (rule_core.can_choose_new_rule_owner)
+    {% if current_user.is_authenticated and (current_user.is_admin() or current_user.has_permission('github.manage')) %}
+    const OWNER_ME = {{ {'id': current_user.id, 'name': ((current_user.first_name or '') ~ ' ' ~ (current_user.last_name or '')).strip()} | tojson }}
+    {% else %}
+    const OWNER_ME = null
+    {% endif %}
+    import ScheduleRecurrencePicker from '/static/js/rule/scheduleRecurrencePicker.js'
+    import UserChip from '/static/js/components/UserChip.js'
+    import GithubProposalTable from '/static/js/rule/github/githubProposalTable.js'
+    import ChartViewer from '/static/js/components/chart-viewer.js'
+    import { gitProviderIcon } from '/static/js/components/git-links.js'
+    import FilterMenu from '/static/js/components/FilterMenu.js'
+    import ImportHistoryList from '/static/js/rule/github/ImportHistoryList.js'
+
+    const csrfToken = '{{ csrf_token() }}'
+    const isGithubManager = {{ (current_user.is_admin() or current_user.has_permission('github.manage')) | tojson }}
+
+    createApp({
+        delimiters: ['[[', ']]'],
+        components: { PaginationComponent, RepoSelectionTable, ScheduleRecurrencePicker, UserChip, GithubProposalTable, ChartViewer, 'filter-menu': FilterMenu, 'import-history-list': ImportHistoryList },
+        setup() {
+            // filters of the v2 page (FilterMenu): sent only when set, so the classic page asks the same as before
+            const impF = reactive({ source: '', host: '', user_id: '', only: '' })
+            const updF = reactive({ host: '', user_id: '', only: '' })
+            const schedF = reactive({ state: '', frequency: '' })
+            const propF = reactive({ status: '' })
+            const withFilters = (params, f) => { Object.entries(f).forEach(([k, v]) => { if (v) params.set(k, v) }); return params }
+            const loadPeople = (kind) => async (q, offset) => {
+                const r = await fetch(`/rule/history_github_importer/people?kind=${kind}&q=${encodeURIComponent(q || '')}&offset=${offset || 0}`)
+                return r.ok ? r.json() : { items: [], has_more: false }
+            }
+            const loadImportPeople = loadPeople('import'), loadUpdatePeople = loadPeople('update')
+            // Host / Source / Kind menus: only the values present, with their count, among what the other filters keep
+            const FACET_LOOK = {
+                github: ['GitHub', 'fab fa-github'], gitlab: ['GitLab', 'fab fa-gitlab'], gitea: ['Gitea', 'fas fa-mug-hot'],
+                bitbucket: ['Bitbucket', 'fab fa-bitbucket'], generic: ['Other host', 'fab fa-git-alt'],
+                git: ['Git repository', 'fab fa-git-alt'], zip: ['ZIP', 'fas fa-file-zipper'], files: ['Rule files', 'fas fa-file-lines'],
+                by_url: ['Of a repository', 'fab fa-git-alt'], by_rule: ['Of rules', 'fas fa-file-code'],
+            }
+            const loadFacet = (kind, field) => async () => {
+                const f = kind === 'update' ? { ...updF, mode: mode_update.value, search: search_update.value } : { ...impF, search: search.value }
+                const params = withFilters(new URLSearchParams({ kind, field }), f)
+                const r = await fetch('/rule/history_github_importer/facet?' + params.toString())
+                const data = r.ok ? await r.json() : { items: [] }
+                return { has_more: false, items: (data.items || []).map(it => ({ value: it.value, count: it.count,
+                    label: (FACET_LOOK[it.value] || [it.value])[0], icon: (FACET_LOOK[it.value] || [])[1] })) }
+            }
+            const loadImportHost = loadFacet('import', 'host'), loadImportSource = loadFacet('import', 'source')
+            const loadUpdateHost = loadFacet('update', 'host'), loadUpdateMode = loadFacet('update', 'mode')
+            // ── GitHub API quota (admin/GitHub-manager only) — fetched once
+            // on mount + on-demand, never on a timer. Same backend endpoint
+            // as the Git Sources list / create-rule GitHub tab.
+            const rateLimitStatus = ref(null)
+            async function fetchRateLimitStatus() {
+                try {
+                    const res = await fetch('/rule/github/rate_limit_status')
+                    if (res.ok) rateLimitStatus.value = await res.json()
+                } catch { rateLimitStatus.value = null }
+            }
+            const rateLimitResetLabel = computed(() => {
+                const s = rateLimitStatus.value
+                if (!s || s.reset_in_seconds == null) return ''
+                const mins = Math.ceil(s.reset_in_seconds / 60)
+                if (mins <= 1) return 'less than a minute'
+                if (mins < 60) return `${mins} min`
+                return `${Math.floor(mins / 60)}h ${mins % 60}m`
+            })
+            const rateLimitChartData = computed(() => {
+                const s = rateLimitStatus.value
+                const remaining = s ? s.remaining : 0
+                const used = s ? Math.max(0, s.limit - s.remaining) : 0
+                return {
+                    categories: ['Remaining', 'Used'],
+                    colors: [remaining === 0 ? '#dc3545' : '#0d6efd', 'var(--border-color)'],
+                    series: [{ name: 'Requests', values: [remaining, used] }],
+                }
+            })
+
+            //  #############################
+            //  #       Importer section    #
+            //  #############################
+
+            const history_list = ref([])
+            const total_history = ref(0)
+            const current_page = ref(1)
+            const total_pages = ref(1)
+            const running_sessions = ref([])
+            const highlightUuid       = ref(null)
+            const highlightUpdateUuid = ref(null)
+            const loading = ref(true)
+
+            const search = ref('')
+            const per_page = ref(20)
+            const sortKey = ref('query_date')
+            const sortDir = ref('desc')
+            const filtersOpen = ref(false)
+            let searchTimer = null
+
+            const IMPORT_COLS = [
+                { key: 'imported', label: 'Imported' },
+                { key: 'bad_rules', label: 'Bad rules' },
+                { key: 'skipped', label: 'Skipped' },
+                { key: 'total', label: 'Total' },
+                { key: 'date', label: 'Date' },
+            ]
+            const colVisible = ref({ imported: true, bad_rules: true, skipped: true, total: false, date: true })
+
+            function toggleColumn(key) {
+                colVisible.value[key] = !colVisible.value[key]
+            }
+
+            function setSort(key) {
+                if (sortKey.value === key) {
+                    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+                } else {
+                    sortKey.value = key
+                    sortDir.value = 'asc'
+                }
+                fetchGithubImporter(1)
+            }
+            function sortIcon(key) {
+                if (sortKey.value !== key) return 'fa-sort'
+                return sortDir.value === 'asc' ? 'fa-sort-up' : 'fa-sort-down'
+            }
+            function onSearchInput() {
+                clearTimeout(searchTimer)
+                searchTimer = setTimeout(() => fetchGithubImporter(1), 300)
+            }
+            function clearSearch() {
+                search.value = ''
+                fetchGithubImporter(1)
+            }
+
+            async function fetchGithubImporter(page) {
+                const params = new URLSearchParams({
+                    page,
+                    per_page: per_page.value,
+                    search: search.value,
+                    sort: sortKey.value,
+                    dir: sortDir.value,
+                })
+
+                try {
+                    withFilters(params, impF)
+                    const res = await fetch('/rule/history_github_importer/list?' + params.toString())
+                    const data = await res.json()
+
+                    if (res.status === 200) {
+                        history_list.value = data.history || []
+                        total_history.value = data.total_history || 0
+                        total_pages.value = data.total_pages || 1
+                        current_page.value = page
+                    } else {
+                        history_list.value = []
+                        total_history.value = 0
+                        total_pages.value = 1
+                    }
+                } finally {
+                    loading.value = false
+                }
+            }
+
+            // ── Scroll helper (retries until element exists in DOM) ───────────
+            function scrollToRow(rowId, attempts = 0) {
+                const el = document.getElementById(rowId)
+                if (el) {
+                    const top = el.getBoundingClientRect().top + window.pageYOffset - 120
+                    window.scrollTo({ top, behavior: 'smooth' })
+                } else if (attempts < 12) {
+                    setTimeout(() => scrollToRow(rowId, attempts + 1), 150)
+                }
+            }
+
+            // ── Handle ?highlight / ?highlight_update from activity logs ─────
+            const _params    = new URLSearchParams(window.location.search)
+            const _hImport   = _params.get('highlight')
+            const _hUpdate   = _params.get('highlight_update')
+
+            if (_hImport) {
+                highlightUuid.value = _hImport
+                // 1. Ask backend which page this UUID is on
+                fetch(`/rule/history_github_importer/find_page?uuid=${_hImport}&type=import`)
+                    .then(r => r.json())
+                    .then(data => fetchGithubImporter(data.page || 1))
+                    .then(() => scrollToRow('import-row-' + _hImport))
+            } else {
+                fetchGithubImporter(1)
+            }
+
+            async function fetchSessionRunning() {
+                const res = await fetch('/rule/import_get_session_running')
+
+                if (await res.status === 200) {
+                    const data = await res.json()
+                    running_sessions.value = data.import_sessions
+                    running_sessions_update.value = data.update_sessions
+                } else {
+                    create_message((await res.json()).message, (await res.json()).toast_class)
+                }
+            }
+            fetchSessionRunning()
+            if (isGithubManager) fetchRateLimitStatus()
+
+            const runningTotal = computed(() => (running_sessions.value?.length || 0) + (running_sessions_update.value?.length || 0))
+
+            async function deleteImportHistory(uuid, index) {
+                const params = new URLSearchParams({
+                    uuid
+                })
+
+
+                const res = await fetch('/rule/history_github_importer/delete?' + params.toString())
+                const data = await res.json()
+                if (res.status == 200) {
+                    var myModalEl = document.getElementById('delete_import_modal_' + uuid);
+                    var modal = bootstrap.Modal.getInstance(myModalEl)
+                    modal.hide();
+
+                    fetchGithubImporter(current_page.value)
+                    fetchSessionRunning()
+                }
+                create_message(data.message, data.toast_class)
+            }
+
+            //  #############################
+            //  #       Updater section     #
+            //  #############################
+
+            const history_list_update = ref([])
+            const total_history_update = ref(0)
+            const current_page_update = ref(1)
+            const total_pages_update = ref(1)
+            const running_sessions_update = ref([])
+            const loading_update = ref(true)
+
+            const search_update = ref('')
+            const per_page_update = ref(20)
+            const mode_update = ref('')
+            const sortKeyUpdate = ref('query_date')
+            const sortDirUpdate = ref('desc')
+            const filtersOpenUpdate = ref(false)
+            let searchTimerUpdate = null
+
+            const UPDATE_COLS = [
+                { key: 'found', label: 'Found' },
+                { key: 'new_rules', label: 'New rules' },
+                { key: 'updated', label: 'Updated' },
+                { key: 'not_found', label: 'Not found' },
+                { key: 'skipped', label: 'Skipped' },
+                { key: 'mode', label: 'Mode' },
+                { key: 'date', label: 'Date' },
+            ]
+            const colVisibleUpdate = ref({ found: true, new_rules: true, updated: true, not_found: false, skipped: false, mode: true, date: true })
+
+            function toggleColumnUpdate(key) {
+                colVisibleUpdate.value[key] = !colVisibleUpdate.value[key]
+            }
+
+            function setSortUpdate(key) {
+                if (sortKeyUpdate.value === key) {
+                    sortDirUpdate.value = sortDirUpdate.value === 'asc' ? 'desc' : 'asc'
+                } else {
+                    sortKeyUpdate.value = key
+                    sortDirUpdate.value = 'asc'
+                }
+                fetchGithubUpdater(1)
+            }
+            function sortIconUpdate(key) {
+                if (sortKeyUpdate.value !== key) return 'fa-sort'
+                return sortDirUpdate.value === 'asc' ? 'fa-sort-up' : 'fa-sort-down'
+            }
+            function onSearchUpdateInput() {
+                clearTimeout(searchTimerUpdate)
+                searchTimerUpdate = setTimeout(() => fetchGithubUpdater(1), 300)
+            }
+            function clearSearchUpdate() {
+                search_update.value = ''
+                fetchGithubUpdater(1)
+            }
+            function resetUpdateFilters() {
+                mode_update.value = ''
+                per_page_update.value = 20
+                fetchGithubUpdater(1)
+            }
+
+            async function fetchGithubUpdater(page) {
+                const params = new URLSearchParams({
+                    page,
+                    per_page: per_page_update.value,
+                    search: search_update.value,
+                    mode: mode_update.value,
+                    sort: sortKeyUpdate.value,
+                    dir: sortDirUpdate.value,
+                })
+
+                try {
+                    withFilters(params, updF)
+                    const res = await fetch('/rule/history_github_updater/list?' + params.toString())
+                    const data = await res.json()
+
+                    if (res.status === 200) {
+                        history_list_update.value = data.history || []
+                        total_history_update.value = data.total_history || 0
+                        total_pages_update.value = data.total_pages || 1
+                        current_page_update.value = page
+                    } else {
+                        history_list_update.value = []
+                        total_history_update.value = 0
+                        total_pages_update.value = 1
+                    }
+                } finally {
+                    loading_update.value = false
+                }
+            }
+
+            if (_hUpdate) {
+                highlightUpdateUuid.value = _hUpdate
+                // Activate "Updates & Status" tab — click is most reliable
+                setTimeout(() => {
+                    const tabEl = document.getElementById('rule-tab')
+                    if (tabEl) tabEl.click()
+                }, 50)
+                // Ask backend which page, then fetch + scroll
+                fetch(`/rule/history_github_importer/find_page?uuid=${_hUpdate}&type=update`)
+                    .then(r => r.json())
+                    .then(data => fetchGithubUpdater(data.page || 1))
+                    .then(() => scrollToRow('update-row-' + _hUpdate))
+            } else {
+                fetchGithubUpdater(1)
+            }
+
+            async function deleteUpdateHistory(uuid, index) {
+                const params = new URLSearchParams({
+                    uuid
+                })
+
+
+                const res = await fetch('/rule/history_github_updater/delete?' + params.toString())
+                const data = await res.json()
+                if (res.status == 200) {
+                    var myModalEl = document.getElementById('delete_update_modal_' + uuid);
+                    var modal = bootstrap.Modal.getInstance(myModalEl)
+                    modal.hide();
+                    fetchGithubUpdater(current_page_update.value)
+                    fetchSessionRunning()
+                }
+                create_message(data.message, data.toast_class)
+            }
+
+            function goto(history_uuid) {
+                window.location.href = `/rule/import_loading/${history_uuid}`
+            }
+            function gotoUpdate(history_uuid) {
+                window.location.href = `/rule/update_loading/${history_uuid}`
+            }
+
+            //  #############################
+            //  #     Sync Schedules (admin) #
+            //  #############################
+
+            const schedules = ref([])
+            const totalSchedules = ref(0)
+            const scheduleCurrentPage = ref(1)
+            const scheduleTotalPages = ref(1)
+            const loadingSchedules = ref(true)
+            const scheduleSearch = ref('')
+            const scheduleView = ref('table')
+            const scheduleSelectedUuids = ref(new Set())
+            const scheduleSortKey = ref('created_at')
+            const scheduleSortDir = ref('desc')
+            let scheduleSearchTimer = null
+
+            function setScheduleSort(key) {
+                if (scheduleSortKey.value === key) {
+                    scheduleSortDir.value = scheduleSortDir.value === 'asc' ? 'desc' : 'asc'
+                } else {
+                    scheduleSortKey.value = key
+                    scheduleSortDir.value = 'asc'
+                }
+                fetchSchedules(1)
+            }
+            function scheduleSortIcon(key) {
+                if (scheduleSortKey.value !== key) return 'fa-sort'
+                return scheduleSortDir.value === 'asc' ? 'fa-sort-up' : 'fa-sort-down'
+            }
+
+            const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+            function frequencySummary(s) {
+                const time = `${String(s.hour).padStart(2, '0')}:${String(s.minute).padStart(2, '0')}`
+                if (s.frequency === 'daily') return `Daily at ${time}`
+                if (s.frequency === 'weekly') {
+                    const days = (s.days_of_week || []).map(d => WEEKDAY_LABELS[d]).join(', ')
+                    return `Weekly (${days || '—'}) at ${time}`
+                }
+                if (s.frequency === 'monthly') {
+                    const day = s.day_of_month === -1 ? 'last day' : `day ${s.day_of_month}`
+                    return `Monthly (${day}) at ${time}`
+                }
+                return `Custom: ${s.cron_expr || '—'}`
+            }
+
+            async function fetchSchedules(page) {
+                loadingSchedules.value = true
+                const params = new URLSearchParams({
+                    page, search: scheduleSearch.value,
+                    sort: scheduleSortKey.value, dir: scheduleSortDir.value,
+                })
+                try {
+                    withFilters(params, schedF)
+                    const res = await fetch('/rule/github/schedule/list?' + params.toString())
+                    const data = await res.json()
+                    if (res.status === 200) {
+                        schedules.value = data.schedules || []
+                        totalSchedules.value = data.total || 0
+                        scheduleTotalPages.value = data.total_pages || 1
+                        scheduleCurrentPage.value = page
+                    }
+                } finally {
+                    loadingSchedules.value = false
+                }
+            }
+            function onScheduleSearchInput() {
+                clearTimeout(scheduleSearchTimer)
+                scheduleSearchTimer = setTimeout(() => fetchSchedules(1), 300)
+            }
+
+            const isScheduleListFullySelected = computed(() =>
+                schedules.value.length > 0 && schedules.value.every(s => scheduleSelectedUuids.value.has(s.uuid))
+            )
+            function toggleScheduleSelection(uuid, checked) {
+                if (checked) scheduleSelectedUuids.value.add(uuid)
+                else scheduleSelectedUuids.value.delete(uuid)
+            }
+            function toggleAllSchedulesOnPage(event) {
+                const checked = event.target.checked
+                schedules.value.forEach(s => toggleScheduleSelection(s.uuid, checked))
+            }
+
+            async function bulkDeleteSchedules() {
+                if (scheduleSelectedUuids.value.size === 0) return
+                if (!(await window.rzConfirm(`Delete ${scheduleSelectedUuids.value.size} Sync Schedule(s)? This cannot be undone.`))) return
+                const res = await fetch('/rule/github/schedule/bulk_delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                    body: JSON.stringify({ mode: 'partial', selected_uuids: Array.from(scheduleSelectedUuids.value) }),
+                })
+                const data = await res.json()
+                create_message(data.message, data.toast_class)
+                if (res.status === 200) {
+                    scheduleSelectedUuids.value.clear()
+                    fetchSchedules(scheduleCurrentPage.value)
+                }
+            }
+
+            async function bulkSetActiveSchedules(isActive) {
+                if (scheduleSelectedUuids.value.size === 0) return
+                const res = await fetch('/rule/github/schedule/bulk_set_active', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                    body: JSON.stringify({
+                        mode: 'partial', selected_uuids: Array.from(scheduleSelectedUuids.value), is_active: isActive,
+                    }),
+                })
+                const data = await res.json()
+                create_message(data.message, data.toast_class)
+                if (res.status === 200) {
+                    scheduleSelectedUuids.value.clear()
+                    fetchSchedules(scheduleCurrentPage.value)
+                }
+            }
+
+            async function runScheduleNow(s) {
+                const res = await fetch(`/rule/github/schedule/${s.uuid}/run_now`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                })
+                const data = await res.json()
+                create_message(data.message, data.toast_class)
+            }
+
+            // Admins: a workflow that runs this Git updater (Admin → Workflows); its own timer is switched off
+            // A schedule an admin workflow runs: a Git manager who is not an admin cannot change it (no conflict)
+            const isLocked = (s) => !!(s.workflow && s.workflow.locked)
+            const lockedTitle = 'An admin workflow has taken over this schedule — ask an admin to change it'
+            async function workflowFromSchedule(s) {
+                if (!(await window.rzConfirm(`Create a workflow that runs "${s.title}"?\n\nThe workflow takes over its timer (same rhythm): this schedule's own timer is switched off so it never runs twice. Its repositories and settings stay here.`))) return
+                const res = await fetch('/admin/tasks/workflows/from_git_updater', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                    body: JSON.stringify({ schedule_uuid: s.uuid }),
+                })
+                const data = await res.json().catch(() => ({}))
+                create_message(data.message || (res.ok ? 'Workflow created.' : 'Failed.'), res.ok ? 'success-subtle' : 'danger-subtle')
+                if (res.ok && data.workflow) window.location.href = '/admin/tasks/' + data.workflow.uuid
+            }
+
+            async function deleteSchedule(s) {
+                if (!(await window.rzConfirm(`Delete Sync Schedule "${s.title}"? This cannot be undone.`))) return
+                const res = await fetch(`/rule/github/schedule/${s.uuid}/delete`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                })
+                const data = await res.json()
+                create_message(data.message, data.toast_class)
+                if (res.status === 200) fetchSchedules(scheduleCurrentPage.value)
+            }
+
+            // ── Create / edit modal ─────────────────────────────────────────
+            const savingSchedule = ref(false)
+            const scheduleForm = reactive({
+                uuid: null,
+                title: '',
+                description: '',
+                is_active: true,
+                recurrence: {},
+                initialRepoUrls: [],
+                initialRepoSettings: {},
+            })
+            let currentRecurrence = {}
+            let currentRepoSelection = null
+            // Bumped on every open — used as the :key for schedule-recurrence-picker
+            // and repo-selection-table so they always remount fresh with the
+            // right :initial data (a Vue component's data() only runs once at
+            // mount; without a changing key, reopening the SAME schedule twice,
+            // or opening Edit after the picker already mounted with defaults,
+            // would leave its internal state stale and never re-emit — this is
+            // exactly what caused "Invalid frequency: None" on Edit).
+            const scheduleFormInstance = ref(0)
+
+            function showScheduleModal() {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('syncScheduleModal')).show()
+            }
+
+            function openCreateSchedule() {
+                scheduleFormInstance.value++
+                scheduleForm.uuid = null
+                scheduleForm.title = ''
+                scheduleForm.description = ''
+                scheduleForm.is_active = true
+                scheduleForm.recurrence = { frequency: 'weekly', days_of_week: [0], hour: 3, minute: 0 }
+                scheduleForm.initialRepoUrls = []
+                scheduleForm.initialRepoSettings = {}
+                currentRecurrence = {}
+                currentRepoSelection = null
+                showScheduleModal()
+            }
+
+            function openEditSchedule(s) {
+                scheduleFormInstance.value++
+                scheduleForm.uuid = s.uuid
+                scheduleForm.title = s.title
+                scheduleForm.description = s.description || ''
+                scheduleForm.is_active = s.is_active
+                scheduleForm.recurrence = {
+                    frequency: s.frequency, days_of_week: s.days_of_week,
+                    day_of_month: s.day_of_month, hour: s.hour, minute: s.minute,
+                    cron_expr: s.cron_expr, timezone: s.timezone,
+                }
+                scheduleForm.initialRepoUrls = (s.repos || []).map(r => r.repo_url)
+                const settingsMap = {}
+                for (const r of (s.repos || [])) {
+                    settingsMap[r.repo_url] = { auto_accept_update: r.auto_accept_update, auto_add_new_rule: r.auto_add_new_rule, is_generic_source: r.is_generic_source,
+                                                new_rule_owner: r.new_rule_owner || null }
+                }
+                scheduleForm.initialRepoSettings = settingsMap
+                currentRecurrence = {}
+                currentRepoSelection = null
+                showScheduleModal()
+            }
+
+            function onRecurrenceChange(payload) {
+                currentRecurrence = payload
+            }
+            function onRepoSelectionChange(payload) {
+                currentRepoSelection = payload
+            }
+
+            async function submitScheduleForm() {
+                if (!scheduleForm.title.trim()) {
+                    create_message('Title is required.', 'danger-subtle')
+                    return
+                }
+                savingSchedule.value = true
+                const payload = {
+                    title: scheduleForm.title,
+                    description: scheduleForm.description,
+                    is_active: scheduleForm.is_active,
+                    ...currentRecurrence,
+                }
+                if (currentRepoSelection) {
+                    payload.repo_mode = currentRepoSelection.repo_mode
+                    payload.repo_filters = currentRepoSelection.repo_filters
+                    payload.selected_repo_urls = currentRepoSelection.selected_repo_urls
+                    payload.excluded_repo_urls = currentRepoSelection.excluded_repo_urls
+                    payload.repo_settings = currentRepoSelection.repo_settings
+                    payload.default_repo_settings = currentRepoSelection.default_repo_settings
+                }
+
+                const endpoint = scheduleForm.uuid
+                    ? `/rule/github/schedule/${scheduleForm.uuid}/update`
+                    : '/rule/github/schedule/create'
+
+                try {
+                    const res = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                        body: JSON.stringify(payload),
+                    })
+                    const data = await res.json()
+                    create_message(data.message, data.toast_class)
+                    if (res.status === 200 || res.status === 201) {
+                        bootstrap.Modal.getInstance(document.getElementById('syncScheduleModal'))?.hide()
+                        fetchSchedules(scheduleCurrentPage.value)
+                    }
+                } finally {
+                    savingSchedule.value = false
+                }
+            }
+
+            //  #############################
+            //  #  Community Proposals (admin) #
+            //  #############################
+
+            const proposals = ref([])
+            const totalProposals = ref(0)
+            const proposalsCurrentPage = ref(1)
+            const proposalsTotalPages = ref(1)
+            const loadingProposals = ref(true)
+            const proposalsPerPage = ref(20)
+            const proposalsSearch = ref('')
+
+            async function fetchProposals(page) {
+                loadingProposals.value = true
+                const params = new URLSearchParams({
+                    page, per_page: proposalsPerPage.value, search: proposalsSearch.value,
+                })
+                try {
+                    withFilters(params, propF)
+                    const res = await fetch('/rule/github_proposal/list?' + params.toString())
+                    const data = await res.json()
+                    if (res.status === 200) {
+                        proposals.value = data.items || []
+                        totalProposals.value = data.total || 0
+                        proposalsTotalPages.value = data.total_pages || 1
+                        proposalsCurrentPage.value = page
+                    }
+                } finally {
+                    loadingProposals.value = false
+                }
+            }
+            function handleProposalsPerPageChange(n) {
+                proposalsPerPage.value = n
+                fetchProposals(1)
+            }
+            let proposalsSearchTimer = null
+            function onProposalsSearchInput(e) {
+                clearTimeout(proposalsSearchTimer)
+                proposalsSearchTimer = setTimeout(() => handleProposalsSearch(e.target.value), 300)
+            }
+            function handleProposalsSearch(term) {
+                proposalsSearch.value = term
+                fetchProposals(1)
+            }
+
+            const pendingBulkDecision = ref(null)
+            const bulkOwnershipMode = ref('admin')
+            const bulkDecisionNote = ref('')
+            const confirmingDecision = ref(false)
+
+            function onProposalBulkDecision(payload) {
+                pendingBulkDecision.value = payload
+                bulkOwnershipMode.value = 'admin'
+                bulkDecisionNote.value = ''
+                new bootstrap.Modal(document.getElementById('proposalDecisionModal')).show()
+            }
+
+            async function confirmProposalDecision() {
+                if (!pendingBulkDecision.value) return
+                confirmingDecision.value = true
+                try {
+                    const res = await fetch('/rule/github_proposal/bulk_decision', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                        body: JSON.stringify({
+                            uuids: pendingBulkDecision.value.uuids,
+                            decision: pendingBulkDecision.value.decision,
+                            ownership_mode: pendingBulkDecision.value.decision === 'accept' ? bulkOwnershipMode.value : undefined,
+                            note: pendingBulkDecision.value.decision === 'reject' ? bulkDecisionNote.value : undefined,
+                        }),
+                    })
+                    const data = await res.json()
+                    create_message(data.message, data.toast_class)
+                    if (res.status === 200) {
+                        bootstrap.Modal.getInstance(document.getElementById('proposalDecisionModal'))?.hide()
+                        fetchProposals(proposalsCurrentPage.value)
+                    }
+                } finally {
+                    confirmingDecision.value = false
+                }
+            }
+
+            async function deleteProposal(uuid) {
+                const res = await fetch(`/rule/github_proposal/${uuid}/delete`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrfToken },
+                })
+                const data = await res.json()
+                create_message(data.message, data.toast_class)
+                if (res.status === 200) fetchProposals(proposalsCurrentPage.value)
+            }
+
+            async function bulkDeleteProposals(uuids) {
+                const results = await Promise.all(uuids.map(uuid =>
+                    fetch(`/rule/github_proposal/${uuid}/delete`, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': csrfToken },
+                    }).then(res => res.ok)
+                ))
+                const deletedCount = results.filter(Boolean).length
+                if (deletedCount === uuids.length) {
+                    create_message(`${deletedCount} proposal(s) deleted`, 'success-subtle')
+                } else {
+                    create_message(`${deletedCount}/${uuids.length} deleted — some failed`, 'warning-subtle')
+                }
+                fetchProposals(proposalsCurrentPage.value)
+            }
+
+            watch(impF, () => fetchGithubImporter(1))
+            watch(updF, () => fetchGithubUpdater(1))
+            watch(schedF, () => fetchSchedules(1))
+            watch(propF, () => fetchProposals(1))
+
+            {% if current_user.is_admin() or current_user.has_permission('github.manage') %}
+            fetchSchedules(1)
+            fetchProposals(1)
+            {% endif %}
+
+            return {
+                OWNER_ME,
+                gitProviderIcon,
+                rateLimitStatus, fetchRateLimitStatus, rateLimitResetLabel, rateLimitChartData,
+                message_list,
+                history_list,
+                total_history,
+                total_pages,
+                current_page,
+                running_sessions,
+                fetchGithubImporter,
+                deleteImportHistory,
+                loading,
+                runningTotal,
+
+                search,
+                per_page,
+                sortKey,
+                sortDir,
+                filtersOpen,
+                IMPORT_COLS,
+                colVisible,
+                toggleColumn,
+                setSort,
+                sortIcon,
+                onSearchInput,
+                clearSearch,
+
+                history_list_update,
+                total_history_update,
+                current_page_update,
+                total_pages_update,
+                running_sessions_update,
+                fetchGithubUpdater,
+                deleteUpdateHistory,
+                loading_update,
+
+                search_update,
+                per_page_update,
+                mode_update,
+                sortKeyUpdate,
+                sortDirUpdate,
+                filtersOpenUpdate,
+                UPDATE_COLS,
+                colVisibleUpdate,
+                toggleColumnUpdate,
+                setSortUpdate,
+                sortIconUpdate,
+                onSearchUpdateInput,
+                clearSearchUpdate,
+                resetUpdateFilters,
+
+                goto,
+                gotoUpdate,
+                highlightUuid,
+                highlightUpdateUuid,
+
+                schedules,
+                totalSchedules,
+                scheduleCurrentPage,
+                scheduleTotalPages,
+                loadingSchedules,
+                scheduleSearch,
+                scheduleView,
+                scheduleSelectedUuids,
+                frequencySummary,
+                fetchSchedules,
+                onScheduleSearchInput,
+                isScheduleListFullySelected,
+                toggleScheduleSelection,
+                toggleAllSchedulesOnPage,
+                bulkDeleteSchedules,
+                bulkSetActiveSchedules,
+                scheduleSortKey,
+                scheduleSortDir,
+                setScheduleSort,
+                scheduleSortIcon,
+                runScheduleNow, workflowFromSchedule, isLocked, lockedTitle,
+                deleteSchedule,
+                savingSchedule,
+                scheduleForm,
+                scheduleFormInstance,
+                openCreateSchedule,
+                openEditSchedule,
+                onRecurrenceChange,
+                onRepoSelectionChange,
+                submitScheduleForm,
+
+                proposals,
+                totalProposals,
+                proposalsCurrentPage,
+                proposalsTotalPages,
+                loadingProposals,
+                proposalsPerPage,
+                fetchProposals,
+                handleProposalsPerPageChange,
+                handleProposalsSearch,
+                pendingBulkDecision,
+                bulkOwnershipMode,
+                bulkDecisionNote,
+                confirmingDecision,
+                onProposalBulkDecision,
+                confirmProposalDecision,
+                deleteProposal,
+                bulkDeleteProposals,
+                impF, updF, schedF, propF, loadImportPeople, loadUpdatePeople, loadImportHost, loadImportSource, loadUpdateHost, loadUpdateMode, proposalsSearch, onProposalsSearchInput,
+            }
+        }
+    }).mount('#main-container')
+
+    // ── Active panel kept in the URL (?tab=imports|updates|schedules|proposals)
+    // so a reload or a shared link reopens the same panel. ──
+    const TAB_KEYS = { 'github-tab': 'imports', 'rule-tab': 'updates', 'schedule-tab': 'schedules', 'proposals-tab': 'proposals' }
+    const wantedTab = new URLSearchParams(window.location.search).get('tab')
+    const wantedId  = Object.keys(TAB_KEYS).find(id => TAB_KEYS[id] === wantedTab)
+    if (wantedId) bootstrap.Tab.getOrCreateInstance(document.getElementById(wantedId)).show()
+    Object.keys(TAB_KEYS).forEach(id => {
+        document.getElementById(id)?.addEventListener('shown.bs.tab', () => {
+            const p = new URLSearchParams(window.location.search)
+            if (id === 'github-tab') p.delete('tab'); else p.set('tab', TAB_KEYS[id])
+            const qs = p.toString()
+            history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname)
+        })
+    })
+</script>

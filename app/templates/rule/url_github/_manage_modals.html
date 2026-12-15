@@ -1,0 +1,95 @@
+{# shared by rule/url_github/manage_github.html (classic) and v2/rule/url_github/manage_github.html #}
+    {% if current_user.is_admin() or current_user.has_permission('github.manage') %}
+    <!-- Sync Schedule create/edit modal -->
+    <div class="modal fade" id="syncScheduleModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:15px;">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold">[[ scheduleForm.uuid ? 'Edit Sync Schedule' : 'New Sync Schedule' ]]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Title<span class="required-marker">*</span></label>
+                        <input type="text" class="form-control" v-model="scheduleForm.title" placeholder="e.g. Weekly threat-intel sync">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Description</label>
+                        <textarea class="form-control" rows="2" v-model="scheduleForm.description" placeholder="Optional notes about what this schedule does"></textarea>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="scheduleActiveToggle" v-model="scheduleForm.is_active">
+                        <label class="form-check-label" for="scheduleActiveToggle">Active</label>
+                    </div>
+
+                    <div class="rounded-3 border p-3 mb-3" style="background:var(--light-bg-color);">
+                        <div class="fw-bold mb-2" style="font-size:.85rem;">Recurrence<span class="required-marker">*</span></div>
+                        <schedule-recurrence-picker :key="scheduleFormInstance" :initial="scheduleForm.recurrence" @recurrence-change="onRecurrenceChange"></schedule-recurrence-picker>
+                    </div>
+
+                    <div class="rounded-3 border p-3" style="background:var(--light-bg-color);">
+                        <div class="fw-bold mb-2" style="font-size:.85rem;">Repositories<span class="required-marker">*</span></div>
+                        <repo-selection-table :key="scheduleFormInstance"
+                            :initial-selected-urls="scheduleForm.initialRepoUrls"
+                            :initial-repo-settings="scheduleForm.initialRepoSettings"
+                            :owner-me="OWNER_ME"
+                            @selection-change="onRepoSelectionChange">
+                        </repo-selection-table>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary rounded-pill px-4" :disabled="savingSchedule" @click="submitScheduleForm()">
+                        <span v-if="savingSchedule" class="spinner-border spinner-border-sm me-1"></span>
+                        [[ scheduleForm.uuid ? 'Save changes' : 'Create Sync Schedule' ]]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Proposal bulk accept/reject confirm modal -->
+    <div class="modal fade" id="proposalDecisionModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:15px;">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold">
+                        [[ pendingBulkDecision?.decision === 'accept' ? 'Accept' : 'Reject' ]]
+                        [[ pendingBulkDecision?.uuids?.length ]] proposal[[ pendingBulkDecision?.uuids?.length === 1 ? '' : 's' ]]
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4">
+                    <div v-if="pendingBulkDecision?.decision === 'accept'" class="mb-3">
+                        <label class="form-label fw-bold">Rule ownership</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" id="ownAdmin" value="admin" v-model="bulkOwnershipMode">
+                            <label class="form-check-label" for="ownAdmin">Keep ownership as the accepting admin</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" id="ownRequester" value="requester" v-model="bulkOwnershipMode">
+                            <label class="form-check-label" for="ownRequester">Grant ownership to each requester</label>
+                        </div>
+                        <p class="text-muted mt-2 mb-0" style="font-size:.78rem;">
+                            Applies to newly-imported rules. If a proposal's repository already exists in Rulezet, it won't be
+                            re-imported — its existing rules are handed over instead, following this same ownership choice.
+                        </p>
+                    </div>
+                    <div v-else class="mb-3">
+                        <label class="form-label fw-bold">Note to requester(s)<span class="opt-badge">optional</span></label>
+                        <textarea class="form-control" rows="3" v-model="bulkDecisionNote" placeholder="Why is this being rejected?"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn rounded-pill px-4"
+                        :class="pendingBulkDecision?.decision === 'accept' ? 'btn-primary' : 'btn-danger'"
+                        :disabled="confirmingDecision" @click="confirmProposalDecision()">
+                        <span v-if="confirmingDecision" class="spinner-border spinner-border-sm me-1"></span>
+                        [[ pendingBulkDecision?.decision === 'accept' ? 'Accept' : 'Reject' ]]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}

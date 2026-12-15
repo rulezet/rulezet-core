@@ -1,0 +1,247 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — the page of one import (/rule/import_loading/<sid>), shown instead of rule/url_github/import_loading.html
+   in v2 mode (features/ui). Same logic (rule/url_github/_import_loading_script.html); what is shown follows the source:
+   a Git repository (its link, branch, host details) or rules sent from the computer (a ZIP or files: the file name and
+   who sent it). Tabs: imported, skipped (rule/github/ImportSkipped.js), invalid. CSS: css/v2/rule/imports.css. #}
+{% block title %}Import — Rulezet{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/chart-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/diff-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/skeleton.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/github/session_report.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+{% endblock %}
+{% block content %}
+<div id="main-container" class="v2-page v2-page--wide v2-imports v2-rules">
+<div v-cloak v-if="info_session">
+{# what was imported: a Git repository, or rules sent from the computer (a ZIP, rule files) #}
+<div class="v2-ph"><div class="v2-ph-inner">
+    <span class="v2-ph-icon"><i class="fa-solid" :class="(info_session.origin === 'zip_upload' || info_session.url === 'zip_upload') ? (/\.zip(\s|$)/i.test(repoUrl) ? 'fa-file-zipper' : 'fa-file-lines') : 'fa-code-branch'"></i></span>
+    <div class="imp-head">
+        <h1 class="v2-ph-title">[[ (info_session.origin === 'zip_upload' || info_session.url === 'zip_upload') ? (/\.zip(\s|$)/i.test(repoUrl) ? 'ZIP import' : 'Rule files import') : 'Git import' ]]</h1>
+        <p class="v2-ph-desc">[[ !is_finished ? 'The rules are read and checked one by one, live.' : 'What this import added, what it skipped because Rulezet already had it, and what could not be read.' ]]</p>
+        <div class="imp-source" v-if="repoUrl">
+            <template v-if="info_session.origin === 'zip_upload' || info_session.url === 'zip_upload'">
+                <span class="imp-src"><i class="fas" :class="/\.zip(\s|$)/i.test(repoUrl) ? 'fa-file-zipper' : 'fa-file-lines'"></i>[[ repoUrl.split(' by ')[0].trim() || 'Uploaded files' ]]</span>
+                <span v-if="repoUrl.includes(' by ')" class="imp-src-by">sent by [[ repoUrl.split(' by ').slice(1).join(' by ') ]]</span>
+            </template>
+            <template v-else>
+                <a :href="repoUrlWithBranch" target="_blank" rel="noreferrer" class="imp-src" title="Open the repository"><i :class="gitProviderIcon(repoUrl)"></i>[[ repoUrl ]]</a>
+                <span v-if="importBranch" class="imp-branch"><i class="fas fa-code-branch"></i>[[ importBranch ]]</span>
+                <button type="button" class="imp-icon-btn" title="Copy the link" @click="copyRepoUrl()"><i class="fas" :class="repoUrlCopied ? 'fa-check' : 'fa-copy'"></i></button>
+            </template>
+            <span v-if="info_session.license" class="imp-branch"><i class="fas fa-scale-balanced"></i>[[ info_session.license ]]</span>
+        </div>
+    </div>
+    <div class="imp-head-actions">
+        <a href="/rule/github/manage" class="imp-btn"><i class="fas fa-clock-rotate-left"></i>Import &amp; update</a>
+        <a href="/rule/create_rule" class="imp-btn imp-btn--main"><i class="fas fa-file-import"></i>Import more</a>
+    </div>
+</div></div>
+
+    <!-- Neutral state until we know whether this session is still running or
+         already finished — otherwise an already-finished session flashes the
+         progress bar for a frame before switching to the report. -->
+    <div v-if="!pageReady" class="text-center py-5">
+        <span class="spinner-border text-primary" role="status"></span>
+        <p class="text-muted small mt-3 mb-0">Loading import…</p>
+    </div>
+
+    <!-- Import failed while preparing/scanning (e.g. bad URL, clone error) -->
+    <div v-else-if="sessionError" class="mb-4">
+        <div class="ul-progress-card text-center py-4">
+            <div class="ul-progress-icon mx-auto mb-3" style="background:linear-gradient(135deg,#dc3545,#a52834);">
+                <i class="fas fa-triangle-exclamation"></i>
+            </div>
+            <p class="ul-progress-title mb-1">Import failed</p>
+            <p class="ul-progress-sub mb-3">[[ sessionError ]]</p>
+
+            <!-- GitHub API status — admin/GitHub-manager only, shown right
+                 here since a rate limit or a dead token is the most common
+                 reason this specific error happened. -->
+            <div v-if="isGithubManager && rateLimitStatus" class="d-inline-block text-start mx-auto mb-3 p-3 rounded-3"
+                 style="background:rgba(220,53,69,.08);border:1px solid rgba(220,53,69,.25);max-width:480px;">
+                <div v-if="rateLimitStatus.error" style="font-size:.82rem;color:var(--text-color);">
+                    <i class="fas fa-key me-1" style="color:#dc3545;"></i><strong>GitHub API not reachable:</strong> [[ rateLimitStatus.error ]]
+                </div>
+                <div v-else-if="rateLimitStatus.remaining === 0" style="font-size:.82rem;color:var(--text-color);">
+                    <i class="fas fa-hourglass-half me-1" style="color:#dc3545;"></i>
+                    <strong>GitHub API rate limit reached</strong> — resets in [[ rateLimitResetLabel ]].
+                    <span v-if="!rateLimitStatus.authenticated">Add a <code>GITHUB_TOKEN</code> (Manage Git → Git tokens & hosts) to raise it from 60 to 5000 requests/hour.</span>
+                </div>
+                <div v-else style="font-size:.78rem;color:var(--subtle-text-color);">
+                    <i class="fa-brands fa-github me-1"></i>GitHub API: [[ rateLimitStatus.remaining ]]/[[ rateLimitStatus.limit ]] requests remaining — this failure wasn't rate-limiting.
+                </div>
+            </div>
+
+            <div>
+                <a href="/rule/create_rule" class="btn btn-sm btn-secondary rounded-pill px-3">
+                    <i class="fas fa-arrow-left me-1"></i> Back to import
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Progress -->
+    <div v-else-if="!is_finished" class="mb-4">
+        <div class="ul-progress-card">
+            <div class="ul-progress-head">
+                <div class="ul-progress-icon"><i class="fas" :class="currentPhase==='importing' ? 'fa-file-import' : 'fa-magnifying-glass'"></i></div>
+                <div>
+                    <p class="ul-progress-title">[[ phaseTitle ]]</p>
+                    <p class="ul-progress-sub">[[ repoUrl || 'Working…' ]]</p>
+                </div>
+                <div v-if="currentPhase==='importing'" class="ul-stat-row">
+                    <span class="ul-stat-chip ul-stat-chip--new"><span class="dot"></span>[[ liveImported ]] imported</span>
+                    <span class="ul-stat-chip ul-stat-chip--found"><span class="dot"></span>[[ liveSkipped ]] skipped</span>
+                    <span v-if="liveBad > 0" class="ul-stat-chip ul-stat-chip--error"><span class="dot"></span>[[ liveBad ]] bad</span>
+                </div>
+            </div>
+
+            <template v-if="currentPhase==='importing'">
+                <div class="ul-bar-track">
+                    <div class="ul-bar-fill" :style="'width:'+progress+'%;'"></div>
+                </div>
+                <div class="ul-bar-meta">
+                    <span><b>[[ progressDone ]]</b> / [[ progressTotal ]] rule<span v-if="progressTotal!==1">s</span> processed</span>
+                    <span><b>[[ progress ]]%</b></span>
+                </div>
+
+                <div class="ul-log" ref="logEl">
+                    <div v-if="!logEntries.length" class="ul-log-empty">
+                        <i class="fas fa-terminal me-1"></i> Waiting for the first result…
+                    </div>
+                    <div v-for="(entry, idx) in logEntries" :key="idx" class="ul-log-row" :class="'ul-log-row--'+entry.type">
+                        <i class="ul-log-icon" :class="entry.icon"></i>
+                        <span><span class="ul-log-rule">[[ entry.rule ]]</span> <span class="ul-log-msg">— [[ entry.msg ]]</span></span>
+                    </div>
+                </div>
+            </template>
+
+            <!-- Step 1: still cloning / walking the repo to find every rule.
+                 No final total is known yet, so an indeterminate bar instead
+                 of a numeric one — this is the step that used to block the
+                 create_rule page itself, now it lives here instead. While
+                 scanning, the rule count found so far still ticks up live. -->
+            <template v-else>
+                <div class="ul-bar-track">
+                    <div class="ul-bar-fill" style="width:100%;"></div>
+                </div>
+                <div class="ul-bar-meta">
+                    <span>[[ phaseSub ]]</span>
+                    <span v-if="currentPhase==='scanning'"><b>[[ scanFoundCount ]]</b> rule<span v-if="scanFoundCount!==1">s</span> found so far</span>
+                </div>
+
+                <div v-if="currentPhase==='scanning'" class="ul-log" ref="logEl">
+                    <div v-if="!logEntries.length" class="ul-log-empty">
+                        <i class="fas fa-magnifying-glass me-1"></i> Walking the repository…
+                    </div>
+                    <div v-for="(entry, idx) in logEntries" :key="idx" class="ul-log-row" :class="'ul-log-row--'+entry.type">
+                        <i class="ul-log-icon" :class="entry.icon"></i>
+                        <span><span class="ul-log-rule">[[ entry.rule ]]</span> <span class="ul-log-msg">— [[ entry.msg ]]</span></span>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- the report -->
+    <div v-else class="imp-report">
+        <section class="imp-kpis" aria-label="What this import did">
+            <button type="button" class="imp-kpi" @click="viewAllImported()"><b>[[ totalProcessed.toLocaleString() ]]</b><span>rules found</span></button>
+            <button type="button" class="imp-kpi is-ok" @click="viewAllImported()"><b>[[ importedCount.toLocaleString() ]]</b><span>imported <em v-if="totalProcessed">[[ successRate ]]%</em></span></button>
+            <button type="button" class="imp-kpi is-skip" :disabled="!skippedCount" @click="goToSkippedTab()"><b>[[ skippedCount.toLocaleString() ]]</b><span>skipped, already in Rulezet</span></button>
+            <button type="button" class="imp-kpi" :class="{ 'is-bad': badRuleCountDisplay > 0 }" :disabled="!badRuleCountDisplay" @click="viewAllBadRules()"><b>[[ badRuleCountDisplay.toLocaleString() ]]</b><span>could not be read</span></button>
+            <span class="imp-when">
+                <span v-if="result_data.user_id" class="imp-when-by"><span>Imported by</span><user-chip :user-id="Number(result_data.user_id)" :username="requesterInfo ? requesterInfo.username : null" :avatar="requesterInfo ? requesterInfo.avatar : null" size="md"></user-chip></span>
+                <span class="imp-when-date"><i class="far fa-calendar"></i>[[ result_data.query_date || '' ]]</span>
+            </span>
+        </section>
+
+        <div class="imp-grid">
+            <!-- by format -->
+            <section class="imp-card" v-if="perFormatList.length">
+                <header class="v2-sec"><h2>By format</h2>
+                    <span v-if="sourceStats" class="v2-sec__note">[[ sourceStats.cve_count ]] CVE · [[ sourceStats.attack_count ]] ATT&amp;CK</span></header>
+                <ul class="imp-formats">
+                    <li v-for="fmt in perFormatList" :key="fmt.name">
+                        <format-chip :format="fmt.name" :plain="true"></format-chip>
+                        <button v-if="fmt.imported" type="button" class="is-ok" @click="filterImportedByFormat(fmt.name)"><i class="fas fa-circle-check"></i>[[ fmt.imported ]] imported</button>
+                        <button v-if="fmt.skipped" type="button" class="is-skip" @click="goToSkippedTab()"><i class="fas fa-clone"></i>[[ fmt.skipped ]] skipped</button>
+                        <button v-if="fmt.bad_rule" type="button" class="is-bad" @click="filterBadByFormat(fmt.name)"><i class="fas fa-triangle-exclamation"></i>[[ fmt.bad_rule ]] invalid</button>
+                    </li>
+                </ul>
+            </section>
+            <!-- the source -->
+            <section class="imp-card">
+                <header class="v2-sec"><h2>[[ (info_session.origin === 'zip_upload' || info_session.url === 'zip_upload') ? 'Sent from a computer' : 'Repository' ]]</h2></header>
+                <template v-if="info_session.origin === 'zip_upload' || info_session.url === 'zip_upload'">
+                    <p class="imp-src-text"><i class="fas" :class="/\.zip(\s|$)/i.test(repoUrl) ? 'fa-file-zipper' : 'fa-file-lines'"></i>[[ repoUrl.split(' by ')[0].trim() ]]</p>
+                    <p class="imp-muted">Every file was read; the format of each one was recognised from its extension and its content. The rules keep this name as their source.</p>
+                </template>
+                <template v-else-if="ghRepo">
+                    <div class="imp-repo">
+                        <img :src="ghRepo.owner.avatar_url" :alt="ghRepo.owner.login">
+                        <div><a :href="ghRepo.html_url" target="_blank" rel="noreferrer" class="imp-repo-name">[[ ghRepo.owner.login ]]/<b>[[ ghRepo.name ]]</b></a>
+                            <p v-if="ghRepo.description" class="imp-muted">[[ ghRepo.description ]]</p></div>
+                    </div>
+                    <div class="imp-repo-facts">
+                        <span><i class="fas fa-star"></i>[[ fmtNum(ghRepo.stargazers_count) ]]</span><span><i class="fas fa-code-fork"></i>[[ fmtNum(ghRepo.forks_count) ]]</span>
+                        <span v-if="ghRepo.language"><i class="fas fa-code"></i>[[ ghRepo.language ]]</span>
+                        <span v-if="ghRepo.license"><i class="fas fa-scale-balanced"></i>[[ ghRepo.license.name ]]</span>
+                        <span><i class="fas fa-clock-rotate-left"></i>pushed [[ fmtDate(ghRepo.pushed_at) ]]</span>
+                    </div>
+                </template>
+                <div v-else-if="ghRepoLoading" class="v2-sk" style="--h:90px;--r:9px"></div>
+                <template v-else>
+                    <a v-if="repoUrl" :href="repoUrlWithBranch" target="_blank" rel="noreferrer" class="imp-src-text"><i :class="gitProviderIcon(repoUrl)"></i>[[ repoUrl ]]</a>
+                </template>
+            </section>
+        </div>
+
+        <!-- the rules -->
+        <nav class="imp-tabs" id="importTabs" role="tablist">
+            <button class="is-on active" id="imported-tab" data-bs-toggle="tab" data-bs-target="#imported-pane" type="button" role="tab" aria-controls="imported-pane" aria-selected="true">
+                <i class="fas fa-circle-check"></i>Imported<span>[[ importedCount.toLocaleString() ]]</span></button>
+            <button v-if="skippedCount > 0" id="skipped-tab" data-bs-toggle="tab" data-bs-target="#skipped-pane" type="button" role="tab" aria-controls="skipped-pane" aria-selected="false">
+                <i class="fas fa-clone"></i>Skipped<span>[[ skippedCount.toLocaleString() ]]</span></button>
+            <button v-if="badRuleCountDisplay > 0" id="badrules-tab" data-bs-toggle="tab" data-bs-target="#badrules-pane" type="button" role="tab" aria-controls="badrules-pane" aria-selected="false">
+                <i class="fas fa-triangle-exclamation"></i>Could not be read<span :class="{ 'is-bad': badRuleCountDisplay > 0 }">[[ badRuleCountDisplay.toLocaleString() ]]</span></button>
+        </nav>
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="imported-pane" role="tabpanel" aria-labelledby="imported-tab">
+                <p v-if="!importedCount" class="imp-none">No rule was added by this import.</p>
+                <p v-else-if="result_data.rules_now === 0" class="imp-none"><i class="fas fa-trash-can"></i>The [[ importedCount ]] rule[[ importedCount === 1 ? '' : 's' ]] of this import [[ importedCount === 1 ? 'is' : 'are' ]] no longer in Rulezet: deleted since{% if current_user.is_admin() %} (<a href="/rule/trash">the trash</a>){% endif %}.</p>
+                <p v-if="importedCount && result_data.rules_deleted && result_data.rules_now" class="imp-none imp-none--sm"><i class="fas fa-trash-can"></i>[[ result_data.rules_deleted ]] of them deleted since.</p>
+                <rule-list v-if="importedCount && result_data.rules_now !== 0 && repoUrl" :key="'imported-' + is_finished" ref="ruleListRef" mode="read" default-view="table" fetch-url="/rule/data_table"
+                    :source="repoUrl" :can-vote="isAuthenticated" :can-favorite="isAuthenticated" :current-user-id="currentUserId" :current-user-is-admin="isAdmin"
+                    :csrf-token="csrfToken" :current-user-is-authenticated="isAuthenticated" :show-create="false" :hidden-filters="['sources']"
+                    ></rule-list>
+            </div>
+            <div class="tab-pane fade" id="skipped-pane" role="tabpanel" aria-labelledby="skipped-tab">
+                <p v-if="!skippedCount" class="imp-none">Nothing was skipped: every rule found was new.</p>
+                <import-skipped v-else sid="{{ sid }}" :count="skippedCount"></import-skipped>
+            </div>
+            <div class="tab-pane fade" id="badrules-pane" role="tabpanel" aria-labelledby="badrules-tab">
+                <div v-if="badRuleCountDisplay > 0" class="imp-next"><i class="fas fa-triangle-exclamation"></i>
+                    <span>Fix each one with its validator's message, or remove them if you do not need them.</span>
+                    <button type="button" class="imp-btn" @click="deleteAllBadRulesQuick()"><i class="fas fa-trash-can"></i>Delete them all</button></div>
+                <p v-if="!badRuleCountDisplay" class="imp-none">Every rule found could be read.</p>
+                <bad-rule-list v-else-if="repoUrl" :key="'bad-' + is_finished" ref="badRuleListRef" :source="repoUrl" :csrf-token="csrfToken"
+                    :current-user-id="currentUserId" :current-user-is-admin="isAdmin" @count-loaded="badRuleCount = $event"></bad-rule-list>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module" src="{{ url_for('static', filename='js/v2/rule/importPage.js') }}"></script>
+{% include 'rule/url_github/_import_loading_script.html' %}
+{% endblock %}

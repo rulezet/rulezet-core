@@ -173,11 +173,16 @@ def _register_live(schedule):
     db.session.commit()
 
 
-def get_schedule_list_page(page=1, per_page=20, search='', sort='created_at', direction='desc'):
+def get_schedule_list_page(page=1, per_page=20, search='', sort='created_at', direction='desc', state='', frequency=''):
+    """Optional filters: state 'active' | 'paused' · frequency 'daily' | 'weekly' | 'monthly' | 'cron'."""
     per_page = max(1, min(per_page or 20, 100))
     query = GithubSyncSchedule.query
     if search:
         query = query.filter(GithubSyncSchedule.title.ilike(f"%{search}%"))
+    if state in ('active', 'paused'):
+        query = query.filter(GithubSyncSchedule.is_active.is_(state == 'active'))
+    if frequency in ('daily', 'weekly', 'monthly', 'cron'):
+        query = query.filter(GithubSyncSchedule.frequency == frequency)
     sort_col = {
         'title': GithubSyncSchedule.title,
         'next_run_at': GithubSyncSchedule.next_run_at,

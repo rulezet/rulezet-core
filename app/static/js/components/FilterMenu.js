@@ -5,7 +5,8 @@
  *
  * Props: label, title, options [{value,label,count?,icon?,user_id?,avatar?}] (static) or
  *        load(q, offset) => { items, has_more } (server, fetched when the menu opens),
- *        modelValue (v-model, '' = not set), searchable, placeholder, align ('end' | 'start').
+ *        modelValue (v-model, '' = not set), searchable, placeholder, align ('end' | 'start'),
+ *        noSearch (a short server list: no search box).
  * Slot  #before="{ pick }" — extra options above the list.
  * Classes lt-menu-* : styled by css/admin/logs.css on the log pages, css/components/filter-menu.css elsewhere.
  */
@@ -24,6 +25,7 @@ const FilterMenu = {
         searchable:  { type: Boolean, default: false },
         placeholder: { type: String, default: 'Filter…' },
         align:       { type: String, default: 'end' },
+        noSearch:    { type: Boolean, default: false },  // a server list (load) short enough to need no search box
     },
     emits: ['update:modelValue'],
     setup(props, { emit }) {
@@ -71,7 +73,7 @@ const FilterMenu = {
     </button>
     <div v-if="open" class="lt-menu-pop" :class="'lt-menu-pop--' + align">
         <div class="lt-menu-head">{{ title || ('Filter by ' + label.toLowerCase()) }}</div>
-        <div v-if="searchable || load" class="lt-menu-search">
+        <div v-if="searchable || (load && !noSearch)" class="lt-menu-search">
             <input ref="input" v-model="q" @input="onInput" :placeholder="placeholder" />
         </div>
         <div class="lt-menu-list">

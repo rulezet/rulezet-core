@@ -1,0 +1,197 @@
+{# shared by rule/url_github/manage_github.html (classic) and v2/rule/url_github/manage_github.html #}
+        {% if current_user.is_admin() or current_user.has_permission('github.manage') %}
+        <div class="tab-pane fade" id="schedule-pane" role="tabpanel" aria-labelledby="schedule-tab">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-3 p-md-4">
+
+                    <div class="dt-toolbar mb-3">
+                        <div class="dt-toolbar-left">
+                            <div class="dt-search">
+                                <i class="fas fa-search dt-search-icon"></i>
+                                <input class="dt-search-input" type="text" placeholder="Search schedules…"
+                                    v-model="scheduleSearch" @input="onScheduleSearchInput" aria-label="Search Sync Schedules" />
+                            </div>
+                            <div class="dt-view-toggle">
+                                <button class="dt-view-btn" :class="{ 'dt-view-btn--active': scheduleView === 'table' }" @click="scheduleView = 'table'" title="Table view">
+                                    <i class="fa-solid fa-table-list"></i>
+                                </button>
+                                <button class="dt-view-btn" :class="{ 'dt-view-btn--active': scheduleView === 'card' }" @click="scheduleView = 'card'" title="Card view">
+                                    <i class="fa-solid fa-grip"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="dt-toolbar-right">
+                            <button class="dt-toolbar-btn dt-toolbar-btn--primary" @click="openCreateSchedule()">
+                                <i class="fa-solid fa-plus"></i><span>New Sync Schedule</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="scheduleSelectedUuids.size > 0" class="dt-bulk-bar mb-3">
+                        <span class="dt-bulk-count">[[ scheduleSelectedUuids.size ]] selected</span>
+                        <div class="dt-bulk-actions">
+                            <button class="dt-bulk-btn" @click="scheduleSelectedUuids.clear()">Clear</button>
+                            <button class="dt-bulk-btn" @click="bulkSetActiveSchedules(true)">
+                                <i class="fa-solid fa-play me-1"></i>Activate
+                            </button>
+                            <button class="dt-bulk-btn" @click="bulkSetActiveSchedules(false)">
+                                <i class="fa-solid fa-pause me-1"></i>Deactivate
+                            </button>
+                            <button class="dt-bulk-btn" style="color:#dc3545;" @click="bulkDeleteSchedules()">
+                                <i class="fa-solid fa-trash me-1"></i>Delete selected
+                            </button>
+                        </div>
+                    </div>
+
+                    <template v-if="loadingSchedules">
+                        <div class="text-center py-4 text-muted">
+                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                            Loading…
+                        </div>
+                    </template>
+
+                    <template v-else-if="schedules.length === 0">
+                        <div class="dt-empty">
+                            <div class="dt-empty-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                            <p class="dt-empty-text">No Sync Schedules yet — create one to automate recurring Git updates.</p>
+                        </div>
+                    </template>
+
+                    <!-- Table view -->
+                    <div v-if="!loadingSchedules && schedules.length > 0 && scheduleView === 'table'" class="dt-table-wrap">
+                        <table class="dt-table">
+                            <thead class="dt-thead">
+                                <tr>
+                                    <th class="dt-th dt-th--checkbox">
+                                        <input type="checkbox" class="dt-checkbox" :checked="isScheduleListFullySelected" @change="toggleAllSchedulesOnPage" />
+                                    </th>
+                                    <th class="dt-th dt-th--sortable" :class="{ 'dt-th--sorted': scheduleSortKey === 'title' }" @click="setScheduleSort('title')">
+                                        <div class="dt-th-inner">Title <i class="fas dt-sort-icon" :class="scheduleSortIcon('title')"></i></div>
+                                    </th>
+                                    <th class="dt-th">Editor</th>
+                                    <th class="dt-th text-center">Repos</th>
+                                    <th class="dt-th">Frequency</th>
+                                    <th class="dt-th dt-th--sortable" :class="{ 'dt-th--sorted': scheduleSortKey === 'next_run_at' }" @click="setScheduleSort('next_run_at')">
+                                        <div class="dt-th-inner">Next run <i class="fas dt-sort-icon" :class="scheduleSortIcon('next_run_at')"></i></div>
+                                    </th>
+                                    <th class="dt-th dt-th--sortable" :class="{ 'dt-th--sorted': scheduleSortKey === 'last_run_at' }" @click="setScheduleSort('last_run_at')">
+                                        <div class="dt-th-inner">Last run <i class="fas dt-sort-icon" :class="scheduleSortIcon('last_run_at')"></i></div>
+                                    </th>
+                                    <th class="dt-th text-center">Status</th>
+                                    <th class="dt-th text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="s in schedules" :key="s.uuid" class="dt-row">
+                                    <td class="dt-td dt-td--checkbox">
+                                        <input type="checkbox" class="dt-checkbox" :checked="scheduleSelectedUuids.has(s.uuid)"
+                                            @change="toggleScheduleSelection(s.uuid, $event.target.checked)" />
+                                    </td>
+                                    <td class="dt-td">
+                                        <div class="fw-bold">[[ s.title ]]</div>
+                                        <div class="text-muted" style="font-size:.78rem;" v-if="s.description">[[ s.description ]]</div>
+                                    </td>
+                                    <td class="dt-td">
+                                        <user-chip v-if="s.editor" :user-id="s.editor.id" :username="s.editor.name" :avatar="s.editor.avatar" size="xs"></user-chip>
+                                        <span v-else>—</span>
+                                    </td>
+                                    <td class="dt-td text-center">[[ s.repo_count ]]</td>
+                                    <td class="dt-td">[[ frequencySummary(s) ]]</td>
+                                    <td class="dt-td">[[ s.next_run_at || '—' ]]</td>
+                                    <td class="dt-td">[[ s.last_run_at || 'Never' ]]</td>
+                                    <td class="dt-td text-center">
+                                        <a v-if="s.workflow && s.workflow.uuid" :href="'/admin/tasks/' + s.workflow.uuid" class="badge bg-primary-subtle text-primary-emphasis text-decoration-none" @click.stop
+                                   :title="'Run by the workflow \u201c' + s.workflow.title + '\u201d — its dates are the ones of this schedule; its own timer stays off'">
+                                    <i class="fa-solid fa-diagram-project me-1"></i>In a workflow</a>
+                                <span v-else-if="s.workflow" class="badge sync-locked-badge"
+                                      title="An admin workflow has taken over this schedule: it launches it, at its dates. To change or delete it, ask an admin.">
+                                    <i class="fa-solid fa-lock me-1"></i>Run by a workflow</span>
+                                <span v-else class="badge" :class="s.is_active ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis'">
+                                            [[ s.is_active ? 'Active' : 'Paused' ]]
+                                        </span>
+                                    </td>
+                                    <td class="dt-td text-center">
+                                        <div class="dt-actions justify-content-center">
+                                            <button class="dt-action-btn" :title="isLocked(s) ? lockedTitle : 'Run now'" :disabled="isLocked(s)" @click="runScheduleNow(s)"><i class="fa-solid fa-play"></i></button>
+                                {% if current_user.is_admin() %}<button v-if="!s.workflow" class="dt-action-btn" title="Create a workflow from it — the workflow runs it from now on (its own timer is switched off), launches and logs in Workflows" @click="workflowFromSchedule(s)"><i class="fa-solid fa-diagram-project"></i></button>{% endif %}
+                                            <button class="dt-action-btn" :title="isLocked(s) ? lockedTitle : 'Edit'" :disabled="isLocked(s)" @click="openEditSchedule(s)"><i class="fa-solid fa-pen"></i></button>
+                                            <button class="dt-action-btn dt-action-btn--danger" :title="isLocked(s) ? lockedTitle : 'Delete'" :disabled="isLocked(s)" @click="deleteSchedule(s)"><i class="fa-solid fa-trash"></i></button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Card view -->
+                    <div v-if="!loadingSchedules && schedules.length > 0 && scheduleView === 'card'" class="dt-card-grid">
+                        <div v-for="s in schedules" :key="s.uuid" class="dt-card" :class="{ 'dt-card--selected': scheduleSelectedUuids.has(s.uuid) }">
+                            <div class="dt-card-header">
+                                <input type="checkbox" class="dt-checkbox dt-card-checkbox" :checked="scheduleSelectedUuids.has(s.uuid)"
+                                    @change="toggleScheduleSelection(s.uuid, $event.target.checked)" />
+                                <div class="dt-card-title">[[ s.title ]]</div>
+                            </div>
+                            <div class="dt-card-body">
+                                <p class="text-muted small mb-2" v-if="s.description">[[ s.description ]]</p>
+                                <div class="small mb-1"><i class="fa-brands fa-git-alt me-1"></i>[[ s.repo_count ]] repo(s)</div>
+                                <div class="small mb-1"><i class="fa-solid fa-clock me-1"></i>[[ frequencySummary(s) ]]</div>
+                                <div class="small mb-1">Next run: [[ s.next_run_at || '—' ]]</div>
+                                <a v-if="s.workflow && s.workflow.uuid" :href="'/admin/tasks/' + s.workflow.uuid" class="badge bg-primary-subtle text-primary-emphasis text-decoration-none" @click.stop
+                                   :title="'Run by the workflow \u201c' + s.workflow.title + '\u201d — its dates are the ones of this schedule; its own timer stays off'">
+                                    <i class="fa-solid fa-diagram-project me-1"></i>In a workflow</a>
+                                <span v-else-if="s.workflow" class="badge sync-locked-badge"
+                                      title="An admin workflow has taken over this schedule: it launches it, at its dates. To change or delete it, ask an admin.">
+                                    <i class="fa-solid fa-lock me-1"></i>Run by a workflow</span>
+                                <span v-else class="badge" :class="s.is_active ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis'">
+                                    [[ s.is_active ? 'Active' : 'Paused' ]]
+                                </span>
+                            </div>
+                            <div class="dt-card-footer">
+                                <button class="dt-action-btn" :title="isLocked(s) ? lockedTitle : 'Run now'" :disabled="isLocked(s)" @click="runScheduleNow(s)"><i class="fa-solid fa-play"></i></button>
+                                {% if current_user.is_admin() %}<button v-if="!s.workflow" class="dt-action-btn" title="Create a workflow from it — the workflow runs it from now on (its own timer is switched off), launches and logs in Workflows" @click="workflowFromSchedule(s)"><i class="fa-solid fa-diagram-project"></i></button>{% endif %}
+                                <button class="dt-action-btn" :title="isLocked(s) ? lockedTitle : 'Edit'" :disabled="isLocked(s)" @click="openEditSchedule(s)"><i class="fa-solid fa-pen"></i></button>
+                                <button class="dt-action-btn dt-action-btn--danger" :title="isLocked(s) ? lockedTitle : 'Delete'" :disabled="isLocked(s)" @click="deleteSchedule(s)"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <pagination-component
+                        :current-page="scheduleCurrentPage"
+                        :total-pages="scheduleTotalPages"
+                        @change-page="fetchSchedules">
+                    </pagination-component>
+
+                    <p class="text-center mt-3 text-muted">Total Sync Schedules: [[ totalSchedules ]]</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="proposals-pane" role="tabpanel" aria-labelledby="proposals-tab">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-3 p-md-4">
+                    <github-proposal-table
+                        :items="proposals"
+                        :loading="loadingProposals"
+                        :is-admin="true"
+                        default-view="table"
+                        remote-search
+                        :per-page="proposalsPerPage"
+                        @update:per-page="handleProposalsPerPageChange"
+                        @search="handleProposalsSearch"
+                        @bulk-decision="onProposalBulkDecision"
+                        @delete="deleteProposal"
+                        @bulk-delete="bulkDeleteProposals">
+                    </github-proposal-table>
+
+                    <pagination-component
+                        v-if="proposalsTotalPages > 1"
+                        :current-page="proposalsCurrentPage"
+                        :total-pages="proposalsTotalPages"
+                        @change-page="fetchProposals">
+                    </pagination-component>
+
+                    <p class="text-center mt-3 text-muted">Total proposals: [[ totalProposals ]]</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}

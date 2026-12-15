@@ -4956,10 +4956,10 @@ def import_rules_from_zip():
 def import_loading(sid):
     for s in SessionModel.sessions:
         if s.uuid == sid:
-            return render_template("rule/url_github/import_loading.html", sid=sid)
+            return render_ui("rule/url_github/import_loading.html", sid=sid)
     r = RuleModel.get_importer_result(sid)
     if r:
-        return render_template("rule/url_github/import_loading.html", sid=sid)
+        return render_ui("rule/url_github/import_loading.html", sid=sid)
     return render_template("404.html"), 404
 
 @rule_blueprint.route("/import_loading_status/<sid>", methods=['GET'])
@@ -4976,6 +4976,16 @@ def import_loading_status(sid):
         loc = r.to_json()
         loc["complete"] = loc["total"]
         loc["remaining"] = 0
+        # its rules today: still in Rulezet, or deleted since (the page says so instead of an empty list)
+        try:
+            from sqlalchemy import func
+            from app.core.db_class.rule import Rule
+            src = (loc.get("info") or {}).get("repo_url")
+            if src:
+                rows = dict(db.session.query(Rule.is_deleted, func.count(Rule.id)).filter(Rule.source == src).group_by(Rule.is_deleted).all())
+                loc["rules_now"], loc["rules_deleted"] = int(rows.get(False, 0)), int(rows.get(True, 0))
+        except Exception:
+            db.session.rollback()
         
         
         # update the gamification section 
@@ -4998,6 +5008,33 @@ def import_get_info_session(sid):
         return json.loads(r.info)
     return {"message": "Session Not found", 'toast_class': "danger-subtle"}, 404
 
+@rule_blueprint.route("/import/<sid>/skipped", methods=['GET'])
+@login_required
+def import_skipped_rules(sid):
+    """The rules an import skipped because Rulezet already had them, with the rule each one matches:
+    ?page=&per_page=&q=&format=. The person who ran it, admins and git managers only."""
+    live = next((s for s in SessionModel.sessions if s.uuid == sid), None)
+    if live is not None:
+        owner, items, listed = live.user_id, list(live.skipped_rules), True
+    else:
+        r = RuleModel.get_importer_result(sid)
+        if not r:
+            return {"message": "Import not found.", "toast_class": "danger-subtle"}, 404
+        owner, items, listed = r.user_id, list(r.skipped_rules or []), r.skipped_rules is not None
+    if current_user.id != owner and not _is_github_manager():
+        return {"message": "Not your import.", "toast_class": "danger-subtle"}, 403
+    q = (request.args.get('q') or '').strip().lower()
+    fmt = (request.args.get('format') or '').strip().lower()
+    if q:
+        items = [i for i in items if q in (i.get('name') or '').lower() or q in (i.get('path') or '').lower() or q in (i.get('rule_title') or '').lower()]
+    if fmt:
+        items = [i for i in items if (i.get('format') or '').lower() == fmt]
+    page = max(1, request.args.get('page', 1, type=int))
+    per_page = max(1, min(request.args.get('per_page', 25, type=int), 100))
+    return {"listed": listed, "total": len(items), "page": page, "per_page": per_page,
+            "skipped": items[(page - 1) * per_page: page * per_page]}, 200
+
+
 @rule_blueprint.route("/github/manage", methods=['GET'])
 @login_required
 def manage_github():
@@ -5005,7 +5042,7 @@ def manage_github():
     history (see get_importer_list_page/get_updater_list_page). Admins and
     GitHub Managers see everyone's; the Schedule tab and proposal review
     section stay hidden to everyone else (see manage_github.html)."""
-    return render_template("rule/url_github/manage_github.html")
+    return render_ui("rule/url_github/manage_github.html")
 
 
 @rule_blueprint.route("/github_proposal_detail/<uuid>", methods=['GET'])
@@ -5035,11 +5072,66 @@ def history_github_importer_list():
     search = request.args.get('search', '', type=str).strip()
     sort = request.args.get('sort', 'query_date', type=str)
     direction = request.args.get('dir', 'desc', type=str)
-    github_importer_list = RuleModel.get_importer_list_page(page, per_page, search, sort, direction)
+    github_importer_list = RuleModel.get_importer_list_page(
+        page, per_page, search, sort, direction,
+        source=request.args.get('source', '', type=str), host=request.args.get('host', '', type=str),
+        user_id=request.args.get('user_id', None, type=int), only=request.args.get('only', '', type=str))
+    # who ran each import, read once for the page (the list shows them as user chips)
+    from app.core.db_class.user import User
+    ids = {g.user_id for g in github_importer_list.items if g.user_id}
+    people = {u.id: u for u in User.query.filter(User.id.in_(ids)).all()} if ids else {}
 
-    return {"history": [g.to_json() for g in github_importer_list],
+    def row(g):
+        d = g.to_json()
+        u = people.get(g.user_id)
+        d["user_name"] = (u.username or f"{u.first_name or ''} {u.last_name or ''}".strip()) if u else None
+        d["user_avatar"] = u.get_avatar_url() if u else None
+        return d
+    return {"history": [row(g) for g in github_importer_list],
             "total_history": github_importer_list.total,
             "total_pages": github_importer_list.pages}, 200
+
+@rule_blueprint.route("/history_github_importer/facet", methods=['GET'])
+@login_required
+def history_github_facet():
+    """One filter's values with their count (Host, Source, Kind), among the imports / updates that match the
+    page's other filters — the filter menus of the Import history page only offer what exists."""
+    kind = request.args.get('kind', 'import', type=str)
+    field = request.args.get('field', 'host', type=str)
+    filters = {k: request.args.get(k, '', type=str) for k in ('search', 'source', 'host', 'mode', 'only')}
+    filters['user_id'] = request.args.get('user_id', None, type=int)
+    return {"items": RuleModel.history_facet(kind, field, filters)}, 200
+
+
+@rule_blueprint.route("/history_github_importer/people", methods=['GET'])
+@login_required
+def history_github_people():
+    """Who ran imports (kind=import) or updates (kind=update), with their count — the "Who" filter of the
+    Import history page. Managers only (the others see their own history)."""
+    if not _is_github_manager():
+        return {"items": [], "has_more": False}, 200
+    from sqlalchemy import func
+    from app.core.db_class.git import ImporterResult, UpdateResult
+    from app.core.db_class.user import User
+    kind = request.args.get('kind', 'import', type=str)
+    q = request.args.get('q', '', type=str).strip().lower()
+    offset = max(0, request.args.get('offset', 0, type=int))
+    if kind == 'update':
+        rows = db.session.query(UpdateResult.user_id, func.count(UpdateResult.id)).group_by(UpdateResult.user_id).all()
+        counts = {int(u): n for u, n in rows if str(u or '').isdigit()}
+    else:
+        rows = db.session.query(ImporterResult.user_id, func.count(ImporterResult.id)).group_by(ImporterResult.user_id).all()
+        counts = {int(u): n for u, n in rows if u}
+    people = User.query.filter(User.id.in_(list(counts))).all() if counts else []
+    items = []
+    for u in people:
+        name = u.username or f"{u.first_name or ''} {u.last_name or ''}".strip() or f"user {u.id}"
+        if q and q not in name.lower():
+            continue
+        items.append({"value": str(u.id), "label": name, "count": counts[u.id], "user_id": u.id, "avatar": u.get_avatar_url()})
+    items.sort(key=lambda i: (-i["count"], i["label"].lower()))
+    return {"items": items[offset:offset + 30], "has_more": len(items) > offset + 30}, 200
+
 
 @rule_blueprint.route("/history_github_importer/find_page", methods=['GET'])
 @login_required
@@ -5129,9 +5221,21 @@ def history_github_updater_list():
     mode = request.args.get('mode', '', type=str)
     sort = request.args.get('sort', 'query_date', type=str)
     direction = request.args.get('dir', 'desc', type=str)
-    github_updater_list = RuleModel.get_updater_list_page(page, per_page, search, mode, sort, direction)
+    github_updater_list = RuleModel.get_updater_list_page(
+        page, per_page, search, mode, sort, direction,
+        host=request.args.get('host', '', type=str), user_id=request.args.get('user_id', None, type=int),
+        only=request.args.get('only', '', type=str))
+    from app.core.db_class.user import User
+    ids = {int(g.user_id) for g in github_updater_list.items if str(g.user_id or '').isdigit()}
+    people = {u.id: u for u in User.query.filter(User.id.in_(ids)).all()} if ids else {}
 
-    return {"history": [g.to_json_list() for g in github_updater_list], 
+    def row(g):
+        d = g.to_json_list()
+        u = people.get(int(g.user_id)) if str(g.user_id or '').isdigit() else None
+        d["user_name"] = (u.username or f"{u.first_name or ''} {u.last_name or ''}".strip()) if u else None
+        d["user_avatar"] = u.get_avatar_url() if u else None
+        return d
+    return {"history": [row(g) for g in github_updater_list], 
             "total_history": github_updater_list.total, 
             "total_pages": github_updater_list.pages}, 200
 
