@@ -47,6 +47,22 @@ def _title(value):
     return None if not s or _INVENTED_TITLE.fullmatch(s) else s
 
 
+# Same for the descriptions they invent ("Rule X (No description metadata provided).", an error of theirs)
+_INVENTED_DESCRIPTION = re.compile(r'rule .{0,300}\(no description metadata provided\)\.?|error parsing (?:optional )?(?:metadata|rule)\b.*|'
+                                   r'metadata parsing issue:.*|no <rule> element found|wazuh rule id:\S*', re.I | re.S)
+
+
+def _description(value):
+    s = _clean(value)
+    return None if s is None or _INVENTED_DESCRIPTION.fullmatch(s) else s
+
+
+def _version(value, content):
+    """1.0 is also what the readers answer without a version: only kept when the rule speaks of one."""
+    s = _clean(value)
+    return None if s in ('1.0', '1') and not re.search(r'version|\brev\b', content, re.I) else s
+
+
 def _errors(result):
     errs = getattr(result, 'errors', None) or []
     if isinstance(errs, str):
@@ -90,6 +106,13 @@ def detect(content: str, formats: dict):
     return None, [f for f in fallback if f in ok], False
 
 
+def _rights(rule, user):
+    """What this user may do with an existing rule: the owner and the admins edit it (as edit_rule does),
+    everybody else proposes an edit."""
+    mine = getattr(user, 'id', None) is not None and rule.user_id == user.id
+    return {'mine': mine, 'can_edit': mine or bool(user is not None and user.is_admin())}
+
+
 def same_titles(title, user=None, exclude_id=None, limit=3):
     """Active rules with this title (case ignored), newest first. ILIKE and not lower(title) = …:
     only ILIKE uses the trigram index on rule.title (ten times faster on 380 000 rules)."""
@@ -103,11 +126,10 @@ def same_titles(title, user=None, exclude_id=None, limit=3):
     if exclude_id:
         q = q.filter(Rule.id != exclude_id)
     rows = q.with_entities(Rule.id, Rule.title, Rule.format, Rule.user_id).order_by(Rule.id.desc()).limit(limit).all()
-    uid = getattr(user, 'id', None)
-    return [{'id': r.id, 'title': r.title, 'format': r.format, 'mine': uid is not None and r.user_id == uid} for r in rows]
+    return [{'id': r.id, 'title': r.title, 'format': r.format, **_rights(r, user)} for r in rows]
 
 
-def _ownership(rule, user):
+def ownership(rule, user):
     """Who owns the existing copy, for the "Claim ownership" button: mine, or already asked for."""
     from app.core.db_class.rule import RequestOwnerRule
     from app.core.db_class.user import User
@@ -115,13 +137,30 @@ def _ownership(rule, user):
     uid = getattr(user, 'id', None)
     return {
         'owner': f"{owner.first_name or ''} {owner.last_name or ''}".strip() if owner else '',
-        'mine': uid is not None and rule.user_id == uid,
+        **_rights(rule, user),
         'claimed': uid is not None and RequestOwnerRule.query.filter_by(
             rule_id=rule.id, user_id=uid, status='pending').first() is not None,
     }
 
 
-def analyze(content: str, fmt: str = None, user=None, original_uuid: str = None, title: str = None) -> dict:
+def _classification(fmt, content, title, description) -> dict:
+    """Platforms and malware the rule will get once saved: the same detectors as the model's events
+    (rule_metadata_core, malware_core). values = what the form's pickers hold, badges = label + colour."""
+    from app.features.rule.malware_core import detect_malware, encode_malware, malware_badges
+    from app.features.rule.rule_metadata_core import detect_platforms, encode_platforms, extract_rule_metadata, platform_badges
+    extra = extract_rule_metadata(fmt, content)['extra']
+
+    def both(column, badges):
+        tokens = [t for t in (column or '').split('|') if t]
+        detailed = {t.partition(':')[0] for t in tokens if ':' in t}
+        return {'values': [t for t in tokens if ':' in t or t not in detailed],    # "Windows" goes with "Windows:Sysmon"
+                'badges': badges(column)}
+    return {'platforms': both(encode_platforms(detect_platforms(extra)), platform_badges),
+            'malware': both(encode_malware(detect_malware(title or '', description or '', extra)), malware_badges)}
+
+
+def analyze(content: str, fmt: str = None, user=None, original_uuid: str = None, title: str = None,
+            description: str = None) -> dict:
     conf = get_setting('rule.format_detection') or {}
     content = (content or '')[: int(conf.get('max_chars') or 500000)]
     out = {'format': None, 'candidates': [], 'certain': False, 'valid': False, 'errors': [],
@@ -147,6 +186,8 @@ def analyze(content: str, fmt: str = None, user=None, original_uuid: str = None,
         return out
     out['valid'] = bool(result.ok)
     out['errors'] = [] if result.ok else (_errors(result) or ['The rule is not valid for this format.'])
+    # YARA: the rules of Rulezet this one needs to compile
+    out['dependencies'] = [{'id': d.id, 'title': d.title} for d in (getattr(result, 'dependencies', None) or [])]
 
     info = {'license': None, 'author': None, 'repo_url': None, 'source': None, 'filepath': None}
     try:
@@ -161,10 +202,10 @@ def analyze(content: str, fmt: str = None, user=None, original_uuid: str = None,
             cves = [c for c in cves.replace(',', ' ').split() if c]
     md = {
         'title': _title(meta.get('title')),
-        'description': _clean(meta.get('description')),
+        'description': _description(meta.get('description')),
         'author': _clean(meta.get('author')),
         'license': _clean(meta.get('license')),
-        'version': _clean(meta.get('version')),
+        'version': _version(meta.get('version'), content),
         'source': _clean(meta.get('source')),
         'original_uuid': _clean(meta.get('original_uuid')),
         'cves': [str(c).upper() for c in (cves or []) if c][:50],
@@ -184,6 +225,13 @@ def analyze(content: str, fmt: str = None, user=None, original_uuid: str = None,
                          for i in ids if i in known]
     except Exception:
         pass
+    empty = {'values': [], 'badges': []}
+    md['platforms'], md['malware'] = empty, empty
+    try:     # the form's title and description count when they are given: they are the ones saved
+        md.update(_classification(out['format'], content, title or md['title'],
+                                  description if description is not None else md['description']))
+    except Exception:
+        pass
     out['metadata'] = md
 
     try:
@@ -197,7 +245,7 @@ def analyze(content: str, fmt: str = None, user=None, original_uuid: str = None,
         if exists and rid:
             r = get_rule(rid)
             if r is not None and not getattr(r, 'is_deleted', False):
-                out['existing'] = {'id': r.id, 'title': r.title, **_ownership(r, user)}
+                out['existing'] = {'id': r.id, 'title': r.title, **ownership(r, user)}
     except Exception:
         pass
     # rules with the same title (not a duplicate for sure, but worth a look before creating)

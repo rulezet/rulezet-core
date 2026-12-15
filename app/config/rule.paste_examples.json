@@ -1,0 +1,11 @@
+{
+  "label": "Examples written in the empty box of New rule",
+  "category": "Rules",
+  "description": "Short rules that are typed on their own in the empty box of the New rule page, one after the other, to show what it is for. Three short lines at most each. An empty list: no animation.",
+  "public": true,
+  "value": [
+    "rule Suspicious_PowerShell {\n  strings:   $a = \"powershell -enc\" nocase\n  condition: $a }",
+    "title: Whoami run by a service\nlogsource: { product: windows, category: process_creation }\ndetection: { sel: { Image|endswith: '\\whoami.exe' }, condition: sel }",
+    "alert dns any any -> any any (msg:\"Query to a known bad domain\";\n  dns.query; content:\"evil.example\"; nocase;\n  sid:1000001; rev:1;)"
+  ]
+}

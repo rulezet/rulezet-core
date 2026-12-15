@@ -1,0 +1,16 @@
+/* Action bar of the v2 pages (same look as the one of the rule lists): what is selected on the left, what can be
+   done with it on the right. Buttons outlined in blue, compact.
+     <div class="v2-actions"><input type="checkbox" class="form-check-input"><span class="v2-actions__n">3 selected</span>
+       <span class="v2-actions__text">…</span><button class="v2-actions__btn"><i …></i>Open</button></div> */
+.v2-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 50px; padding: .5rem .55rem .5rem 1rem; border: 1px dashed rgba(29, 78, 216, .35); border-radius: 10px; background: rgba(29, 78, 216, .035); }
+.v2-actions > .form-check-input { flex: none; margin: 0 .35rem 0 0; border-color: var(--subtle-text-color); cursor: pointer; }
+.v2-actions > .form-check-input:checked, .v2-actions > .form-check-input:indeterminate { border-color: #1d4ed8; background-color: #1d4ed8; }
+.v2-actions__n { font: 700 .85rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+.v2-actions__text { flex: 1; min-width: 120px; font-size: .82rem; color: var(--subtle-text-color); }
+.v2-actions__btn { display: inline-flex; align-items: center; gap: .4rem; height: 32px; padding: 0 .85rem; border: 1px solid #1d4ed8; border-radius: 8px; background: var(--card-bg-color); color: #1d4ed8; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.v2-actions__btn:hover:not(:disabled) { background: #1d4ed8; color: #fff; }
+.v2-actions__btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(29, 78, 216, .25); }
+.v2-actions__btn:disabled { opacity: .55; }
+html[data-bs-theme="dark"] .v2-actions { border-color: rgba(121, 184, 255, .4); background: rgba(121, 184, 255, .06); }
+html[data-bs-theme="dark"] .v2-actions__btn:not(:hover) { border-color: #79b8ff; color: #79b8ff; }
+@media (max-width: 640px) { .v2-actions__btn { flex: 1 1 100%; justify-content: center; } }

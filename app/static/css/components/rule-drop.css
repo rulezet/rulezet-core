@@ -3,7 +3,7 @@
 .rdrop:focus-within, .rdrop.is-drag { border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, .12); }
 .rdrop-field { position: relative; }
 .rdrop-ta {
-    display: block; width: 100%; height: 170px; min-height: 130px; padding: 1rem 1.15rem; border: 0; border-radius: 12px 12px 0 0; outline: none !important; box-shadow: none !important;
+    display: block; width: 100%; height: 200px; min-height: 180px; padding: 1rem 1.15rem; border: 0; border-radius: 12px 12px 0 0; outline: none !important; box-shadow: none !important;
     resize: vertical; background: transparent; color: var(--text-color); font: .84rem/1.65 ui-monospace, Menlo, monospace;
 }
 .rdrop-ta.has-text { min-height: 320px; }
@@ -20,7 +20,7 @@
 .rdrop-go:disabled { border-color: var(--border-color); background: var(--light-bg-color); color: var(--subtle-text-color); }
 .rdrop-btn:focus-visible, .rdrop-go:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(29, 78, 216, .25); }
 .rdrop-dragmsg { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: .6rem; border-radius: 12px; background: var(--card-bg-color); color: #1d4ed8; font-weight: 700; pointer-events: none; }
-@media (max-width: 640px) { .rdrop-ta { height: 230px; min-height: 230px; } .rdrop-go { flex: 1 1 100%; justify-content: center; } }
+@media (max-width: 640px) { .rdrop-ta { height: 260px; min-height: 260px; } .rdrop-go { flex: 1 1 100%; justify-content: center; } }
 
 /* loading screen: only over the zone, the Rulezet logo at work */
 .rdrop-loading { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem;
@@ -42,10 +42,36 @@ html[data-bs-theme="dark"] .rdrop-file-icon { color: #79b8ff; }
 @keyframes rdrop-land { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: none; } }
 @keyframes rdrop-pop { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .rdrop-file-icon, .rdrop-file-ok { animation: none; } }
-.rdrop-file-what { max-width: 520px; margin-top: .3rem; font-size: .86rem; color: var(--text-color); }
 .rdrop-file-error { max-width: 520px; margin-top: .3rem; font-size: .86rem; font-weight: 600; color: #b91c1c; }
 html[data-bs-theme="dark"] .rdrop-file-error { color: #f87171; }
-.rdrop-file-format { width: min(280px, 100%); margin-top: .5rem; }
-.rdrop-file-options { width: min(340px, 100%); margin-top: .7rem; text-align: left; }
-.rdrop-file-options:empty { display: none; }
-.rdrop-file-options small { display: block; margin-top: .3rem; font-size: .78rem; color: var(--subtle-text-color); }
+.rdrop-accepted { width: min(860px, 100%); margin-top: .8rem; }
+.rdrop-file-ok.is-no { background: #b91c1c; }
+/* its windows sit in the box: no focus ring of the box behind them */
+.rdrop:has(.v2w) { box-shadow: none; }
+/* what the file can be, from its extension */
+.rdrop-maybe { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; margin-top: .5rem; font-size: .86rem; color: var(--text-color); }
+.rdrop-maybe-label { color: var(--subtle-text-color); }
+.rdrop-maybe-format { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .6rem; border: 1px solid var(--border-color); border-radius: 8px; font-weight: 600; }
+.rdrop-maybe-format img { width: 16px; height: 16px; object-fit: contain; }
+.rdrop-file-note { max-width: 520px; margin-top: .4rem; font-size: .84rem; line-height: 1.5; color: var(--subtle-text-color); }
+
+/* the main button: grey while there is nothing to check, blue once there is. When the hands stop (a pause,
+   a paste, a file: .is-calling) Rulezet's pale blue offset shadow, the one of the page's icon, slides out
+   from behind it and stays; it goes back while typing. No halo, nothing that loops. */
+.rdrop-main { --rd-shadow: #c7d7fb; height: 44px; padding: 0 1.35rem; gap: .6rem; border-radius: 10px; font-size: .95rem; box-shadow: 0 0 0 var(--rd-shadow); transition: background .2s, border-color .2s, color .2s, transform .28s cubic-bezier(.2, .9, .3, 1.4), box-shadow .28s cubic-bezier(.2, .9, .3, 1.4); }
+html[data-bs-theme="dark"] .rdrop-main { --rd-shadow: #24407f; }
+.rdrop-main i { font-size: .85em; transition: transform .28s cubic-bezier(.2, .9, .3, 1.4); }
+.rdrop-main.is-calling:not(:disabled) { transform: translate(-3px, -3px); box-shadow: 6px 6px 0 var(--rd-shadow); }
+.rdrop-main.is-calling:not(:disabled) i, .rdrop-main:hover:not(:disabled) i { transform: translateX(4px); }
+/* pressed: back onto its shadow */
+.rdrop-main:active:not(:disabled) { transform: none; box-shadow: 0 0 0 var(--rd-shadow); transition-duration: .08s; }
+/* first on the left, where the text starts */
+.rdrop-foot .rdrop-main { margin: 0 .6rem 0 0; }
+/* keyboard focus: a line inside, so the shadow stays readable */
+.rdrop-main:focus-visible { outline: 2px solid rgba(255, 255, 255, .85) !important; outline-offset: -5px; }
+.rdrop-main:focus-visible:not(.is-calling) { box-shadow: 0 0 0 var(--rd-shadow); }
+.rdrop-main.is-calling:focus-visible { box-shadow: 6px 6px 0 var(--rd-shadow); }
+@media (prefers-reduced-motion: reduce) { .rdrop-main, .rdrop-main i { transition: none; } }
+@media (max-width: 640px) { .rdrop-foot .rdrop-main { margin: 0 0 .3rem; } }
+/* an example being typed, where the text will be (clicks go to the field) */
+.rdrop-demo { position: absolute; left: 1.15rem; right: 1.15rem; top: 1rem; height: 4.1rem; pointer-events: none; }

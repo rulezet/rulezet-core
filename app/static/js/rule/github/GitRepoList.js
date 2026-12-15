@@ -12,6 +12,7 @@
  *
  * Props: csrfToken, canManage. CSS: css/v2/rule/git_sources.css (+ components/filter-menu.css).
  */
+import CopyButton from '/static/js/components/CopyButton.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js';
 import FormatChip, { formatLook } from '/static/js/rule/formatChip.js';
 import FilterMenu from '/static/js/components/FilterMenu.js';
@@ -44,7 +45,7 @@ function qualityBand(score) {
 export default {
     name: 'GitRepoList',
     components: {
-        'pagination-component': PaginationComponent, 'format-chip': FormatChip, 'filter-menu': FilterMenu,
+        'pagination-component': PaginationComponent, 'format-chip': FormatChip, 'copy-button': CopyButton, 'filter-menu': FilterMenu,
         'github-action-modal': GithubActionModal, 'issue-report': IssueReport,
     },
     props: {
@@ -434,6 +435,7 @@ export default {
                     <label v-if="canManage" class="grc-sq grc-sel" :class="{ 'is-on': isSelected(r) }" title="Select"><input type="checkbox" :checked="isSelected(r)" @change="toggle(r)" /><i class="fas fa-check"></i></label>
                     <button type="button" class="grc-sq grc-fav" :class="{ 'is-on': favSet.has(r.url) }" @click="toggleFav(r)"
                             :title="favSet.has(r.url) ? 'Remove from your favourites' : 'Add to your favourites'"><i :class="favSet.has(r.url) ? 'fas fa-star' : 'fa-regular fa-star'"></i></button>
+                    <copy-button class="grc-sq" :text="r.url" title="Copy the repository link" said="Repository link copied."></copy-button>
                     <button v-if="isAdmin" type="button" class="grc-sq" @click="openEdit(r)" title="Edit the details (admins)"><i class="fas fa-pen"></i></button>
                     <a class="grc-sq" :href="treeUrl(r)" target="_blank" rel="noopener" :title="'Open on ' + providerLabel(r)"><i class="fas fa-arrow-up-right-from-square"></i></a>
                     <div class="dropdown">
@@ -511,6 +513,7 @@ export default {
                     <td><div class="grt-repo">
                         <span class="grt-avatar"><img v-if="r.avatar_url" :src="r.avatar_url" alt="" loading="lazy" /><i v-else :class="providerIcon(r)"></i></span>
                         <span class="grt-names"><a :href="detailUrl(r)">{{ repoName(r).name }}<i v-if="r.is_private" class="fas fa-lock grt-lock" title="Private — admins and git managers only"></i></a><small>{{ repoName(r).owner }}<template v-if="r.branch"> · <i class="fas fa-code-branch"></i>{{ r.branch }}</template></small></span>
+                        <copy-button class="grc-sq grt-copy" :text="r.url" title="Copy the repository link" said="Repository link copied."></copy-button>
                     </div></td>
                     <td class="grt-host"><i :class="providerIcon(r)"></i>{{ providerLabel(r) }}</td>
                     <td class="grt-desc"><span>{{ r.description || '—' }}</span></td>

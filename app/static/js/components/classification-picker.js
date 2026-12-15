@@ -12,7 +12,7 @@
  * rules already have ("Name" and "Name:Detail"), fetched once per page and only when editing;
  * anything else typed is added as a new value.
  */
-const { ref, computed } = Vue
+const { ref, computed, watch } = Vue
 
 const optionsCache = {}       // one fetch per options URL for the whole page
 function loadOptions(url) {
@@ -40,14 +40,21 @@ export default {
         icon:        { type: String, default: 'fa-tag' },
         placeholder: { type: String, default: '' },
         isNew:       { type: Boolean, default: false },   // create page: nothing detected yet
+        detected:    { type: Array, default: () => [] },     // create page: what is read in the rule, shown until set by hand
         inline:      { type: Boolean, default: false },   // v2: one chip field like tags — adding a value sets it by hand
     },
-    setup(props) {
+    emits: ['change'],            // { mode, values } — on every change
+    setup(props, { emit }) {
         let start = props.initial
         if (typeof start === 'string') { try { start = JSON.parse(start || '{}') } catch (e) { start = {} } }
         const mode = ref(start && start.mode === 'manual' ? 'manual' : 'auto')
         const values = ref(Array.isArray(start && start.values) ? [...start.values] : [])
-        const autoValues = [...values.value]           // what the rule had when the page opened
+        let autoValues = [...values.value]             // what the rule had when the page opened, or what is read in it
+        watch(() => props.detected, v => {
+            if (!props.isNew) return
+            autoValues = [...(v || [])]
+            if (mode.value === 'auto') values.value = [...autoValues]
+        }, { immediate: true })
         const typed = ref(''), options = ref([]), focused = ref(false)
 
         async function editByHand() {
@@ -70,7 +77,8 @@ export default {
         }
         function remove(v) {
             values.value = values.value.filter(x => x !== v)
-            if (props.inline && props.isNew && !values.value.length) mode.value = 'auto'
+            // a detected value taken out: set by hand, or the detection would put it back on save
+            if (props.inline && props.isNew) mode.value = (autoValues.length || values.value.length) ? 'manual' : 'auto'
         }
         async function onFocusInline() {
             focused.value = true
@@ -78,7 +86,7 @@ export default {
         }
         function onKey(e) {
             if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(typed.value) }
-            else if (e.key === 'Backspace' && !typed.value && values.value.length) values.value.pop()
+            else if (e.key === 'Backspace' && !typed.value && values.value.length) remove(values.value[values.value.length - 1])
         }
         const suggestions = computed(() => {
             const q = typed.value.trim().toLowerCase()
@@ -93,15 +101,19 @@ export default {
         const state = computed(() => JSON.stringify(mode.value === 'manual'
             ? { mode: 'manual', values: values.value } : { mode: 'auto', values: [] }))
 
-        return { mode, values, typed, focused, suggestions, isNewValue, state, editByHand, backToAuto, add, remove, onKey, onBlur, onFocusInline }
+        watch([mode, values], () => emit('change', { mode: mode.value, values: [...values.value] }), { deep: true })
+        const hasDetected = computed(() => props.isNew && props.detected.length > 0)
+
+        return { hasDetected, mode, values, typed, focused, suggestions, isNewValue, state, editByHand, backToAuto, add, remove, onKey, onBlur, onFocusInline }
     },
     template: `
 <div class="clp" :class="{ 'clp--manual': mode === 'manual', 'clp--inline': inline }">
   <input type="hidden" :name="name" :value="state">
   <template v-if="inline">
     <label class="form-label-styled">[[ label ]]
-      <span v-if="mode === 'manual' && !isNew" class="opt-badge">set by hand</span>
-      <button v-if="mode === 'manual' && !isNew" type="button" class="clp__back" @click="backToAuto">back to automatic</button></label>
+      <span v-if="mode === 'auto' && hasDetected" class="opt-badge">read in the rule</span>
+      <span v-if="mode === 'manual' && (!isNew || hasDetected)" class="opt-badge">set by hand</span>
+      <button v-if="mode === 'manual' && (!isNew || hasDetected)" type="button" class="clp__back" @click="backToAuto">back to automatic</button></label>
     <div class="v2cf" :class="{ 'is-open': focused }" @click="$refs.input.focus()">
       <i class="fa-solid v2cf-icon" :class="icon"></i>
       <span v-for="v in values" :key="v" class="v2chip" :style="{ '--chip': '#1d4ed8' }">

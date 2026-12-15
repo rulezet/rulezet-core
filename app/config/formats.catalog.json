@@ -42,7 +42,8 @@
       "logo": "suricata.png",
       "description": "Signatures for the Suricata network IDS/IPS engine. Each rule has an action, a header (protocol, addresses, ports, direction) and options that inspect packets, flows and application-layer protocols.",
       "extensions": [
-        ".rules"
+        ".rules",
+        ".rule"
       ],
       "official_url": "https://suricata.io/",
       "docs_url": "https://docs.suricata.io/en/latest/rules/index.html",
@@ -57,7 +58,8 @@
       "description": "Scripts and signatures for the Zeek network security monitor, which turns traffic into rich, structured logs and lets detections react to network events.",
       "extensions": [
         ".zeek",
-        ".sig"
+        ".sig",
+        ".bro"
       ],
       "official_url": "https://zeek.org/",
       "docs_url": "https://docs.zeek.org/",
@@ -71,7 +73,8 @@
       "logo": "sagan.png",
       "description": "Rules for the Sagan real-time log analysis engine. The grammar is close to Suricata's, but rules match log lines (syslog, …) instead of network packets.",
       "extensions": [
-        ".rules"
+        ".rules",
+        ".rule"
       ],
       "official_url": "https://github.com/quadrantsec/sagan",
       "docs_url": "https://sagan.readthedocs.io/",
@@ -170,7 +173,9 @@
       "logo": "splunk.png",
       "description": "Searches written in Splunk's Search Processing Language, used as correlation searches and detections in Splunk Enterprise Security.",
       "extensions": [
-        ".spl"
+        ".spl",
+        ".yml",
+        ".yaml"
       ],
       "official_url": "https://research.splunk.com/",
       "docs_url": "https://docs.splunk.com/Documentation/Splunk/latest/SearchReference",
@@ -200,7 +205,8 @@
       "description": "YAML detection and filtering rules for Kunai, an eBPF-based Linux threat-hunting agent that records process, file and network events.",
       "extensions": [
         ".yml",
-        ".yaml"
+        ".yaml",
+        ".kun"
       ],
       "official_url": "https://why.kunai.rocks/",
       "docs_url": "https://github.com/kunai-project/kunai",
@@ -213,7 +219,10 @@
       "icon": "fa-binoculars",
       "logo": "plum.png",
       "description": "Queries (\"antibodies\") matched against Plum Island's own Internet-scan index to spot exposed or compromised services.",
-      "extensions": [],
+      "extensions": [
+        ".yml",
+        ".yaml"
+      ],
       "official_url": "https://github.com/D4-project/Plum-Antibodies",
       "docs_url": "https://github.com/D4-project/Plum-Island",
       "color": "#7B1FA2"

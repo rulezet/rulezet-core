@@ -230,6 +230,10 @@
         if_matched_group:  { forward: 'requires (if_matched_group)', reverse: 'used by (if_matched_group)' },
         rule_ref:          { forward: 'uses (rule composition)',  reverse: 'used by (rule composition)' },
         yara_condition_ref: { forward: 'needs (YARA condition)',  reverse: 'needed by (YARA condition)' },
+        flowbits:           { forward: 'waits for (flowbits)',    reverse: 'sets a bit for (flowbits)' },
+        xbits:              { forward: 'waits for (xbits)',       reverse: 'sets a bit for (xbits)' },
+        hostbits:           { forward: 'waits for (hostbits)',    reverse: 'sets a bit for (hostbits)' },
+        sigma_filter:       { forward: 'filters (Sigma filter)',  reverse: 'filtered by (Sigma filter)' },
         sigma_related:      { forward: 'related (Sigma related:)', reverse: 'named as related by (Sigma)' },
         sigma_correlation:  { forward: 'combines (Sigma correlation)', reverse: 'combined by (Sigma correlation)' },
     };

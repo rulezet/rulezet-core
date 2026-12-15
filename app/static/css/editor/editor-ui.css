@@ -180,3 +180,6 @@ a.ed-dep:hover { border-color: #0d6efd; color: #0d6efd; }
 .ed-preview__group-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-weight: 700; font-size: .82rem; background: var(--light-bg-color); }
 .ed-preview__row--sub .ed-preview__label { padding-left: 14px; font-weight: 500; }
 .ed-preview__row--sub .ed-preview__label::before { content: '└ '; color: var(--border-color); }
+
+/* the editor's skeleton: v2 interface only */
+.ed-skel { display: none; }

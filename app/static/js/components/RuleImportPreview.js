@@ -5,7 +5,7 @@
  *   preview   Object (required) — preview_rule() from rule_portable.py:
  *             { fields: [{key, label, value}], valid, error,
  *               existing: {kind, id, title} | null,
- *               tags: [{name, found}], attacks: [{id, found}] }
+ *               tags: [{name, found}] (left out: no Tags cell), attacks: [{id, found}] }
  *   compact   Boolean — hide the content viewer and the empty fields (bundle modal)
  *
  * Used by the "From JSON" tab of the create-rule page and the bundle JSON import modal.
@@ -69,7 +69,7 @@ export default {
                     [[ display(f.value) || 'empty — default value' ]]
                 </div>
             </div>
-            <div class="rip-cell rip-cell--wide">
+            <div v-if="preview.tags" class="rip-cell rip-cell--wide">
                 <div class="rip-label">Tags</div>
                 <div class="rip-value">
                     <span v-if="!preview.tags.length" class="rip-value--empty">none</span>
@@ -79,7 +79,7 @@ export default {
                     </span>
                 </div>
             </div>
-            <div class="rip-cell rip-cell--wide">
+            <div v-if="!compact || preview.attacks.length || preview.tags" class="rip-cell rip-cell--wide">
                 <div class="rip-label">ATT&amp;CK techniques</div>
                 <div class="rip-value">
                     <span v-if="!preview.attacks.length" class="rip-value--empty">none</span>

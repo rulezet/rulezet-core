@@ -1,7 +1,7 @@
 {
   "label": "Format detection of a pasted rule",
   "category": "Rules",
-  "description": "How Rulezet picks the format of a rule pasted on the create page (it tries every format's validator). prefer = formats chosen first when several accept the same text (Sagan's validator also accepts Suricata rules, so Suricata wins). fallback = lax validators that accept almost any text: they only count when no other format accepts it, and the format is then shown as a guess the user must confirm. shapes = when no validator accepts the text (a broken rule), the format whose pattern (regex, multiline, case-insensitive) matches it is used, so its validator can say what is wrong.",
+  "description": "How Rulezet picks the format of a rule pasted on the create page (it tries every format's validator). prefer = formats chosen first when several accept the same text (Sagan's validator also accepts Suricata rules, so Suricata wins). fallback = lax validators that accept almost any text: they only count when no other format accepts it, and the format is then shown as a guess the user must confirm. shapes = when no validator accepts the text (a broken rule), the format whose pattern (regex, multiline, case-insensitive) matches it is used, so its validator can say what is wrong. max_rules = how many rules of one paste are read and created together (create page).",
   "public": false,
   "value": {
     "prefer": [
@@ -12,6 +12,7 @@
       "kql"
     ],
     "max_chars": 500000,
+    "max_rules": 50,
     "shapes": {
       "yara": "^\\s*(?:(?:private|global)\\s+)*rule\\s+\\w+[^{]*\\{",
       "sigma": "^(title|logsource|detection)\\s*:[\\s\\S]*^(logsource|detection)\\s*:",

@@ -1,0 +1,8 @@
+/* Skeleton blocks of the v2 pages: grey shapes where the content will be, breathing softly.
+     <span class="v2-sk" style="--w:40%;--h:14px"></span>    --w width, --h height, --r radius
+   Page skeleton: a .v2-sk-page just before the Vue container (v-cloak); it leaves when Vue is there. */
+.v2-sk { display: block; width: var(--w, 100%); height: var(--h, 14px); border-radius: var(--r, 6px); background: rgba(127, 140, 160, .17); animation: v2-sk 1.4s ease-in-out infinite; }
+@keyframes v2-sk { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .v2-sk { animation: none; } }
+.v2-sk-page:has(+ [v-cloak]) { display: block; }
+.v2-sk-page:not(:has(+ [v-cloak])) { display: none; }

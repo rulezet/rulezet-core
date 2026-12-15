@@ -1,0 +1,49 @@
+/* PastedRules (js/rule/create/PastedRules.js): the rules of one paste, in a V2Window */
+.pr-bar { height: 6px; margin-bottom: 1rem; overflow: hidden; border-radius: 3px; background: var(--light-bg-color); }
+.pr-bar span { display: block; height: 100%; border-radius: 3px; background: #1d4ed8; transition: width .3s; }
+.pr-list { margin: 0; padding: 0; border: 1px solid var(--border-color); border-radius: 12px; list-style: none; }
+.pr-row { display: flex; align-items: flex-start; gap: .85rem; padding: .8rem 1rem; }
+.pr-row + .pr-row { border-top: 1px solid var(--border-color); }
+.pr-row > .form-check-input { flex: none; margin-top: .3rem; border-color: var(--subtle-text-color); }
+.pr-row > .form-check-input:checked { border-color: #1d4ed8; background-color: #1d4ed8; }
+.pr-body { flex: 1; min-width: 0; }
+.pr-line { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .7rem; }
+.pr-title { flex: 1 1 220px; min-width: 0; font: 700 .95rem/1.4 'Space Mono', ui-monospace, monospace; color: var(--c-title, #1f6feb); text-decoration: none; word-break: break-word; }
+a.pr-title:hover { text-decoration: underline; }
+.pr-title-in { flex: 1 1 220px; }
+.pr-title-in.is-todo { border-color: #d97706; }
+.pr-see { padding: 0; border: 0; background: none; color: #1d4ed8; font-size: .8rem; font-weight: 600; }
+.pr-see:hover { text-decoration: underline; }
+.pr-why { margin: .3rem 0 0; font-size: .84rem; color: var(--subtle-text-color); }
+.pr-row.is-bad .pr-why { color: #b91c1c; }
+.pr-why--mono { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; word-break: break-word; }
+.pr-uses { margin: .3rem 0 0; font-size: .84rem; color: var(--subtle-text-color); word-break: break-word; }
+.pr-uses i { margin-right: .4rem; font-size: .75rem; }
+.pr-uses b { font-weight: 600; color: var(--text-color); }
+.pr-uses .is-missing { color: #b45309; }
+.pr-state { flex: 0 0 18px; margin-top: .15rem; color: var(--subtle-text-color); text-align: center; }
+.pr-row.is-created .pr-state { color: #15803d; } .pr-row.is-bad .pr-state { color: #b91c1c; }
+.pr-note { margin: .8rem 0; font-size: .84rem; color: var(--subtle-text-color); }
+.pr-main:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(29, 78, 216, .25); }
+html[data-bs-theme="dark"] .pr-see { color: #79b8ff; }
+html[data-bs-theme="dark"] .pr-row.is-bad .pr-why, html[data-bs-theme="dark"] .pr-row.is-bad .pr-state { color: #f87171; }
+html[data-bs-theme="dark"] .pr-row.is-created .pr-state { color: #4ade80; }
+html[data-bs-theme="dark"] .pr-uses .is-missing { color: #fbbf24; }
+.pr-code { margin-top: .6rem; }
+.pr-fix { margin-top: .5rem; }
+/* tabs: which rules are shown */
+.pr-tabs { display: flex; gap: 1.3rem; margin-bottom: .9rem; overflow-x: auto; border-bottom: 1px solid var(--border-color); scrollbar-width: none; }
+.pr-tabs button { display: inline-flex; align-items: center; gap: .4rem; margin-bottom: -1px; padding: .3rem 0 .55rem; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--subtle-text-color); font-size: .88rem; font-weight: 600; white-space: nowrap; }
+.pr-tabs button span { font: 700 .75rem 'Space Mono', ui-monospace, monospace; }
+.pr-tabs button:hover { color: var(--text-color); }
+.pr-tabs button.is-on { border-bottom-color: #1d4ed8; color: var(--text-color); }
+.pr-tabs button.is-on span { color: #1d4ed8; }
+.v2-actions + .pr-list { margin-top: .8rem; }
+/* the whole row selects */
+.pr-row.can-pick { cursor: pointer; transition: background .12s; }
+.pr-row.can-pick:hover { background: rgba(29, 78, 216, .03); }
+.pr-row.is-picked, .pr-row.is-picked:hover { background: rgba(29, 78, 216, .06); }
+.pr-row:first-child { border-radius: 12px 12px 0 0; } .pr-row:last-child { border-radius: 0 0 12px 12px; } .pr-row:only-child { border-radius: 12px; }
+.pr-row .pr-code { cursor: auto; }
+html[data-bs-theme="dark"] .pr-row.is-picked { background: rgba(121, 184, 255, .1); }
+html[data-bs-theme="dark"] .pr-tabs button.is-on { border-bottom-color: #79b8ff; } html[data-bs-theme="dark"] .pr-tabs button.is-on span { color: #79b8ff; }

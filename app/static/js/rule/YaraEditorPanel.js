@@ -115,6 +115,7 @@ export default {
         csrfToken: { type: String, default: '' },
         tests:     { type: Boolean, default: false },
         author:    { type: String, default: '' },
+        seed:      { type: Object, default: null },      // { text }: rules brought by the page (a paste to fix), put after what is there
     },
     setup(props) {
         const conf = FORMATS[props.format] || FORMATS.yara
@@ -283,6 +284,7 @@ export default {
                 editor.on('annotationsCleared', refresh)
                 // an empty document: the Fields panel (open) builds the rule as the fields are filled
                 refresh()
+                plant(props.seed)
             } catch (e) {
                 loadError.value = `The editor could not start: ${e.message || e}`
             } finally {
@@ -290,6 +292,18 @@ export default {
             }
         }
 
+        // rules brought by the page: not locked as a paste would be (they are here to be corrected)
+        function plant(seed) {
+            if (!editor || !seed || !seed.text) return
+            const before = editor.getValue().trim()
+            if (before.includes(seed.text.trim())) return
+            const between = fmt === 'sigma' ? '\n---\n' : '\n\n'
+            editor.setValue(before ? before + between + seed.text : seed.text)
+            editor.goTo({ line: before ? (before + between).split('\n').length : 1 })
+            editor.focus()
+            refresh()
+        }
+        watch(() => props.seed, plant)
         watch(() => props.active, (on) => { if (on) load() })
         onMounted(() => { if (props.active) load() })
         onBeforeUnmount(() => { clearTimeout(pollTimer); if (editor) editor.destroy() })
@@ -316,7 +330,9 @@ export default {
         </div>
 
         <div v-if="loadError" class="ed-note ed-note--danger"><i class="fas fa-circle-exclamation"></i><span>[[ loadError ]]</span></div>
-        <div v-if="loading" class="ed-note ed-note--info"><i class="fas fa-spinner fa-spin"></i><span>Loading the editor…</span></div>
+        <div v-if="loading" class="ed-note ed-note--info ed-loading-note"><i class="fas fa-spinner fa-spin"></i><span>Loading the editor…</span></div>
+        <!-- v2 interface only (css/v2/rule/create_rule.css shows it instead of the line above) -->
+        <div v-if="loading" class="ed-skel" aria-hidden="true"><span class="v2-sk" style="--h:66px;--r:10px 10px 0 0"></span><span class="v2-sk" style="--h:520px;--r:0 0 10px 10px;margin-top:2px"></span></div>
         <div ref="host" style="min-height: 75vh;"></div>
 
         <div class="ed-actionbar">

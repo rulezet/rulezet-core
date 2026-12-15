@@ -1,0 +1,8 @@
+/* AcceptedFiles (components/AcceptedFiles.js): formats and their file extensions */
+.af { font-size: .84rem; color: var(--text-color); text-align: left; }
+.af ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .45rem 1.2rem; margin: 0 0 .8rem; padding: 0; list-style: none; }
+.af li { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.af li img, .af li > i { flex: 0 0 18px; width: 18px; height: 18px; object-fit: contain; text-align: center; line-height: 18px; color: var(--subtle-text-color); }
+.af li b { font-weight: 600; }
+.af li span { font: .8rem ui-monospace, Menlo, monospace; color: var(--subtle-text-color); }
+.af p { margin: 0; font-size: .82rem; color: var(--subtle-text-color); }

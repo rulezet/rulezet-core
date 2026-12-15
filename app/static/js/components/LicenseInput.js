@@ -32,15 +32,13 @@ function fetchLicenses() {
     if (_licenseCache) return Promise.resolve(_licenseCache);
     if (_licenseFetchPromise) return _licenseFetchPromise;
     _licenseFetchPromise = fetch('/rule/get_license')
-        .then(r => r.ok ? r.json() : { licenses: [] })
+        .then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
         .then(data => {
             _licenseCache = Array.isArray(data.licenses) ? data.licenses : [];
             return _licenseCache;
         })
-        .catch(() => {
-            _licenseCache = [];
-            return _licenseCache;
-        });
+        // not remembered (a restart of the server, a lost connection): the next opening asks again
+        .catch(() => { _licenseFetchPromise = null; return null; });
     return _licenseFetchPromise;
 }
 
@@ -62,16 +60,29 @@ const LicenseInput = defineComponent({
         const listEl         = ref(null);
         const licenses       = ref([]);
         const isLoading      = ref(false);
+        const failed         = ref(false);
         const isDropdownOpen = ref(false);
         const searchQuery    = ref('');
 
         const filtered = computed(() => rankMatches(licenses.value, searchQuery.value));
 
+        // In a window (V2Window) the list floats over everything, fixed to the field: it neither moves the
+        // window's content nor is cut by it. Above the field when there is no room below.
+        const floating = ref(null);
+        function place() {
+            const win = rootEl.value && rootEl.value.closest('.v2w');
+            if (!win || !isDropdownOpen.value) { floating.value = null; return; }
+            const field = (rootEl.value.querySelector('.license-input__group') || rootEl.value).getBoundingClientRect();
+            const below = window.innerHeight - field.bottom - 16, above = field.top - 16, up = below < 200 && above > below;
+            floating.value = { position: 'fixed', left: field.left + 'px', right: 'auto', width: field.width + 'px', maxHeight: Math.min(320, up ? above : below) + 'px',
+                               ...(up ? { top: 'auto', bottom: (window.innerHeight - field.top + 4) + 'px' } : { top: (field.bottom + 4) + 'px' }) };
+        }
         function open() {
+            nextTick(place);
             isDropdownOpen.value = true;
             if (!licenses.value.length && !isLoading.value) {
                 isLoading.value = true;
-                fetchLicenses().then(list => { licenses.value = list; isLoading.value = false; });
+                fetchLicenses().then(list => { failed.value = !list; licenses.value = list || []; isLoading.value = false; });
             }
         }
         function close() { isDropdownOpen.value = false; }
@@ -102,6 +113,8 @@ const LicenseInput = defineComponent({
         });
         let tabbing = false;
         function onInputKeydown(e) {
+            // Escape closes the list only, not the window around it
+            if (e.key === 'Escape' && isDropdownOpen.value) e.stopPropagation();
             if (!isDropdownOpen.value && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { open(); return; }
             tabbing = e.key === 'Tab' && !e.shiftKey;
             if (tabbing && isDropdownOpen.value && filtered.value.length && searchQuery.value.trim()) e.preventDefault();
@@ -130,11 +143,19 @@ const LicenseInput = defineComponent({
         const onDocDown = (e) => {
             if (rootEl.value && !rootEl.value.contains(e.target)) close();
         };
-        onMounted(() => document.addEventListener('mousedown', onDocDown));
-        onBeforeUnmount(() => document.removeEventListener('mousedown', onDocDown));
+        onMounted(() => {
+            document.addEventListener('mousedown', onDocDown);
+            window.addEventListener('resize', place);
+            window.addEventListener('scroll', place, true);
+        });
+        onBeforeUnmount(() => {
+            document.removeEventListener('mousedown', onDocDown);
+            window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', place, true);
+        });
 
         return {
-            rootEl, inputEl, chipEl, listEl, licenses, isLoading, isDropdownOpen, searchQuery,
+            rootEl, inputEl, chipEl, listEl, licenses, isLoading, failed, floating, isDropdownOpen, searchQuery,
             filtered, open, close, select, clear, reopen, active: keys.active,
             onInputKeydown, onChipKeydown, onFocusOut,
         };
@@ -171,7 +192,7 @@ const LicenseInput = defineComponent({
         </div>
     </div>
 
-    <div v-if="isDropdownOpen" @click.stop @mousedown.prevent class="license-input__dropdown shadow-lg" ref="listEl" role="listbox">
+    <div v-if="isDropdownOpen" @click.stop @mousedown.prevent class="license-input__dropdown shadow-lg" :style="floating" ref="listEl" role="listbox">
         <div v-for="(item, i) in filtered" :key="item" class="license-input__option" role="option"
              :data-cb-index="i" :aria-selected="i === active ? 'true' : 'false'"
              :class="{ 'license-input__option--active': item === modelValue, 'license-input__option--hl': i === active }"
@@ -182,7 +203,7 @@ const LicenseInput = defineComponent({
             <i v-if="item === modelValue" class="fas fa-check-circle ms-auto text-primary"></i>
         </div>
         <div v-if="!isLoading && filtered.length === 0" class="license-input__empty">
-            No license matches “[[ searchQuery ]]”.
+            [[ failed ? 'The licenses could not be loaded. Close the list and open it again.' : 'No license matches “' + searchQuery + '”.' ]]
         </div>
     </div>
 </div>

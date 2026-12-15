@@ -1,0 +1,5 @@
+/* TypingDemo (components/TypingDemo.js): an example being typed */
+.tdemo { margin: 0; overflow: hidden; border: 0; background: none; color: var(--subtle-text-color); font: .82rem/1.6 ui-monospace, Menlo, monospace; white-space: pre; opacity: .75; }
+.tdemo-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 1px; vertical-align: text-bottom; background: #1d4ed8; animation: tdemo-blink 1s steps(1) infinite; }
+html[data-bs-theme="dark"] .tdemo-caret { background: #79b8ff; }
+@keyframes tdemo-blink { 50% { opacity: 0; } }

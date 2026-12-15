@@ -20,6 +20,11 @@ from flask_login import current_user
 
 sessions = list()
 
+
+def _names_a_missing_rule(errors) -> bool:
+    """A validator's error that another rule of the same import may solve."""
+    return any('undefined identifier' in str(e) or 'is not in the document nor in Rulezet' in str(e) for e in errors or [])
+
 class Session_class:
     def __init__(self, repo_dir, user: User, info) -> None:
         self.uuid = str(uuid4())
@@ -41,6 +46,9 @@ class Session_class:
         self._finalized    = False
         self._save_done    = Event()  # set once save_info() has completed
         self._workers_done = 0        # how many worker threads have exited
+        self.deferred      = []       # rules naming another one not imported yet (see _finish_waiting)
+        self._to_link      = []       # ids of the created rules that may use each other
+        self._finishing    = False
         # Bad rules saved before this import started (see _drop_stale_bad_rules)
         self._bad_rule_id_floor = None
         # Keep the clone cache (Manage Git → Clear cache) from being emptied
@@ -292,7 +300,7 @@ class Session_class:
         # Only treat an empty queue as "nothing left to do" once scanning has
         # actually populated it — during 'preparing'/'scanning' the queue is
         # empty simply because it hasn't been filled yet.
-        if self.phase == 'importing' and self.jobs.empty():
+        if self.phase == 'importing' and self.jobs.empty() and not self.deferred and not self._finishing:
             self.stop()
 
         total = self.total
@@ -361,90 +369,13 @@ class Session_class:
         while not self.jobs.empty():
             try:
                 work = self.jobs.get(timeout=1)
-                rel_path = work[1]      # Path relative to the repo root
-                rule_instance = work[2]
-                raw_text = work[3]
-
-                clean_text = raw_text.strip()
-                # Skip only comment-only text — a rule file that merely OPENS
-                # with a comment header (e.g. a YAML banner before a Sigma
-                # rule) must still be validated, not silently dropped.
-                if not clean_text or all(
-                    line.lstrip().startswith('#')
-                    for line in clean_text.splitlines() if line.strip()
-                ):
-                    self.jobs.task_done()
-                    continue
-
-                # ENRICHMENT: Adding the filepath to the info dictionary
-                # This allows the metadata parser to see the 'github_path'
-                enriched_info = {**self.info, "github_path": rel_path}
-
-                validation = rule_instance.validate(clean_text)
-                metadata = rule_instance.parse_metadata(clean_text, enriched_info, validation)
-                # add to metadata the enriched info (github_path, branch) —
-                # same pattern for both: no format parser needs to know
-                # about these, they're stamped on after parse_metadata()
-                # returns so every format gets them uniformly.
-                metadata["github_path"] = rel_path
-                metadata["branch"] = self.info.get("branch")
-                rule_name = metadata.get("title") or os.path.basename(rel_path)
-                with loc_app.app_context():
-                    local_user = db.session.merge(user)
-
-                    if validation.ok:
-                        # metadata now contains 'github_path' for RuleModel.add_rule_core.
-                        # record_activity=False — a single aggregate entry is logged for
-                        # the whole import in save_info() instead of one per rule.
-                        success, msg = RuleModel.add_rule_core(metadata, local_user, record_activity=False)
-                        if success:
-                            self.imported += 1
-                            self.count_per_format[rule_instance.format]["imported"] += 1
-                            self._log_event("imported", rule_name, rule_instance.format)
-                            try:
-                                self._resolve_relations(rule_instance, clean_text, metadata, success)
-                            except Exception:
-                                pass  # never let a relation-extraction bug fail the import itself
-                        else:
-                            self.skipped += 1
-                            self.count_per_format[rule_instance.format]["skipped"] += 1
-                            self._log_event("skipped", rule_name, rule_instance.format)
-                    else:
-                        dep_status, dep_new_rule = ('no_match', None)
-                        if rule_instance.format == 'yara':
-                            from app.features.rule.rule_format.available_format.yara_format import try_resolve_yara_missing_dependency
-                            dep_status, dep_new_rule = try_resolve_yara_missing_dependency(
-                                rule_instance, clean_text, metadata, validation, local_user,
-                                source_repo_url=self.info.get('repo_url'), github_path=rel_path,
-                            )
-
-                        if dep_status == 'created':
-                            self.imported += 1
-                            self.count_per_format[rule_instance.format]["imported"] += 1
-                            self._log_event("imported", rule_name, rule_instance.format)
-                            try:
-                                self._resolve_relations(rule_instance, clean_text, metadata, dep_new_rule)
-                            except Exception:
-                                pass
-                        elif dep_status == 'skipped':
-                            self.skipped += 1
-                            self.count_per_format[rule_instance.format]["skipped"] += 1
-                            self._log_event("skipped", rule_name, rule_instance.format)
-                        else:
-                            BadRuleModel.save_invalid_rule(
-                                form_dict=metadata,
-                                to_string=clean_text,
-                                rule_type=rule_instance.format,
-                                error=validation.errors,
-                                user=local_user
-                            )
-                            self.bad_rules += 1
-                            self.count_per_format[rule_instance.format]["bad_rule"] += 1
-                            self._log_event("bad", rule_name, rule_instance.format)
-
-                self.jobs.task_done()
             except Exception:
-                self.jobs.task_done()
+                continue                             # another worker took the last one
+            try:
+                self._process_one(work, loc_app, user)
+            except Exception as e:
+                self._lost(work, e, loc_app)
+            self.jobs.task_done()
 
         # Detect whether this is the last worker to exit.
         # If so, finalize the session right here — we already have an app context
@@ -452,7 +383,12 @@ class Session_class:
         with self._stop_lock:
             self._workers_done += 1
             is_last = (self._workers_done >= self.thread_count and not self._finalized)
-            if is_last:
+            self._finishing = is_last
+
+        if is_last:
+            self._finish_waiting(loc_app, user)
+            with self._stop_lock:
+                is_last = not self._finalized
                 self._finalized = True
                 self.phase = 'done'
 
@@ -470,6 +406,140 @@ class Session_class:
 
         return True
     
+    def _finish_waiting(self, loc_app, user):
+        """The rules that named a rule not imported yet, again now that the others are there (several times: one
+        may wait for another one that waits too). Still not found: bad rules, as usual. Then the links."""
+        while self.deferred:
+            waiting, self.deferred = self.deferred, []
+            for work in waiting:
+                try:
+                    self._process_one(work, loc_app, user)
+                except Exception as e:
+                    self._lost(work, e, loc_app)
+            if len(self.deferred) >= len(waiting):   # nothing moved
+                waiting, self.deferred = self.deferred, []
+                for work in waiting:
+                    try:
+                        self._process_one(work, loc_app, user, last_try=True)
+                    except Exception as e:
+                        self._lost(work, e, loc_app)
+        try:
+            with loc_app.app_context():
+                from app.features.rule.rule_paste_core import link_imported
+                link_imported(self._to_link, uploaded=(self.info or {}).get('origin') == 'zip_upload')
+        except Exception:
+            pass                                     # links are a plus, never a failed import
+
+    def _keep_for_links(self, rule):
+        fmt = (rule.format or '').lower()
+        text = rule.to_string or ''
+        uploaded = (self.info or {}).get('origin') == 'zip_upload'
+        # YARA, and Kunai / Wazuh of a repository, are linked one by one (add_rule_core, _resolve_relations)
+        if (uploaded and fmt in ('sigma', 'kunai', 'wazuh', 'suricata', 'sagan')) or (fmt == 'sigma' and 'correlation:' in text):
+            with self._stop_lock:
+                self._to_link.append(rule.id)
+
+    def _lost(self, work, error, loc_app):
+        """A rule must never vanish from an import without a word: counted and shown as bad, and logged."""
+        self.bad_rules += 1
+        try:
+            fmt = work[2].format
+            self.count_per_format[fmt]["bad_rule"] += 1
+            self._log_event("bad", os.path.basename(work[1]), fmt)
+            loc_app.logger.error("import: rule of %s lost: %s", work[1], error)
+        except Exception:
+            pass
+
+    def _process_one(self, work, loc_app, user, last_try=False):
+        rel_path = work[1]      # Path relative to the repo root
+        rule_instance = work[2]
+        raw_text = work[3]
+
+        clean_text = raw_text.strip()
+        # Skip only comment-only text — a rule file that merely OPENS
+        # with a comment header (e.g. a YAML banner before a Sigma
+        # rule) must still be validated, not silently dropped.
+        if not clean_text or all(
+            line.lstrip().startswith('#')
+            for line in clean_text.splitlines() if line.strip()
+        ):
+            return
+
+        # ENRICHMENT: Adding the filepath to the info dictionary
+        # This allows the metadata parser to see the 'github_path'
+        enriched_info = {**self.info, "github_path": rel_path}
+
+        # in the app context: a rule that names another one (YARA condition, Sigma correlation) is checked with
+        # it, which is read in the database
+        with loc_app.app_context():
+            validation = rule_instance.validate(clean_text, source=self.info.get('repo_url'), github_path=rel_path,
+                                                owner_ids=(self.user_id,))
+            if not validation.ok and not last_try and _names_a_missing_rule(validation.errors):
+                with self._stop_lock:
+                    self.deferred.append(work)       # maybe further on in this same import: again at the end
+                return
+        metadata = rule_instance.parse_metadata(clean_text, enriched_info, validation)
+        # add to metadata the enriched info (github_path, branch) —
+        # same pattern for both: no format parser needs to know
+        # about these, they're stamped on after parse_metadata()
+        # returns so every format gets them uniformly.
+        metadata["github_path"] = rel_path
+        metadata["branch"] = self.info.get("branch")
+        rule_name = metadata.get("title") or os.path.basename(rel_path)
+        with loc_app.app_context():
+            local_user = db.session.merge(user)
+
+            if validation.ok:
+                # metadata now contains 'github_path' for RuleModel.add_rule_core.
+                # record_activity=False — a single aggregate entry is logged for
+                # the whole import in save_info() instead of one per rule.
+                success, msg = RuleModel.add_rule_core(metadata, local_user, record_activity=False)
+                if success:
+                    self._keep_for_links(success)
+                    self.imported += 1
+                    self.count_per_format[rule_instance.format]["imported"] += 1
+                    self._log_event("imported", rule_name, rule_instance.format)
+                    try:
+                        self._resolve_relations(rule_instance, clean_text, metadata, success)
+                    except Exception:
+                        pass  # never let a relation-extraction bug fail the import itself
+                else:
+                    self.skipped += 1
+                    self.count_per_format[rule_instance.format]["skipped"] += 1
+                    self._log_event("skipped", rule_name, rule_instance.format)
+            else:
+                dep_status, dep_new_rule = ('no_match', None)
+                if rule_instance.format == 'yara':
+                    from app.features.rule.rule_format.available_format.yara_format import try_resolve_yara_missing_dependency
+                    dep_status, dep_new_rule = try_resolve_yara_missing_dependency(
+                        rule_instance, clean_text, metadata, validation, local_user,
+                        source_repo_url=self.info.get('repo_url'), github_path=rel_path,
+                    )
+
+                if dep_status == 'created':
+                    self.imported += 1
+                    self.count_per_format[rule_instance.format]["imported"] += 1
+                    self._log_event("imported", rule_name, rule_instance.format)
+                    try:
+                        self._resolve_relations(rule_instance, clean_text, metadata, dep_new_rule)
+                    except Exception:
+                        pass
+                elif dep_status == 'skipped':
+                    self.skipped += 1
+                    self.count_per_format[rule_instance.format]["skipped"] += 1
+                    self._log_event("skipped", rule_name, rule_instance.format)
+                else:
+                    BadRuleModel.save_invalid_rule(
+                        form_dict=metadata,
+                        to_string=clean_text,
+                        rule_type=rule_instance.format,
+                        error=validation.errors,
+                        user=local_user
+                    )
+                    self.bad_rules += 1
+                    self.count_per_format[rule_instance.format]["bad_rule"] += 1
+                    self._log_event("bad", rule_name, rule_instance.format)
+
     def _resolve_relations(self, rule_instance, raw_text, metadata, new_rule):
         """Thin wrapper around the shared resolve_and_link_relations() —
         see that function's docstring for what it actually does. This

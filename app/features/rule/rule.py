@@ -4457,7 +4457,7 @@ def delete_format_rule():
 def analyze_rule_content():
     """Read a pasted rule without saving it: format (detected unless given), validity + errors,
     metadata found in its text, existing copy — the create page fills its form from this
-    (rule_analyze_core.py). Body JSON: {content, format?, original_uuid?, title?} — the last two from the form, for the duplicate check before creating."""
+    (rule_analyze_core.py). Body JSON: {content, format?, original_uuid?, title?, description?, several?} — title / uuid / description from the form, for the duplicate check before creating."""
     from app.features.rule.rule_analyze_core import analyze
     data = request.get_json(silent=True) or {}
     content = data.get("content")
@@ -4466,7 +4466,58 @@ def analyze_rule_content():
     fmt = data.get("format") if isinstance(data.get("format"), str) else None
     uuid_ = data.get("original_uuid") if isinstance(data.get("original_uuid"), str) else None
     title = data.get("title") if isinstance(data.get("title"), str) else None
-    return jsonify(analyze(content, fmt, current_user, original_uuid=uuid_, title=title))
+    description = data.get("description") if isinstance(data.get("description"), str) else None
+    if data.get("several") is True and not fmt:          # the starting page: a paste may hold many rules
+        from app.features.rule.rule_paste_core import analyze_paste
+        many = analyze_paste(content, current_user)
+        if many:
+            return jsonify(many)
+    return jsonify(analyze(content, fmt, current_user, original_uuid=uuid_, title=title, description=description))
+
+
+@rule_blueprint.route("/create_pasted", methods=['POST'])
+@login_required
+def create_pasted_rules():
+    """Create rules of a paste (rule_paste_core): {rules: [{content, format, title?, license?}]}, in the
+    order given — the page sends them a few at a time to show the progress. One answer per rule."""
+    from app.features.rule.rule_paste_core import create_pasted, max_rules
+    entries = (request.get_json(silent=True) or {}).get("rules")
+    if not isinstance(entries, list) or not entries or not all(isinstance(e, dict) for e in entries):
+        return jsonify({"message": "No rule to create."}), 400
+    if len(entries) > max_rules():
+        return jsonify({"message": f"At most {max_rules()} rules at once."}), 400
+    results = []
+    for entry in entries:
+        try:
+            results.append(create_pasted(entry, current_user))
+        except Exception as e:
+            db.session.rollback()
+            current_app.logger.exception(f"create_pasted failed: {e}")
+            results.append({"status": "error", "title": str(entry.get("title") or "")[:200], "message": "It could not be created."})
+    if any(r["status"] == "created" for r in results):
+        profile = AccountModel.get_or_create_gamification_profile(current_user.id)
+        if profile:
+            AccountModel.update_rules_owned_gamification(profile.id, current_user.id)
+    return jsonify({"results": results})
+
+
+@rule_blueprint.route("/keep_invalid", methods=['POST'])
+@login_required
+def keep_invalid_rules():
+    """Put rules of a paste that have an error aside in the user's Invalid rules: {rules: [{content, format, title?}]}."""
+    from app.features.rule.rule_paste_core import keep_invalid, max_rules
+    entries = (request.get_json(silent=True) or {}).get("rules")
+    if not isinstance(entries, list) or not entries or len(entries) > max_rules() or not all(isinstance(e, dict) for e in entries):
+        return jsonify({"message": f"Between 1 and {max_rules()} rules at once."}), 400
+    results = []
+    for entry in entries:
+        try:
+            results.append(keep_invalid(entry, current_user))
+        except Exception as e:
+            db.session.rollback()
+            current_app.logger.exception(f"keep_invalid failed: {e}")
+            results.append({"status": "error", "message": "It could not be kept."})
+    return jsonify({"results": results})
 
 
 @rule_blueprint.route("/same_title", methods=['GET'])
@@ -4602,7 +4653,14 @@ def preview_rule_from_json():
     rule_dict, error = normalize_rule_json(parsed)
     if error:
         return jsonify({"success": False, "message": error}), 400
-    return jsonify({"success": True, "preview": preview_rule(rule_dict)})
+    preview = preview_rule(rule_dict)
+    existing = preview.get('existing')
+    if existing and existing.get('kind') != 'trash':     # what this user may do with the copy (claim, edit)
+        from app.features.rule.rule_analyze_core import ownership
+        copy = RuleModel.get_rule(existing['id'])
+        if copy:
+            existing.update(ownership(copy, current_user))
+    return jsonify({"success": True, "preview": preview})
 
 
 @rule_blueprint.route("/get_github_branches", methods=['GET'])
@@ -4744,29 +4802,34 @@ def _save_single_rule_file(upload, dest_dir, force_format):
     reads it. (format to force or None, None), or (None, error answer). A format is only forced when the
     extension says nothing: the user's choice, else the one recognised in the content."""
     from app.features.rule.rule_analyze_core import detect, known_formats
-    from app.features.rule.rule_format.main_format import forced_format_claims
+    from app.features.rule.rule_format.format_catalog import get_format_info
     from werkzeug.utils import secure_filename
 
     def refuse(message, **more):
         return None, ({"message": message, "toast_class": "danger-subtle", **more}, 400)
 
-    name = secure_filename(upload.filename or '')
-    if not name or not forced_format_claims(name):
-        return refuse("This is not a rule file: choose a rule file or a .zip.")
+    stem, ext = os.path.splitext(secure_filename(upload.filename or ''))
+    ext = ext.lower()                    # RULE.YAR is a .yar
+    name = stem + ext
+    formats = known_formats()
+    claimed = any(f.get_rule_files(name) for f in formats.values())
+    # only the extensions of the rule formats (setting formats.catalog), whatever the content says
+    listed = {e.lower() for f in formats for e in get_format_info(f).get('extensions') or []}
+    if not stem or not (claimed or ext in listed):
+        return refuse(f"{ext} files are not accepted." if ext else "A file without extension is not accepted.", not_a_rule=True)
     data = upload.read(_SINGLE_FILE_MAX + 1)
     if len(data) > _SINGLE_FILE_MAX:
         return refuse("This file is too big (20 MB max): put the rules in a .zip.")
     if not data.strip():
         return refuse("This file is empty.")
     if b'\0' in data:
-        return refuse("This is not a text file: choose a rule file or a .zip.")
-    formats = known_formats()
-    if any(f.get_rule_files(name) for f in formats.values()):
+        return refuse("This is not a text file.", not_a_rule=True)
+    if claimed:
         force_format = None
     elif not force_format:
         force_format = detect(data.decode('utf-8', errors='replace')[:500000], formats)[0]
         if not force_format:
-            return refuse("Rulezet cannot tell the format of this file: choose it, then start again.", need_format=True)
+            return refuse("Rulezet cannot tell the format of this file.", need_format=True)
     with open(os.path.join(dest_dir, name), 'wb') as f:
         f.write(data)
     return force_format, None

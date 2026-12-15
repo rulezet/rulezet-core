@@ -34,6 +34,10 @@ const RELATION_LABELS = {
     if_group:           'if_group',
     if_matched_group:   'if_matched_group',
     rule_ref:           'rule()',
+    flowbits:           'flowbits',
+    xbits:              'xbits',
+    hostbits:           'hostbits',
+    sigma_filter:       'Sigma filter',
 };
 
 export default {
