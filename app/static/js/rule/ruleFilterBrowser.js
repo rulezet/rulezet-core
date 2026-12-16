@@ -41,6 +41,7 @@ import { TACTIC_COLORS, TACTIC_ORDER } from '/static/js/attack/multiAttackFilter
 import { getTextColor, mapIcon } from '/static/js/tags/utils/galaxie.js'
 
 const SHOW = 200          // rows drawn per column, the rest says "N more — type to narrow"
+const PER_KIND = 6        // search from the first column: matches shown per filter (the filter opens on the rest)
 const TAG_PAGE = 60
 
 const titleCase = (s) => String(s || '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
@@ -231,6 +232,7 @@ export default {
             searching: false,
             tagSource: 'all',
             tick: 0,                 // re-render after an in-place change of a cached group
+            gq: '',                  // the search across the filters: the term, once typing stops (250 ms)
         }
     },
     computed: {
@@ -271,7 +273,12 @@ export default {
                 key: 'k:' + k.key, type: 'kind', kind: k, label: k.label, icon: k.icon, group: k.group,
                 open: k.key === this.kindKey, badge: this.countOf(k.key),
             })) })
-            if (!this.kind) { cols.push(kq && !kinds.length ? { key: 'hint', empty: true, rows: [] } : { key: 'hint', hint: true, rows: [] }); return cols }
+            if (!this.kind) {
+                // typed before choosing a filter: the values of every filter that match, by filter
+                if (kq.length >= 2) cols.push(this.gq.toLowerCase() === kq ? this.everywhereCol() : { key: 'everywhere', loading: true, rows: [] })
+                else cols.push(kq && !kinds.length ? { key: 'hint', empty: true, rows: [] } : { key: 'hint', hint: true, rows: [] })
+                return cols
+            }
             const k = this.kind
             if (k.type === 'range') { cols.push({ key: 'range', range: true, rows: [] }); return cols }
             if (this.entry && this.entry.loading && !this.data) { cols.push({ key: 'loading', loading: true, rows: [] }); return cols }
@@ -328,7 +335,7 @@ export default {
             return out
         },
         placeholder() {
-            if (!this.kind) return 'Search a filter…'
+            if (!this.kind) return 'Search the filters and their values: windows, mimikatz, T1059, CVE…'
             if (this.kind.type === 'range') return 'Quality score'
             return 'Search ' + this.kind.label.toLowerCase().replace(/…$/, '') + (this.group ? ' › ' + this.group.label : '') + '…'
         },
@@ -340,8 +347,15 @@ export default {
         sel: { deep: true, handler(v) { if (this.isOpen && this.single && this.changed) this.$emit('apply', JSON.parse(JSON.stringify(v))) } },
         term(v) {
             this.active = { col: this.columns.length - 1, i: 0 }
-            if (this.kind && this.kind.key === 'tags') this.searchTags(v.trim())
-            if (!this.kind) this.active = { col: 0, i: 0 }
+            const q = v.trim()
+            if ((this.kind && this.kind.key === 'tags') || (!this.kind && this.kinds.some(k => k.key === 'tags'))) this.searchTags(q)
+            clearTimeout(this._gqTimer)
+            this._gqTimer = setTimeout(() => { this.gq = q }, 250)
+            if (!this.kind) {
+                // every filter's list, loaded once (then kept) so the values can be searched together
+                if (q.length >= 2) for (const k of this.kinds) if (k.key !== 'tags') this.load(k)
+                this.active = { col: this.columns.length - 1, i: 0 }
+            }
         },
         kindKey() { this.results = null },
         // the column the cursor waits for got its rows: step into it (on the open one, else the first)
@@ -525,6 +539,39 @@ export default {
             this.$refs.input && this.$refs.input.focus()
         },
 
+        // ── search across the filters (nothing chosen yet) ──
+        // one section per filter with matching values: its name (opens the filter on the search) then its
+        // first matches, picked right here
+        everywhereCol() {
+            const q = this.gq, rows = []
+            let loading = false
+            for (const k of this.kinds) {
+                if (k.type === 'range') continue
+                let vals
+                if (k.key === 'tags') { vals = this.results || []; loading = loading || this.searching }
+                else {
+                    const e = this.cache[k.key], d = k.values ? { values: k.values } : e && e.data
+                    if (!d) { loading = loading || !!(e && e.loading); continue }
+                    vals = rankMatches(d.values || [], q, v => [v.label, v.value])
+                }
+                if (!vals.length) continue
+                rows.push({ key: 's:' + k.key, type: 'jump', k, label: k.label, icon: k.icon, count: vals.length, section: true })
+                for (const v of vals.slice(0, PER_KIND)) {
+                    this._looks[k.key + ':' + v.value] = { icon: v.icon, color: v.color, tag: v.tag, img: v.img }
+                    rows.push({ key: 'v:' + k.key + ':' + v.value, type: 'value', k, v, label: v.label, title: k.label + ': ' + (v.title || v.value),
+                        icon: v.icon, color: v.color, tag: v.tag, img: v.img, count: v.count, on: this.isOn(k, v.value) })
+                }
+                if (vals.length > PER_KIND) rows.push({ key: 'm:' + k.key, type: 'jump', k, label: 'All ' + fmt(vals.length) + ' in ' + k.label, icon: 'fa-solid fa-angles-right' })
+            }
+            return { key: 'everywhere', rows, loading: loading && !rows.length, searching: loading && rows.length > 0, empty: !loading && !rows.length }
+        },
+        // a filter opened on the search typed
+        jump(k) {
+            const t = this.term
+            this.openKind(k.key, false)
+            this.term = t
+        },
+
         // ── selection ──
         valueCol(key, values, loading) {
             const k = this.kind
@@ -606,7 +653,8 @@ export default {
             else if (row.type === 'source') this.setTagSource(row.s)
             else if (row.type === 'group') this.openGroup(row.g, false)
             else if (row.type === 'more') { this.loadMore(); return }
-            else if (row.type === 'value') this.pick(this.kind, row.v.value)
+            else if (row.type === 'value') this.pick(row.k || this.kind, row.v.value)
+            else if (row.type === 'jump') { this.jump(row.k); this.enterNext(1); return }
             this.active = { col: ci, i }
             this.$refs.input && this.$refs.input.focus()
         },
@@ -630,7 +678,7 @@ export default {
             const at = cols.indexOf(this.active.col)
             if (delta > 0) {
                 const row = this.currentRow()
-                if (row && (row.type === 'kind' || row.type === 'group' || row.type === 'source')) {
+                if (row && (row.type === 'kind' || row.type === 'group' || row.type === 'source' || row.type === 'jump')) {
                     const at = this.active.col
                     this.act(row, at)
                     this.enterNext(at + 1)
@@ -681,7 +729,7 @@ export default {
                     {
                         const row = this.currentRow()
                         if (!row) return
-                        const wasOpener = row.type === 'kind' || row.type === 'group' || row.type === 'source'
+                        const wasOpener = row.type === 'kind' || row.type === 'group' || row.type === 'source' || row.type === 'jump'
                         const at = this.active.col
                         this.act(row, at)
                         if (wasOpener) this.enterNext(at + 1)
@@ -732,9 +780,10 @@ export default {
                     <p>Pick a filter on the left — a source, a tag family, an ATT&amp;CK tactic, a CVE… —
                        and its values open right here. Tick as many as you need: they gather at the bottom
                        and apply together when you close the panel.</p>
-                    <div class="rfb-hint-col__keys"><kbd>↑</kbd> <kbd>↓</kbd> choose · <kbd>→</kbd> open · or just type a filter's name</div>
+                    <div class="rfb-hint-col__keys"><kbd>↑</kbd> <kbd>↓</kbd> choose · <kbd>→</kbd> open · or type what you look for: <em>windows</em> shows it in Platforms, Tags…</div>
                 </div>
             </div>
+            <div v-else-if="col.loading && col.key === 'everywhere'" class="rfb-state"><span class="spinner-border spinner-border-sm"></span> Searching every filter…</div>
             <div v-else-if="col.loading" class="rfb-state"><span class="spinner-border spinner-border-sm"></span> Loading…</div>
             <div v-else-if="col.error" class="rfb-state text-danger"><i class="fa-solid fa-triangle-exclamation"></i> Could not load this list</div>
             <div v-else-if="col.range" class="rfb-range">
@@ -752,7 +801,7 @@ export default {
                     <template v-for="(row, i) in col.rows" :key="row.key">
                         <div v-if="row.type === 'kind' && (i === 0 || col.rows[i - 1].group !== row.group)" class="rfb-group-title">[[ row.group ]]</div>
                         <button type="button" tabindex="-1" class="rfb-row"
-                                :class="{ 'is-active': isActive(ci, i), 'is-open': row.open, 'is-on': row.on, 'is-more': row.type === 'more' }"
+                                :class="{ 'is-active': isActive(ci, i), 'is-open': row.open, 'is-on': row.on, 'is-more': row.type === 'more' || (row.type === 'jump' && !row.section), 'is-section': row.section }"
                                 :title="row.title || row.label" @click="act(row, ci)" @mousemove="active.col !== ci || active.i !== i ? (active = { col: ci, i }) : null">
                             <span v-if="row.type === 'value'" class="rfb-check"><i :class="row.on ? 'fa-solid fa-square-check' : 'fa-regular fa-square'"></i></span>
                             <span v-if="row.tag" class="tag-split rfb-tag">
@@ -768,7 +817,7 @@ export default {
                             </template>
                             <span v-if="row.badge" class="rfb-badge">[[ row.badge ]]</span>
                             <span v-else-if="row.count != null" class="rfb-count">[[ fmt(row.count) ]]</span>
-                            <i v-if="row.type === 'kind' || row.type === 'group' || row.type === 'source'" class="fa-solid fa-chevron-right rfb-go"></i>
+                            <i v-if="row.type === 'kind' || row.type === 'group' || row.type === 'source' || row.type === 'jump'" class="fa-solid fa-chevron-right rfb-go"></i>
                         </button>
                     </template>
                 </div>
@@ -777,8 +826,9 @@ export default {
                     <img v-if="mascot" src="/static/images/rulezy/lookup.png" alt="" class="rfb-empty__rulezy">
                     <i v-else class="fa-solid fa-magnifying-glass rfb-empty__icon"></i>
                     <div class="rfb-empty__title">Nothing matches</div>
-                    <div class="rfb-empty__text">[[ !kind ? 'No filter is called “' + q + '”.' : q ? 'No value matches “' + q + '” here.' : 'No value for the current filters.' ]]</div>
+                    <div class="rfb-empty__text">[[ !kind ? 'No filter and no value matches “' + q + '”.' : q ? 'No value matches “' + q + '” here.' : 'No value for the current filters.' ]]</div>
                 </div>
+                <div v-if="col.searching" class="rfb-state"><span class="spinner-border spinner-border-sm"></span> Still searching other filters…</div>
                 <div v-if="col.more" class="rfb-state">[[ fmt(col.more) ]] more — type to narrow</div>
             </template>
         </div>

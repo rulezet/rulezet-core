@@ -1367,6 +1367,11 @@ body.dark-mode .rl-omni__in.is-set, body.dark-mode .rl-omni__exact.is-set { colo
 .rfb-col--kinds { flex: 0 0 210px; background: color-mix(in srgb, var(--light-bg-color) 60%, transparent); }
 .rfb-col--groups { flex: 0 0 250px; }
 .rfb-col--values, .rfb-col--search { flex: 1; }
+/* typed before choosing a filter: matching values by filter, each section headed by its filter (opens it on the search) */
+.rfb-col--everywhere { flex: 1; }
+.rfb-row.is-section { margin-top: .45rem; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--subtle-text-color); }
+.rfb-row.is-section:first-child { margin-top: .1rem; }
+.rfb-row.is-section .rfb-count::before { content: '('; } .rfb-row.is-section .rfb-count::after { content: ')'; }
 .rfb-rows { flex: 1; overflow-y: auto; padding: .3rem; }
 .rfb-group-title { font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
     color: var(--subtle-text-color); margin: .55rem .5rem .15rem; }
