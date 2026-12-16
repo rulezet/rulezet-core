@@ -1,5 +1,5 @@
 /**
- * ImportHistoryList.js — the list shell of the Import & update page (v2, /rule/github/manage): imports, updates, sync schedules,
+ * ImportHistoryList.js — the list shell of the v2 Git sync pages (Sync history /rule/github/manage, Changes to review): imports, updates, sync schedules,
  * proposed repositories. Same toolbar as the rule index (big search · filters + count | sort, card / table, rows),
  * v2 cards with a rail (like the Git sources) or the rule index's table, skeletons, pagination.
  * The page keeps its data and requests: this component only shows them and says what changed.
@@ -13,7 +13,10 @@
  * Slots: #card="{ item, index }" (inside <article class="grc">: a .grc-rail and a .grc-body),
  *        #row="{ item, index }" (the <td>s of a row), #tools (buttons after the search), #empty.
  *        columns[].sort = the server sort key of that column (click on its header = sort, again = other direction), firstDir 'asc' | 'desc'.
- * Emits: update:search, filter(key, value), clear-filters, update:sort, update:per-page, page(n).
+ *        selectable (off by default): a checkbox per row / card, one in the header for the page, and a bar with the count,
+ *        "Select all N" (selected = 'ALL': every item matching the filters, resolved by the server) and the #bulk slot
+ *        (bulk buttons, given { selected }); v-model:selected = array of item ids (itemKey, default 'id') or 'ALL'.
+ * Emits: update:search, filter(key, value), clear-filters, update:sort, update:per-page, page(n), update:selected.
  * CSS: css/rule/github/import_history_list.css (+ ruleList.css, dataTable.css, v2 rule_list.css, git_sources.css).
  */
 import FilterMenu from '/static/js/components/FilterMenu.js'
@@ -29,6 +32,7 @@ export default {
         total: { type: Number, default: 0 },
         loading: { type: Boolean, default: false },
         noun: { type: String, default: 'item' },
+        nounPlural: { type: String, default: '' },   // when the plural is not noun + 's' (repository → repositories)
         placeholder: { type: String, default: 'Search…' },
         search: { type: String, default: '' },
         filters: { type: Array, default: () => [] },
@@ -43,8 +47,11 @@ export default {
         storageKey: { type: String, default: '' },
         defaultView: { type: String, default: 'table' },
         href: { type: Function, default: null },
+        selectable: { type: Boolean, default: false },
+        selected: { type: [Array, String], default: () => [] },
+        itemKey: { type: String, default: 'id' },
     },
-    emits: ['update:search', 'filter', 'clear-filters', 'update:sort', 'update:per-page', 'page'],
+    emits: ['update:search', 'filter', 'clear-filters', 'update:sort', 'update:per-page', 'page', 'update:selected'],
     setup(props, { emit }) {
         const key = props.storageKey ? 'rz-ihl-view2:' + props.storageKey : ''   // v2: table by default (an older card choice is not kept)
         const view = ref((key && localStorage.getItem(key)) || props.defaultView)
@@ -65,7 +72,7 @@ export default {
             return { key: f.key, label: f.label, value: o ? o.label : v }
         }))
         function onPicked(key, o) { picked.value = { ...picked.value, [key]: o } }
-        const plural = computed(() => props.total === 1 ? props.noun : props.noun + 's')
+        const plural = computed(() => props.total === 1 ? props.noun : (props.nounPlural || props.noun + 's'))
         const sortModel = computed({ get: () => props.sort, set: v => emit('update:sort', v) })
         const perPageModel = computed({ get: () => props.perPage, set: v => emit('update:per-page', Number(v)) })
 
@@ -92,7 +99,23 @@ export default {
             const c = props.columns.find(x => x.sort && x.sort === sortKey.value)   // a header sort the menu does not list
             return c ? c.label.toLowerCase() + (sortDir.value === 'asc' ? ' ↑' : ' ↓') : ''
         })
-        return { view, q, onSearch, clearSearch, activeCount, plural, sortModel, perPageModel, open, sortLabel, chips, onPicked, sortKey, sortDir, sortBy }
+        // selection (selectable): ids of the page, or 'ALL' (every item matching the filters)
+        const allMatching = computed(() => props.selected === 'ALL')
+        const selIds = computed(() => Array.isArray(props.selected) ? props.selected : [])
+        const idOf = it => it[props.itemKey]
+        const isSel = it => allMatching.value || selIds.value.includes(idOf(it))
+        const selCount = computed(() => allMatching.value ? props.total : selIds.value.length)
+        const pageAll = computed(() => props.items.length > 0 && props.items.every(isSel))
+        function toggleSel(it) {
+            if (allMatching.value) { emit('update:selected', props.items.filter(x => idOf(x) !== idOf(it)).map(idOf)); return }
+            const id = idOf(it)
+            emit('update:selected', selIds.value.includes(id) ? selIds.value.filter(x => x !== id) : [...selIds.value, id])
+        }
+        function togglePage() {
+            if (pageAll.value) emit('update:selected', allMatching.value ? [] : selIds.value.filter(id => !props.items.some(x => idOf(x) === id)))
+            else emit('update:selected', [...new Set([...selIds.value, ...props.items.map(idOf)])])
+        }
+        return { allMatching, isSel, selCount, pageAll, toggleSel, togglePage, view, q, onSearch, clearSearch, activeCount, plural, sortModel, perPageModel, open, sortLabel, chips, onPicked, sortKey, sortDir, sortBy }
     },
     template: `
 <div class="ihl">
@@ -128,6 +151,12 @@ export default {
         <button type="button" @click="$emit('filter', c.key, '')" :aria-label="'Remove ' + c.label"><i class="fas fa-xmark"></i></button></span>
       <button type="button" class="lt-chips-clear" @click="$emit('clear-filters')"><i class="fas fa-xmark me-1"></i>Clear filters</button>
     </div>
+    <div v-if="selectable && selCount" class="ihl-bulk" role="region" aria-label="Selection">
+      <span class="ihl-bulk-count"><b>[[ selCount.toLocaleString('en-US') ]]</b> selected</span>
+      <button v-if="!allMatching && pageAll && total > items.length" type="button" class="ihl-bulk-link" @click="$emit('update:selected', 'ALL')">Select all [[ total.toLocaleString('en-US') ]]</button>
+      <button type="button" class="ihl-bulk-link" @click="$emit('update:selected', [])">Clear</button>
+      <span class="ihl-bulk-acts"><slot name="bulk" :selected="selected"></slot></span>
+    </div>
   </div>
 
   <!-- skeletons shaped like the real view -->
@@ -142,24 +171,28 @@ export default {
     <div v-else class="grl-table-wrap" aria-busy="true" aria-label="Loading">
       <table class="grl-table grl-table--sk"><tbody><tr v-for="n in Math.min(perPage, 12)" :key="n">
         <td><div class="grt-repo"><span class="sk sk-av"></span><span class="sk sk-w"></span></div></td>
-        <td v-for="c in columns.length - 1" :key="c"><span class="sk"></span></td></tr></tbody></table>
+        <td v-for="c in columns.length - 1 + (selectable ? 1 : 0)" :key="c"><span class="sk"></span></td></tr></tbody></table>
     </div>
   </div>
 
   <div v-else-if="!items.length" class="ihl-empty"><slot name="empty">Nothing here.</slot></div>
 
   <div v-else-if="view === 'card'" class="grl-cards ihl-cards" :class="{ 'is-loading': loading }">
-    <article v-for="(item, index) in items" :key="item.uuid || index" class="grc ihl-card" :class="{ 'is-link': !!href }" @click="open($event, item)"><slot name="card" :item="item" :index="index"></slot></article>
+    <article v-for="(item, index) in items" :key="item.uuid || item[itemKey] || index" class="grc ihl-card" :class="{ 'is-link': !!href, 'is-selected': selectable && isSel(item) }" @click="open($event, item)">
+      <label v-if="selectable" class="ihl-check ihl-check--card" :title="isSel(item) ? 'Unselect' : 'Select'"><input type="checkbox" :checked="isSel(item)" @change="toggleSel(item)" /></label>
+      <slot name="card" :item="item" :index="index"></slot></article>
   </div>
 
   <div v-else class="grl-table-wrap ihl-table" :class="{ 'is-loading': loading }">
     <table class="grl-table">
-      <thead><tr><th v-for="c in columns" :key="c.label" :class="{ num: c.num, 'w-act': c.act, 'ihl-th-sort': c.sort, 'is-sorted': c.sort && sortKey === c.sort }"
+      <thead><tr><th v-if="selectable" class="ihl-th-check"><label class="ihl-check" title="Select this page"><input type="checkbox" :checked="pageAll" @change="togglePage" /></label></th><th v-for="c in columns" :key="c.label" :class="{ num: c.num, 'w-act': c.act, 'ihl-th-sort': c.sort, 'is-sorted': c.sort && sortKey === c.sort }"
           :title="(c.sort ? 'Sort by ' + c.label.toLowerCase() : null)" @click="sortBy(c)"
           :aria-sort="c.sort && sortKey === c.sort ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">
           <template v-if="c.act">Actions</template>
           <template v-else>[[ c.label ]]<i v-if="c.sort" class="fas ihl-sort-ico" :class="sortKey === c.sort ? (sortDir === 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort'"></i></template></th></tr></thead>
-      <tbody><tr v-for="(item, index) in items" :key="item.uuid || index" class="dt-row" :class="{ 'is-link': !!href }" @click="open($event, item)"><slot name="row" :item="item" :index="index"></slot></tr></tbody>
+      <tbody><tr v-for="(item, index) in items" :key="item.uuid || item[itemKey] || index" class="dt-row" :class="{ 'is-link': !!href, 'is-selected': selectable && isSel(item) }" @click="open($event, item)">
+        <td v-if="selectable" class="ihl-td-check"><label class="ihl-check"><input type="checkbox" :checked="isSel(item)" @change="toggleSel(item)" /></label></td>
+        <slot name="row" :item="item" :index="index"></slot></tr></tbody>
     </table>
   </div>
 

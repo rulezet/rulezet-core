@@ -1,0 +1,36 @@
+/* Rulezet v2 — Pending git updates (v2/rule/update_github/update_rules_from_github.html).
+   The page reuses the Sync history look (imports.css, import_history_list.css, git_sources.css) and the
+   pending update pieces (rule/github/pending_updates.css: pu-status, pu-diffstat, pu-git-line): only additions here. */
+
+/* header: the counts as one discreet line (no big KPI cards) */
+.pu2-stats { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin-top: .55rem; font-size: .82rem; color: var(--subtle-text-color); }
+.pu2-stats b { font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-color); margin-right: .25rem; }
+.pu2-stats .is-ready b { color: #15803d; }
+.pu2-stats .is-failed b { color: #dc2626; }
+.pu2-sk { display: inline-block; width: 90px; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--light-bg-color), var(--border-color), var(--light-bg-color)); background-size: 200% 100%; animation: grl-sk 1.4s infinite; }
+@media (prefers-reduced-motion: reduce) { .pu2-sk { animation: none; } }
+
+.pu2-job { margin: 0 0 1.2rem; padding: 1rem 1.1rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); }
+
+/* table */
+.v2-pending .pu2-rule { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.v2-pending .pu2-rule .ihl-title { white-space: normal; }
+.v2-pending .pu2-rule .pu-manual { align-self: flex-start; }
+.v2-pending .pu-git-line { max-width: 460px; }
+.pu2-msg { max-width: 220px; margin-top: .2rem; font-size: .72rem; color: #dc2626; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pu2-none { color: var(--subtle-text-color); }
+.pu2-fmts { display: inline-flex; flex-wrap: wrap; gap: .25rem; }
+
+/* cards */
+.v2-pending .ihl-card .grc-rail { padding-top: 2.4rem; }       /* room for the selection box */
+.pu2-key .pu-diffstat { font-size: .78rem; }
+.v2-pending .grc-block.pu2-src { flex: 1 1 100%; min-width: 0; }
+.v2-pending .grc-block.pu2-src .pu-git-line { max-width: 100%; }
+.v2-pending .grc-block.pu2-err { flex: 1 1 100%; color: #dc2626; font-size: .78rem; }
+.pu2-ok { color: #15803d; }
+
+/* bulk buttons, in the selection bar */
+.pu2-bulk { height: 30px; padding: 0 .7rem; font-size: .8rem; }
+.pu2-bulk--yes { border-color: #15803d; color: #15803d; }
+.pu2-bulk--yes:hover { background: #15803d; border-color: #15803d; color: #fff; }
+.pu2-bulk--danger:hover { border-color: #dc2626; color: #dc2626; }

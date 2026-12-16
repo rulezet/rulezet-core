@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Git access (/rule/github/settings, menu Git sync), shown instead of rule/url_github/git_settings.html in
+   v2 mode (features/ui). Same script as the classic page (js/rule/github/gitSettings.js: same data, same actions), v2
+   markup: one light card per section, a row per setting. CSS: css/v2/rule/git_access.css. #}
+{% block title %}Git access — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/git_access.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="v2-page v2-imports v2-gaccess" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-key"></i></span>
+        <div class="imp-head">
+            <h1 class="v2-ph-title">Git access</h1>
+            <p class="v2-ph-desc">The tokens and hosts Rulezet uses to import, update and sync rules from Git repositories. Saved in the server's settings and applied at once; a token is never shown again once saved.</p>
+        </div>
+        <div class="imp-head-actions">
+            <a href="/rule/github/manage" class="imp-btn"><i class="fas fa-clock-rotate-left"></i>Sync history</a>
+        </div>
+    </div>
+</div>
+
+<!-- skeleton while the settings load -->
+<div v-if="loading" aria-busy="true" aria-label="Loading">
+    <section v-for="n in 3" :key="n" class="ga-sec">
+        <header class="v2-sec"><h2><span class="ga-sk ga-sk--t"></span></h2></header>
+        <div class="ga-card"><div v-for="m in 2" :key="m" class="ga-row"><div class="ga-label"><span class="ga-sk ga-sk--l"></span><span class="ga-sk"></span></div><div class="ga-value"><span class="ga-sk ga-sk--b"></span></div></div></div>
+    </section>
+</div>
+
+<template v-else>
+    <!-- GitHub -->
+    <section class="ga-sec">
+        <header class="v2-sec"><h2><i class="fa-brands fa-github"></i>GitHub</h2></header>
+        <div class="ga-card">
+            <div class="ga-row">
+                <div class="ga-label">
+                    <b>GitHub token</b>
+                    <p>Raises the GitHub API limit from 60 to 5,000 requests an hour and opens private repositories. A fine-grained token that reads repository contents is enough.</p>
+                </div>
+                <div class="ga-value">
+                    <span :class="['ga-state', cfg.github_token_set ? 'is-ok' : 'is-off']"><i :class="cfg.github_token_set ? 'fa-solid fa-circle-check' : 'fa-regular fa-circle'"></i>[[ cfg.github_token_set ? 'Set' : 'Not set' ]]</span>
+                    <button type="button" class="imp-btn" @click="edit('GITHUB_TOKEN')"><i class="fa-solid fa-pen"></i>[[ cfg.github_token_set ? 'Replace' : 'Add' ]]</button>
+                    <button v-if="cfg.github_token_set" type="button" class="imp-btn" @click="testGithub" :disabled="testing">
+                        <span v-if="testing" class="spinner-border spinner-border-sm"></span><i v-else class="fa-solid fa-plug-circle-check"></i>Test</button>
+                </div>
+            </div>
+            <div v-if="test" :class="['ga-note', test.error ? 'is-ko' : 'is-ok']">
+                <template v-if="test.error"><i class="fa-solid fa-triangle-exclamation"></i>[[ test.error ]]</template>
+                <template v-else><i class="fa-solid fa-circle-check"></i>Token accepted — [[ test.remaining ]] / [[ test.limit ]] API requests left this hour.</template>
+            </div>
+            <div v-if="editing === 'GITHUB_TOKEN'" class="ga-edit">
+                <input v-model="draft" type="password" class="ga-input" autocomplete="new-password" placeholder="github_pat_… or ghp_…" aria-label="GitHub token" @keydown.enter="draft && save('GITHUB_TOKEN')" @keydown.esc="cancel">
+                <button type="button" class="imp-btn imp-btn--main" @click="save('GITHUB_TOKEN')" :disabled="!draft || saving"><i class="fa-solid fa-check"></i>Save</button>
+                <button type="button" class="imp-btn" @click="cancel">Cancel</button>
+            </div>
+            <details class="ga-help">
+                <summary><i class="fa-solid fa-circle-question"></i>How do I make this token?</summary>
+                <div class="ga-help-body">
+                    <h4>Why</h4>
+                    <p>Rulezet calls the GitHub API with it: branches and repository details when importing rules, updates and syncs of private repositories, and issues filed on <code>rulezet/rulezet-core</code> when an admin turns a comment into an issue. Without it those calls are limited (60 an hour) or off.</p>
+                    <h4>How — a fine-grained token (recommended)</h4>
+                    <ol>
+                        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
+                        <li>Give it an <b>expiration</b> date: every admin is told when the token expires or is refused, so a short one is fine.</li>
+                        <li><b>Repository access</b>: the repositories you import from (and <code>rulezet-core</code> for issues).</li>
+                        <li><b>Permissions → Repository permissions</b>: <b>Contents: Read</b> (and <b>Issues: Read and write</b> to file issues). Everything else "No access".</li>
+                        <li><b>Generate token</b> and copy it — GitHub shows it only once.</li>
+                    </ol>
+                    <h4>Simpler — a classic token</h4>
+                    <p>At <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">github.com/settings/tokens/new</a> with only the <code>repo</code> scope. Wider, but needs no approval from an organization.</p>
+                </div>
+            </details>
+
+            <div class="ga-row">
+                <div class="ga-label">
+                    <b>GitHub host</b>
+                    <p>github.com, or a GitHub Enterprise Server host (its API at https://&lt;host&gt;/api/v3).</p>
+                </div>
+                <div class="ga-value">
+                    <code class="ga-code">[[ cfg.github_host ]]</code>
+                    <button type="button" class="imp-btn" @click="edit('GITHUB_HOST', cfg.github_host)"><i class="fa-solid fa-pen"></i>Change</button>
+                </div>
+            </div>
+            <div v-if="editing === 'GITHUB_HOST'" class="ga-edit">
+                <input v-model="draft" type="text" class="ga-input" placeholder="github.com" aria-label="GitHub host" @keydown.enter="draft && save('GITHUB_HOST')" @keydown.esc="cancel">
+                <button type="button" class="imp-btn imp-btn--main" @click="save('GITHUB_HOST')" :disabled="!draft || saving"><i class="fa-solid fa-check"></i>Save</button>
+                <button type="button" class="imp-btn" @click="cancel">Cancel</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- other git hosts -->
+    <section class="ga-sec">
+        <header class="v2-sec"><h2><i class="fa-brands fa-git-alt"></i>GitLab, Gitea / Forgejo and other hosts</h2></header>
+        <div class="ga-card">
+            <div class="ga-row">
+                <div class="ga-label">
+                    <b>Other git hosts</b>
+                    <p>gitlab.com, codeberg.org, bitbucket.org and hosts named gitlab / gitea / forgejo are known already. Add your own, comma separated, with their kind when the name doesn't tell it
+                        (<code>gitlab</code>, <code>gitea</code>, <code>bitbucket</code>, <code>github</code>, or <code>generic</code> for plain git without an API): <code>git.corp.lan=gitlab, code.example.org=gitea</code>.</p>
+                </div>
+                <div class="ga-value">
+                    <code class="ga-code" :class="{ 'is-none': !cfg.git_hosts }">[[ cfg.git_hosts || 'none' ]]</code>
+                    <button type="button" class="imp-btn" @click="edit('GIT_HOSTS', cfg.git_hosts)"><i class="fa-solid fa-pen"></i>Change</button>
+                </div>
+            </div>
+            <div v-if="editing === 'GIT_HOSTS'" class="ga-edit">
+                <input v-model="draft" type="text" class="ga-input" placeholder="git.corp.lan=gitlab, code.example.org=gitea" aria-label="Other git hosts" @keydown.enter="save('GIT_HOSTS')" @keydown.esc="cancel">
+                <button type="button" class="imp-btn imp-btn--main" @click="save('GIT_HOSTS')" :disabled="saving"><i class="fa-solid fa-check"></i>Save</button>
+                <button type="button" class="imp-btn" @click="cancel">Cancel</button>
+            </div>
+
+            <div class="ga-row">
+                <div class="ga-label">
+                    <b>Tokens per host</b>
+                    <p>For private repositories and repository details on these hosts. One <code>host=token</code> per host, comma separated — it replaces the whole list. GitLab: a personal or project access token with read_repository and read_api; Gitea / Forgejo: a token that reads repositories. The token of the GitHub host stays in <b>GitHub token</b> above.</p>
+                </div>
+                <div class="ga-value">
+                    <span v-if="cfg.git_token_hosts.length" class="ga-state is-ok"><i class="fa-solid fa-circle-check"></i>[[ cfg.git_token_hosts.join(', ') ]]</span>
+                    <span v-else class="ga-state is-off"><i class="fa-regular fa-circle"></i>None</span>
+                    <button type="button" class="imp-btn" @click="edit('GIT_HOST_TOKENS')"><i class="fa-solid fa-pen"></i>Replace</button>
+                </div>
+            </div>
+            <div v-if="editing === 'GIT_HOST_TOKENS'" class="ga-edit">
+                <input v-model="draft" type="password" class="ga-input" autocomplete="new-password" placeholder="gitlab.com=glpat-…, git.corp.lan=…" aria-label="Tokens per host" @keydown.enter="save('GIT_HOST_TOKENS')" @keydown.esc="cancel">
+                <button type="button" class="imp-btn imp-btn--main" @click="save('GIT_HOST_TOKENS')" :disabled="saving"><i class="fa-solid fa-check"></i>Save</button>
+                <button type="button" class="imp-btn" @click="cancel">Cancel</button>
+            </div>
+
+            <div v-if="cfg.hosts_detected.length" class="ga-hosts">
+                <span class="ga-hosts-label">Hosts declared</span>
+                <span v-for="h in cfg.hosts_detected" :key="h.host" class="ga-host"><code>[[ h.host ]]</code>[[ h.provider ]]</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- clone cache -->
+    <section class="ga-sec">
+        <header class="v2-sec"><h2><i class="fa-solid fa-hard-drive"></i>Clone cache</h2></header>
+        <div class="ga-card">
+            <div class="ga-row">
+                <div class="ga-label">
+                    <b>Cloned repositories</b>
+                    <p>Every repository imported or updated is kept on the server, so the next update doesn't download it again. <b>Pull all</b> fetches the latest commits of every clone (before re-importing a repository that changed, for instance); <b>Clear cache</b> frees the disk space — each repository is cloned again the next time it is needed. Both wait while a Git import or update runs, and an import started meanwhile waits for them.</p>
+                </div>
+                <div class="ga-value">
+                    <span v-if="!cache" class="ga-sk ga-sk--b"></span>
+                    <span v-else class="ga-state" :class="cache.repos ? 'is-ok' : 'is-off'"><i class="fa-solid fa-box-archive"></i>[[ cache.repos ]] clone[[ cache.repos === 1 ? '' : 's' ]] · [[ formatSize(cache.size_bytes) ]]</span>
+                    <button type="button" class="imp-btn" @click="pullAll" :disabled="pulling || !cache || !cache.repos">
+                        <span v-if="pulling" class="spinner-border spinner-border-sm"></span><i v-else class="fa-solid fa-code-pull-request"></i>Pull all</button>
+                    <button type="button" :class="['imp-btn', confirmClear ? 'imp-btn--danger' : '']" @click="clearCache" :disabled="clearing || !cache || !cache.repos">
+                        <span v-if="clearing" class="spinner-border spinner-border-sm"></span><i v-else class="fa-solid fa-broom"></i>[[ confirmClear ? 'Click again to clear' : 'Clear cache' ]]</button>
+                </div>
+            </div>
+            <div v-if="pullJob" class="ga-note is-ok"><i class="fa-solid fa-code-pull-request"></i>Pull running in the background — <a :href="'/jobs/detail/' + pullJob">follow it on its job page</a>.</div>
+        </div>
+    </section>
+</template>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module" src="{{ url_for('static', filename='js/rule/github/gitSettings.js') }}"></script>
+{% endblock %}

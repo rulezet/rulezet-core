@@ -3501,10 +3501,11 @@ def get_old_rule_choice(page , search=None) -> list:
     return query.paginate(page=page, per_page=20, max_per_page=20)
 
 
-def _pending_updates_base_query(search=None, rule_format=None, repo=None):
+def _pending_updates_base_query(search=None, rule_format=None, repo=None, state=None, checked_by=None):
     """Shared filter behind every "pending GitHub update" listing/bulk-action
     below — same rule as get_old_rule_choice's base_filters, plus an optional
-    Rule.format join-filter for the Pending Updates page's format dropdown."""
+    Rule.format join-filter for the Pending Updates page's format dropdown.
+    state 'ready' (new content found) | 'failed'; checked_by = who ran the check (admins only)."""
     base_filters = [
         RuleUpdateHistory.message != "accepted",
         RuleUpdateHistory.message != "rejected",
@@ -3521,6 +3522,13 @@ def _pending_updates_base_query(search=None, rule_format=None, repo=None):
         )
     if search:
         query = query.filter(RuleUpdateHistory.rule_title.ilike(f"%{search}%"))
+    ready = and_(RuleUpdateHistory.success.is_(True), RuleUpdateHistory.new_content.isnot(None))
+    if state == 'ready':
+        query = query.filter(ready)
+    elif state == 'failed':
+        query = query.filter(~ready)
+    if checked_by and current_user.is_admin():
+        query = query.filter(RuleUpdateHistory.analyzed_by_user_id == checked_by)
     if rule_format or repo:
         query = query.join(Rule, Rule.id == RuleUpdateHistory.rule_id)
         if rule_format:
@@ -3539,10 +3547,10 @@ _PENDING_UPDATES_SORTABLE = {
 
 def get_pending_updates_page(page: int = 1, per_page: int = 20, search: str = None,
                               rule_format: str = None, sort: str = None, direction: str = None,
-                              repo: str = None):
+                              repo: str = None, state: str = None, checked_by: int = None):
     """Paginated feed for the Pending Updates page's DataTable (fetchUrl
     contract: page/per_page/search/sort/dir -> {items, total, total_pages})."""
-    query = _pending_updates_base_query(search=search, rule_format=rule_format, repo=repo)
+    query = _pending_updates_base_query(search=search, rule_format=rule_format, repo=repo, state=state, checked_by=checked_by)
     sort_col = _PENDING_UPDATES_SORTABLE.get(sort, RuleUpdateHistory.analyzed_at)
     query = query.order_by(sort_col.desc() if direction != 'asc' else sort_col.asc())
     return query.paginate(page=page, per_page=min(per_page or 20, 100), max_per_page=100)
@@ -3607,12 +3615,47 @@ def get_pending_updates_by_repo() -> list:
     } for src, total, ready, rules, last, provider, branch in rows]
 
 
-def get_pending_updates_ids(search: str = None, rule_format: str = None, repo: str = None) -> list:
+def get_pending_updates_ids(search: str = None, rule_format: str = None, repo: str = None,
+                            state: str = None, checked_by: int = None) -> list:
     """Every id currently matching the Pending Updates filters — used to
     resolve the DataTable's 'ALL' bulk-action sentinel (select all N items
     matching the current filter, not just the current page)."""
-    return [row.id for row in _pending_updates_base_query(search=search, rule_format=rule_format, repo=repo)
+    return [row.id for row in _pending_updates_base_query(search=search, rule_format=rule_format, repo=repo,
+                                                          state=state, checked_by=checked_by)
             .with_entities(RuleUpdateHistory.id).all()]
+
+
+def pending_updates_facet(field: str, filters: dict) -> list:
+    """Values of one filter of the Pending updates page (v2) with their count, among the updates matching
+    every OTHER filter — a menu only offers what the list would show. field 'format' | 'repo' | 'state' | 'who'.
+    Returns [{value, count}] (+ label / avatar for 'who'), most frequent first."""
+    f = {k: v for k, v in (filters or {}).items() if k != field}
+    q = _pending_updates_base_query(search=f.get('search'), rule_format=f.get('format'), repo=f.get('repo'),
+                                    state=f.get('state'), checked_by=f.get('who'))
+    if field == 'state':
+        ready = and_(RuleUpdateHistory.success.is_(True), RuleUpdateHistory.new_content.isnot(None))
+        out = [{"value": "ready", "count": q.filter(ready).count()}, {"value": "failed", "count": q.filter(~ready).count()}]
+    elif field == 'who':
+        if not current_user.is_admin():
+            return []
+        from app.core.db_class.user import User
+        rows = (q.join(User, User.id == RuleUpdateHistory.analyzed_by_user_id)
+                 .with_entities(User.id, User.first_name, User.last_name, func.count(RuleUpdateHistory.id))
+                 .group_by(User.id, User.first_name, User.last_name).all())
+        users = {u.id: u for u in User.query.filter(User.id.in_([r[0] for r in rows])).all()} if rows else {}
+        out = [{"value": str(uid), "count": n, "label": f"{first or ''} {last or ''}".strip() or f"User {uid}",
+                "user_id": uid, "avatar": users[uid].get_avatar_url() if uid in users else None}
+               for uid, first, last, n in rows]
+    elif field in ('format', 'repo'):
+        col = Rule.format if field == 'format' else Rule.source
+        if not (f.get('format') or f.get('repo')):   # the base query joins Rule only when it filters on it
+            q = q.join(Rule, Rule.id == RuleUpdateHistory.rule_id)
+        out = [{"value": v, "count": n} for v, n in q.with_entities(col, func.count(RuleUpdateHistory.id)).group_by(col).all()]
+    else:
+        return []
+    out = [r for r in out if r["value"] and r["count"]]
+    out.sort(key=lambda r: -r["count"])
+    return out
 
 
 def accept_update_history(history_id: int) -> tuple[bool, str]:

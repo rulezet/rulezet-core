@@ -40,6 +40,9 @@
 
 /* a v2 page sets its own width: the classic page container steps aside */
 body:has(.v2-page) { overflow-x: clip; }
+/* on a phone the clip must sit on <html>: the body one does not reach the viewport, and the full-width band of .v2-ph
+   (100vw) made mobile browsers lay the page out wider than the screen and zoom it out */
+html:has(.v2-page) { overflow-x: clip; }
 body:has(.v2-page) #rz-page { max-width: none; padding: 0; }
 body:has(.v2-page) #rz-page > main { padding: 0 !important; }
 

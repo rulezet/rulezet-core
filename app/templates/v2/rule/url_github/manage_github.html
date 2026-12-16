@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{# Rulezet v2 — Import & update (/rule/github/manage, menu Import & update), shown instead of rule/url_github/manage_github.html
+{# Rulezet v2 — Sync history (/rule/github/manage, menu Git sync), shown instead of rule/url_github/manage_github.html
    in v2 mode (features/ui). Every import is listed — a Git repository, a ZIP or rule files — with what it added, skipped and
    could not read. Same logic as the classic page (rule/url_github/_manage_script.html); the four tabs are one component,
    js/rule/github/ImportHistoryList.js (the rule index's toolbar, v2 cards with a rail or the table). CSS: css/v2/rule/imports.css. #}
-{% block title %}Import & update — Rulezet{% endblock %}
+{% block title %}Sync history — Rulezet{% endblock %}
 {% set manager = current_user.is_admin() or current_user.has_permission('github.manage') %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/github/git-host-filter.css') }}">
@@ -28,14 +28,14 @@
     <div class="v2-ph-inner">
         <span class="v2-ph-icon"><i class="fa-solid fa-clock-rotate-left"></i></span>
         <div class="imp-head">
-            <h1 class="v2-ph-title">Import &amp; update</h1>
+            <h1 class="v2-ph-title">Sync history</h1>
             <p class="v2-ph-desc">Every import of rules — a Git repository, a ZIP or rule files — and every update of them: what each added, skipped or could not read, the updates that run on their own, and the repositories people asked to import.{% if not manager %} Yours only.{% endif %}</p>
         </div>
         <div class="imp-head-actions">
             {% if manager %}
             <span v-if="rateLimitStatus" class="imp-quota" :class="{ 'is-bad': rateLimitStatus.error || rateLimitStatus.remaining === 0 }" :title="rateLimitStatus.error || 'GitHub API requests left this hour'">
                 <i class="fa-brands fa-github"></i><template v-if="rateLimitStatus.error">Token error</template><template v-else>[[ rateLimitStatus.remaining ]] / [[ rateLimitStatus.limit ]]</template></span>
-            <a href="/rule/github/settings" class="imp-btn"><i class="fas fa-key"></i>Git tokens &amp; hosts</a>
+            <a href="/rule/github/settings" class="imp-btn"><i class="fas fa-key"></i>Git access</a>
             <a href="/admin/rule_mirror" class="imp-btn"><i class="fa-brands fa-git-alt"></i>Rulesets</a>
             {% endif %}
             <a href="/rule/create_rule" class="imp-btn imp-btn--main"><i class="fas fa-file-import"></i>Import rules</a>

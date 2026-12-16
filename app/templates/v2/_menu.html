@@ -54,10 +54,10 @@
     {% endcall %}
 
     {# every way rules come in: a Git repository most of the time, but also a ZIP or rule files #}
-    {% call menu('Import & update', ('/github' in p and p != '/rule/github/list_github_url') or p.startswith('/rule/import_loading') or p.startswith('/rule/update_github')) %}
-        {{ item('/rule/github/manage', 'clock-rotate-left', 'Imports & updates', 'Every import and update, schedules, proposed repositories', p == '/rule/github/manage' or p.startswith('/rule/import_loading')) }}
-        {{ item('/rule/github/update_github/update_rules_from_github', 'rotate', 'Updates', 'New versions of imported rules, mostly from Git', 'update_github' in p) }}
-        {% if admin %}{{ item('/rule/github/settings', 'key', 'Git tokens & hosts', none, p == '/rule/github/settings') }}{% endif %}
+    {% call menu('Git sync', ('/github' in p and p != '/rule/github/list_github_url') or p.startswith('/rule/import_loading') or p.startswith('/rule/update_github')) %}
+        {{ item('/rule/github/manage', 'clock-rotate-left', 'Sync history', 'Every import and update, schedules, proposed repositories', p == '/rule/github/manage' or p.startswith('/rule/import_loading')) }}
+        {{ item('/rule/github/update_github/update_rules_from_github', 'code-pull-request', 'Changes to review', 'New versions of imported rules, to accept or reject', 'update_github' in p) }}
+        {% if admin %}{{ item('/rule/github/settings', 'key', 'Git access', 'Tokens and hosts Rulezet reads from', p == '/rule/github/settings') }}{% endif %}
     {% endcall %}
     {% endif %}
 

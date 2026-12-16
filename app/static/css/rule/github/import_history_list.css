@@ -106,3 +106,18 @@ tr.is-link, .ihl-card.is-link { cursor: pointer; }
 .ihl-table th.is-sorted { color: #1d4ed8; }
 .ihl-table th.is-sorted .ihl-sort-ico { opacity: 1; }
 html[data-bs-theme="dark"] .ihl-table th.is-sorted { color: #79b8ff; }
+
+/* selection (selectable lists): checkboxes and the bulk bar, a line of the filter band */
+.ihl-check { display: inline-flex; align-items: center; justify-content: center; margin: 0; cursor: pointer; }
+.ihl-check input { width: 15px; height: 15px; accent-color: #1d4ed8; cursor: pointer; }
+.ihl-table .ihl-th-check, .ihl-table .ihl-td-check { width: 1%; padding-right: 0; text-align: center; }
+.ihl-card { position: relative; }
+.ihl-check--card { position: absolute; top: .55rem; left: .55rem; z-index: 2; width: 24px; height: 24px; border-radius: 6px; background: var(--card-bg-color); border: 1px solid var(--border-color); }
+.ihl-card.is-selected, .ihl tr.is-selected > td { background: color-mix(in srgb, #1d4ed8 5%, var(--card-bg-color)); }
+.ihl-card.is-selected { border-color: rgba(29, 78, 216, .45); }
+.ihl-bulk { flex: 1 0 100%; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .8rem; margin-top: .45rem; padding: .45rem .6rem; border: 1px dashed rgba(29, 78, 216, .35); border-radius: 9px; background: color-mix(in srgb, #1d4ed8 4%, transparent); font-size: .82rem; }
+.ihl-bulk-count b { font-family: 'Space Mono', ui-monospace, monospace; color: #1d4ed8; }
+.ihl-bulk-link { border: 0; background: none; padding: 0; color: #1d4ed8; font-weight: 600; font-size: .8rem; cursor: pointer; }
+.ihl-bulk-link:hover { text-decoration: underline; }
+.ihl-bulk-acts { display: inline-flex; gap: .4rem; margin-left: auto; }
+html[data-bs-theme="dark"] .ihl-bulk-count b, html[data-bs-theme="dark"] .ihl-bulk-link { color: #79b8ff; }

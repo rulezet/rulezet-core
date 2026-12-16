@@ -1,0 +1,63 @@
+/* Rulezet v2 — Git access (v2/rule/url_github/git_settings.html, menu Git sync). Buttons: imp-btn (imports.css). */
+.v2-gaccess .ga-sec { margin: 0 0 1.6rem; }
+.v2-gaccess .v2-sec h2 { white-space: normal; overflow-wrap: anywhere; }   /* a long section name wraps on a phone */
+.v2-gaccess .v2-sec h2 i { margin-right: .5rem; color: #1d4ed8; font-size: .95em; }
+html[data-bs-theme="dark"] .v2-gaccess .v2-sec h2 i { color: #79b8ff; }
+
+/* one light card per section, a row per setting */
+.ga-card { border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); padding: .35rem 1.15rem; }
+.ga-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; padding: .95rem 0; }
+.ga-row + .ga-row, .ga-help + .ga-row, .ga-edit + .ga-row, .ga-note + .ga-row { border-top: 1px solid var(--border-color); }
+.ga-label { flex: 1 1 420px; min-width: 0; }
+.ga-label > b { display: block; font-size: .92rem; color: var(--text-color); margin-bottom: .2rem; }
+.ga-label p { margin: 0; font-size: .8rem; line-height: 1.5; color: var(--subtle-text-color); max-width: 68ch; }
+.ga-label code, .ga-help code { font-size: .76rem; }
+.ga-value { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: .45rem; flex: 0 1 auto; }
+.ga-value .imp-btn { height: 32px; font-size: .82rem; }
+.ga-value .imp-btn:disabled { opacity: .5; cursor: default; }
+
+.ga-state { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .6rem; border-radius: 999px; font-size: .76rem; font-weight: 600; }
+.ga-state.is-ok { background: rgba(21, 128, 61, .1); color: #15803d; }
+.ga-state.is-off { background: var(--light-bg-color); color: var(--subtle-text-color); }
+.ga-code { padding: .2rem .5rem; border-radius: 6px; background: var(--light-bg-color); border: 1px solid var(--border-color); font-family: 'Space Mono', ui-monospace, monospace; font-size: .76rem; color: var(--text-color); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ga-code.is-none { color: var(--subtle-text-color); }
+
+/* editing a value, a test result */
+.ga-edit { display: flex; gap: .45rem; padding: 0 0 .95rem; }
+.ga-input { flex: 1; min-width: 0; height: 36px; padding: 0 .75rem; border: 1px solid var(--border-color); border-radius: 9px; background: var(--card-bg-color); color: var(--text-color); font-family: 'Space Mono', ui-monospace, monospace; font-size: .82rem; }
+.ga-input:focus { outline: none; border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, .15); }
+.ga-note { display: flex; align-items: center; gap: .45rem; margin: 0 0 .95rem; padding: .5rem .75rem; border-radius: 9px; font-size: .8rem; }
+.ga-note.is-ok { background: rgba(21, 128, 61, .08); color: #15803d; }
+.ga-note.is-ko { background: rgba(220, 38, 38, .08); color: #dc2626; }
+
+/* how to make a token */
+.ga-help { margin: 0 0 .95rem; border: 1px dashed var(--border-color); border-radius: 9px; }
+.ga-help summary { padding: .5rem .75rem; font-size: .8rem; font-weight: 600; color: #1d4ed8; cursor: pointer; list-style: none; }
+.ga-help summary::-webkit-details-marker { display: none; }
+.ga-help summary i { margin-right: .4rem; }
+.ga-help[open] summary { border-bottom: 1px dashed var(--border-color); }
+.ga-help-body { padding: .6rem .9rem .3rem; font-size: .8rem; color: var(--subtle-text-color); }
+.ga-help-body h4 { font: 700 .74rem 'Space Mono', ui-monospace, monospace; text-transform: uppercase; letter-spacing: .03em; color: var(--text-color); margin: .5rem 0 .3rem; }
+.ga-help-body p, .ga-help-body ol { margin: 0 0 .5rem; line-height: 1.55; }
+.ga-help-body ol { padding-left: 1.2rem; }
+html[data-bs-theme="dark"] .ga-help summary { color: #79b8ff; }
+
+.ga-hosts { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .8rem 0 .95rem; border-top: 1px solid var(--border-color); }
+.ga-hosts-label { font: 700 .7rem 'Space Mono', ui-monospace, monospace; text-transform: uppercase; letter-spacing: .03em; color: var(--subtle-text-color); margin-right: .3rem; }
+.ga-host { display: inline-flex; align-items: center; gap: .4rem; padding: .15rem .55rem; border: 1px solid var(--border-color); border-radius: 7px; font-size: .76rem; color: var(--subtle-text-color); }
+.ga-host code { color: var(--text-color); font-size: .76rem; }
+
+/* skeleton */
+.ga-sk { display: block; height: 11px; width: 70%; margin-top: .4rem; border-radius: 6px; background: linear-gradient(90deg, var(--light-bg-color), var(--border-color), var(--light-bg-color)); background-size: 200% 100%; animation: ga-sk 1.4s infinite; }
+.ga-sk--t { display: inline-block; width: 140px; height: 16px; margin: 0; }
+.ga-sk--l { width: 30%; height: 13px; margin: 0; }
+.ga-sk--b { width: 150px; height: 30px; border-radius: 8px; margin: 0; }
+@keyframes ga-sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ga-sk { animation: none; } }
+
+@media (max-width: 720px) {
+    .ga-row { flex-direction: column; align-items: stretch; }
+    .ga-label { flex: none; }
+    .ga-value { justify-content: flex-start; }
+    .ga-edit { flex-wrap: wrap; }
+}

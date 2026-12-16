@@ -3339,7 +3339,7 @@ def decision_rule() -> jsonify:
 @login_required
 def get_update_page() -> render_template:
     """Redirect to updating interface"""
-    return render_template("rule/update_github/update_rules_from_github.html")
+    return render_ui("rule/update_github/update_rules_from_github.html")
 
 
 @rule_blueprint.route("/get_all_rules_owner")
@@ -3906,10 +3906,12 @@ def get_rule_changes() -> jsonify:
     direction  = request.args.get('dir', 'desc', type=str)
     rule_format = request.args.get('format', '', type=str).strip() or None
     repo       = request.args.get('repo', '', type=str).strip() or None
+    state      = request.args.get('state', '', type=str).strip() or None        # v2 filters (the classic page sends neither)
+    checked_by = request.args.get('checked_by', None, type=int)
 
     rules = RuleModel.get_pending_updates_page(
         page=page, per_page=per_page, search=search, rule_format=rule_format,
-        sort=sort, direction=direction, repo=repo,
+        sort=sort, direction=direction, repo=repo, state=state, checked_by=checked_by,
     )
     return jsonify({
         "success": True,
@@ -3925,6 +3927,17 @@ def pending_updates_stats() -> jsonify:
     """KPIs of the Pending Updates page (same scope as the list: every
     pending update for an admin, the user's own otherwise)."""
     return jsonify({"success": True, **RuleModel.get_pending_updates_stats()})
+
+
+@rule_blueprint.route("/update_github/facet", methods=['GET'])
+@login_required
+def pending_updates_facet() -> jsonify:
+    """One filter's values with their count (format, repo, state, who), among the pending updates matching the
+    page's other filters — the filter menus of the v2 Pending updates page only offer what exists."""
+    field = request.args.get('field', 'format', type=str)
+    filters = {k: (request.args.get(k, '', type=str).strip() or None) for k in ('search', 'format', 'repo', 'state')}
+    filters['who'] = request.args.get('checked_by', None, type=int)
+    return jsonify({"success": True, "items": RuleModel.pending_updates_facet(field, filters)})
 
 
 @rule_blueprint.route("/update_github/repos", methods=['GET'])
@@ -3961,7 +3974,9 @@ def bulk_pending_update_decision() -> jsonify:
 
     if ids == 'ALL':
         ids = RuleModel.get_pending_updates_ids(search=search, rule_format=rule_format,
-                                                repo=(data.get('repo') or '').strip() or None)
+                                                repo=(data.get('repo') or '').strip() or None,
+                                                state=(data.get('state') or '').strip() or None,
+                                                checked_by=int(data['checked_by']) if str(data.get('checked_by') or '').isdigit() else None)
     elif isinstance(ids, list):
         ids = [int(i) for i in ids if str(i).isdigit()]
     else:

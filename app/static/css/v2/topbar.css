@@ -277,7 +277,7 @@ html[data-bs-theme="dark"] .v2-notifs :is(.notif-icon-bubble, .notif-toolbar-btn
 html[data-bs-theme="dark"] .v2-notifs .notif-icon-bubble--job_failed { color: #f87171; } html[data-bs-theme="dark"] .v2-notifs .notif-icon-bubble--job_finished { color: #4ade80; }
 #notifOffcanvas.v2-notifs { width: min(400px, 100vw); }
 .v2-top .v2-bell .notif-bell-btn.nav-icon-btn:not(:hover) { color: var(--v2-muted) !important; }
-.v2m-top { white-space: nowrap; }   /* a menu name stays on one line (Import & update, My work) */
+.v2m-top { white-space: nowrap; }   /* a menu name stays on one line (Git sync, My work) */
 /* narrow desktop (≈1000–1250px): the search gives way, the buttons on the right never get pushed out */
 .v2-top-actions { flex-shrink: 0; }
 @media (max-width: 1250px) { .v2-search { min-width: 0; flex: 1 1 0; } .v2-search :is(.gs-wrap, .gs-input-group, .gs-input) { min-width: 0 !important; width: 100% !important; } .v2-search input::placeholder { font-size: .8rem; } }

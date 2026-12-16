@@ -6,6 +6,7 @@ browser — only whether one is set and for which hosts."""
 import os
 
 from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for, current_app
+from app.features.ui.ui_core import render_ui
 from flask_login import current_user
 
 from app.core.utils.activity_log import log_activity
@@ -26,7 +27,7 @@ def _require_git_manager():
 
 @git_settings_blueprint.route('/rule/github/settings', methods=['GET'])
 def git_settings_page():
-    return render_template('rule/url_github/git_settings.html')
+    return render_ui('rule/url_github/git_settings.html')
 
 
 @git_settings_blueprint.route('/rule/github/settings/data', methods=['GET'])
