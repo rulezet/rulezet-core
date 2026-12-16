@@ -33,6 +33,8 @@ function _loadStylesheetOnce(href) {
     link.href = href;
     document.head.appendChild(link);
 }
+_loadStylesheetOnce('/static/css/rule/rule-export.css');   // its download window
+
 function loadDraggableLibs() {
     // BundleStructureEditor pulls in SmartEditor + CodeViewer (for its file
     // preview/edit panes) plus its own layout — none of that CSS is
@@ -117,6 +119,7 @@ const RuleExportAction = {
         }));
 
         const resetView = () => {
+            clashes.value = null;
             currentView.value = 'main';
             bundleId.value = null;
             bundleRuleIds.value = new Set();
@@ -283,32 +286,54 @@ const RuleExportAction = {
             if (modalEl) modalEl.addEventListener('hidden.bs.modal', resetView);
         });
 
-        const downloadFormat = async (formatType) => {
-            isProcessing.value = true;
-            try {
-                const params = new URLSearchParams();
-                params.append('export_format', formatType);
-
-                if (hasIdSelection.value) {
-                    // Explicit selection: export exactly these rules
-                    params.append('ids', props.ruleIds.join(','));
-                } else if (props.filterQuery) {
-                    for (const [k, v] of new URLSearchParams(props.filterQuery)) params.append(k, v);
-                    params.append('data_table_filters', '1');
-                } else {
+        // what to export: an explicit selection, the rules list's filters, or the older filter props
+        const exportParams = (formatType) => {
+            const params = new URLSearchParams();
+            params.append('export_format', formatType);
+            if (hasIdSelection.value) {
+                params.append('ids', props.ruleIds.join(','));
+            } else if (props.filterQuery) {
+                for (const [k, v] of new URLSearchParams(props.filterQuery)) params.append(k, v);
+                params.append('data_table_filters', '1');
+            } else {
                 params.append('search', props.searchQuery || '');
                 params.append('sort_by', props.sortBy);
                 params.append('rule_type', props.ruleType || '');
                 params.append('author', props.authorFilter || '');
-
                 if (props.userId) params.append('user_id', props.userId);
                 if (props.selectedSources.length) params.append('sources', props.selectedSources.join(','));
                 if (props.selectedVulnerabilities.length) params.append('vulnerabilities', props.selectedVulnerabilities.join(','));
                 if (props.selectedLicenses.length) params.append('licenses', props.selectedLicenses.join(','));
                 if (props.selectedTags.length) params.append('tags', props.selectedTags.join(','));
                 if (props.searchField) params.append('search_field', props.searchField);
-                }
+            }
+            return params;
+        };
 
+        // Rule files: some rules may share a name inside their content (two YARA rules "nemesis") — they would not
+        // load together. Asked first (/rule/export/check); if so, the choice is made in the window (clashes).
+        const clashes = Vue.ref(null);          // { format, list, rules_concerned } while the choice is shown
+        const onDuplicate = Vue.ref('rename');
+        const downloadFormat = async (formatType) => {
+            if (formatType !== 'json_each') {
+                isProcessing.value = true;
+                try {
+                    const r = await fetch(`/rule/export/check?${exportParams(formatType)}`);
+                    const d = r.ok ? await r.json() : null;
+                    if (d && d.duplicates.length) {
+                        clashes.value = { format: formatType, list: d.duplicates, rules_concerned: d.rules_concerned };
+                        onDuplicate.value = 'rename';
+                        return;
+                    }
+                } catch (e) { /* the download still makes the names unique */ } finally { isProcessing.value = false; }
+            }
+            return startDownload(formatType, 'rename');
+        };
+        const startDownload = async (formatType, mode) => {
+            isProcessing.value = true;
+            try {
+                const params = exportParams(formatType);
+                params.append('on_duplicate', mode);
                 const response = await fetch(`/rule/export/download?${params.toString()}`);
                 if (!response.ok) throw new Error('Export failed');
                 const blob = await response.blob();
@@ -320,6 +345,7 @@ const RuleExportAction = {
                 a.click();
                 window.URL.revokeObjectURL(url);
                 a.remove();
+                clashes.value = null;
             } catch (error) {
                 console.error("Export error:", error);
             } finally {
@@ -332,6 +358,9 @@ const RuleExportAction = {
             currentView,
             resetView,
             downloadFormat,
+            startDownload,
+            clashes,
+            onDuplicate,
             isOverLimit,
             MAX_LIMIT,
             effectiveCount,
@@ -443,7 +472,33 @@ const RuleExportAction = {
                                 </template>
                             </div>
 
-                            <div v-if="currentView === 'download'" class="row g-3">
+                            <!-- some rules share a name inside their content: say it, and let the user choose -->
+                            <div v-if="currentView === 'download' && clashes" class="rx-clash">
+                                <p class="mb-2"><i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>
+                                    <strong>[[ clashes.rules_concerned ]] rules</strong> share a name inside their content with another rule of this export.
+                                    Loaded together (one YARA folder, one Suricata ruleset), they would fail: <em>duplicate rule identifier</em>.</p>
+                                <ul class="rx-clash-list">
+                                    <li v-for="d in clashes.list.slice(0, 8)" :key="d.format + d.name"><code>[[ d.name ]]</code> <span class="text-muted">[[ d.format ]], [[ d.rules.length ]] rules</span></li>
+                                    <li v-if="clashes.list.length > 8" class="text-muted">and [[ clashes.list.length - 8 ]] more names</li>
+                                </ul>
+                                <label class="rx-opt" :class="{ on: onDuplicate === 'rename' }"><input type="radio" value="rename" v-model="onDuplicate">
+                                    <span><b>Make the names unique</b> <span class="badge bg-primary-subtle text-primary">recommended</span>
+                                    <small>Every rule is exported. In the files, each clashing name becomes <code>name_&lt;Rulezet uuid&gt;</code>
+                                    (YARA: <code>nemesis_6f3c…</code>; Sigma: the title; Suricata / Snort: a free sid from 9000000).
+                                    Search that name on Rulezet to find the rule again.</small></span></label>
+                                <label class="rx-opt" :class="{ on: onDuplicate === 'skip' }"><input type="radio" value="skip" v-model="onDuplicate">
+                                    <span><b>Leave the duplicates out</b><small>The first rule of each name is exported, the others are not. Nothing is renamed.</small></span></label>
+                                <label class="rx-opt" :class="{ on: onDuplicate === 'keep' }"><input type="radio" value="keep" v-model="onDuplicate">
+                                    <span><b>Export as they are</b><small>Every rule, contents unchanged: you sort out the names yourself.</small></span></label>
+                                <p class="small text-muted mt-2 mb-3">Each file is named <code>&lt;title&gt;_&lt;uuid&gt;</code> in every case, so no file replaces another. <code>metadata.json</code> in the zip lists what was renamed or left out.</p>
+                                <div class="d-flex gap-2 justify-content-end">
+                                    <button type="button" class="btn btn-sm btn-light rounded-pill px-3" @click="clashes = null">Back</button>
+                                    <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" :disabled="isProcessing" @click="startDownload(clashes.format, onDuplicate)">
+                                        <i class="fa-solid fa-download me-1"></i>Download</button>
+                                </div>
+                            </div>
+
+                            <div v-if="currentView === 'download' && !clashes" class="row g-3">
                                 <p class="text-muted small mb-2">Select your preferred export format:</p>
                                 <div class="col-12" v-for="opt in [
                                     {id: 'json_each', icon: 'fa-file-code', color: 'text-warning', title: 'JSON (Individual)', desc: 'Each rule as .json'},

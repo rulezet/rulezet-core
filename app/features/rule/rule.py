@@ -6830,8 +6830,11 @@ def get_rule_tags_display(rule_id):
 
 
 
-@rule_blueprint.route('/export/download', methods=['GET'])
-def download_rules_export():
+from app.features.rule.utils.rule_export_names import ON_DUPLICATE, dedupe, duplicates, safe_filename
+
+
+def _export_selection():
+    """(rules, filters) of an export request — an explicit selection, the rules list's filters, or the older ones."""
     filters = {
         "search": request.args.get("search"),
         "search_field": request.args.get("search_field", "all"),
@@ -6843,6 +6846,10 @@ def download_rules_export():
         "licenses": request.args.get("licenses"),
         "export_format": request.args.get("export_format", "json_each")
     }
+    if filters["export_format"] not in ("json_each", "ext_each", "merged_by_type"):
+        filters["export_format"] = "json_each"
+    on_duplicate = request.args.get("on_duplicate", "rename")
+    filters["on_duplicate"] = on_duplicate if on_duplicate in ON_DUPLICATE else "rename"
 
     vuln_raw = request.args.get("vulnerabilities", "")
     vuln_list = [v.strip() for v in vuln_raw.split(',') if v.strip()] if vuln_raw else []
@@ -6876,49 +6883,59 @@ def download_rules_export():
         )
         rules = query.all()
 
+    return rules, filters
+
+
+@rule_blueprint.route('/export/check', methods=['GET'])
+def check_rules_export():
+    """Before a download: the names inside the rules that more than one exported rule holds (same arguments)."""
+    rules, _ = _export_selection()
+    found = duplicates(rules)
+    return jsonify({"total": len(rules), "duplicates": found,
+                    "rules_concerned": len({r['id'] for d in found for r in d['rules']})})
+
+
+@rule_blueprint.route('/export/download', methods=['GET'])
+def download_rules_export():
+    rules, filters = _export_selection()
     if not rules:
         return "No rules found to export", 404
 
     memory_file = io.BytesIO()
-    
+    # unique file names (title_uuid); names inside the rules made unique or left out — never in JSON, which is re-imported
+    mode = "keep" if filters["export_format"] == "json_each" else filters["on_duplicate"]
+    exported, report = dedupe(rules, mode)
+
     with zipfile.ZipFile(memory_file, 'w', zipfile.ZIP_DEFLATED) as zf:
-        metadata = {
+        zf.writestr("rules_export/metadata.json", json.dumps({
             "export_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "total_rules": len(rules),
-            "applied_filters": filters
-        }
-        zf.writestr("rules_export/metadata.json", json.dumps(metadata, indent=4))
-
-        merged_contents = {}
-
-        for rule in rules:
+            "exported_rules": len(exported),
+            "applied_filters": filters,
+            "duplicate_names": report,
+        }, indent=4))
+        merged = {}
+        for rule, content in exported:
             rtype = rule.format.upper() if rule.format else "UNKNOWN"
-            safe_title = "".join([c if c.isalnum() else "_" for c in rule.title]) if rule.title else f"rule_{rule.id}"
-            
             if filters["export_format"] == 'json_each':
-                path = f"rules_export/{rtype}/{safe_title}_{rule.id}.json"
-                zf.writestr(path, json.dumps(rule_to_portable(rule), indent=4))
-
+                zf.writestr(f"rules_export/{rtype}/{safe_filename(rule, 'json')}", json.dumps(rule_to_portable(rule), indent=4))
             elif filters["export_format"] == 'ext_each':
+                zf.writestr(f"rules_export/{rtype}/{safe_filename(rule, rule.get_extension())}", content)
+            else:
                 ext = rule.get_extension()
-                path = f"rules_export/{rtype}/{safe_title}.{ext}"
-                content = rule.to_string() if callable(rule.to_string) else rule.to_string
-                zf.writestr(path, str(content))
-
-            elif filters["export_format"] == 'merged_by_type':
-                if rtype not in merged_contents:
-                    merged_contents[rtype] = [] 
-                content = rule.to_string() if callable(rule.to_string) else rule.to_string
-                merged_contents[rtype].append(f"\n// --- Rule: {rule.title} ({rule.id}) ---\n{content}\n")
-
-        if filters["export_format"] == 'merged_by_type':
-            for rtype, contents in merged_contents.items():
-                sample_rule = next((r for r in rules if (r.format.upper() if r.format else "UNKNOWN") == rtype), None)
-                sample_ext = sample_rule.get_extension() if sample_rule else "txt"
-                zf.writestr(f"rules_export/{rtype}/{rtype}_merged.{sample_ext}", "".join(contents))
+                title = " ".join((rule.title or "").split())
+                if ext == "xml":
+                    header = ""
+                elif ext in ("yml", "yaml", "kun"):
+                    header = f"---\n# Rule: {title} ({rule.uuid})\n"            # one YAML document each
+                else:
+                    header = f"{'//' if ext in ('yar', 'nov', 'kql') else '#'} --- Rule: {title} ({rule.uuid}) ---\n"
+                merged.setdefault((rtype, ext), []).append(f"\n{header}{content}\n")
+        for (rtype, ext), contents in merged.items():
+            zf.writestr(f"rules_export/{rtype}/{rtype}_merged.{ext}", "".join(contents))
 
     memory_file.seek(0)
-    log_activity("rule.export", f"Exported {len(rules)} rule(s) (format={filters['export_format']})",
+    log_activity("rule.export", f"Exported {len(exported)} of {len(rules)} rule(s) (format={filters['export_format']}, duplicates={mode})",
                  extra={"format": filters["export_format"], "count": len(rules)}, is_public=False)
     return send_file(
         memory_file,

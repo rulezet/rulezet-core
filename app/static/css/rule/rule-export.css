@@ -1,0 +1,9 @@
+/* The download window of the rule export (js/rule/ruleExportAction.js): rules sharing a name inside their content. */
+.rx-clash { font-size: .88rem; }
+.rx-clash-list { max-height: 9rem; overflow-y: auto; margin: 0 0 .8rem; padding: .5rem .8rem; list-style: none; border-radius: 9px; background: var(--light-bg-color); font-size: .82rem; }
+.rx-clash-list li { padding: .1rem 0; overflow-wrap: anywhere; }
+.rx-opt { font-family: var(--bs-body-font-family, sans-serif); letter-spacing: normal; display: flex; gap: .7rem; margin: 0 0 .5rem; padding: .7rem .85rem; border: 1px solid var(--border-color); border-radius: 10px; cursor: pointer; }
+.rx-opt.on { border-color: #1d4ed8; background: rgba(29, 78, 216, .05); }
+.rx-opt input { flex: none; margin-top: .2rem; accent-color: #1d4ed8; }
+.rx-opt small { display: block; margin-top: .15rem; font-size: .8rem; line-height: 1.45; color: var(--subtle-text-color); }
+.rx-opt code, .rx-clash code { font-size: .78rem; }

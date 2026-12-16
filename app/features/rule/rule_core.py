@@ -50,6 +50,17 @@ def _active():
     return Rule.query.filter(Rule.is_deleted == False)
 
 
+_EXPORT_NAME = re.compile(r'^.+?_([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})(?:\.\w{1,5})?$', re.I)
+
+
+def export_name_uuid(search):
+    """The Rulezet uuid at the end of a name an export gave a rule (rule_export_names.py): a YARA rule name
+    `nemesis_6f3c…` (uuid without dashes), a Sigma title or a file `<title>_<uuid>.yar`. As stored, with dashes; None
+    for any other search."""
+    m = _EXPORT_NAME.match((search or '').strip())
+    return '-'.join(m.groups()).lower() if m else None
+
+
 def search_rules_lite(query: str, limit: int = 5) -> list[dict]:
     """Lightweight rule lookup for the global nav search — public, no auth gate.
 
@@ -58,6 +69,7 @@ def search_rules_lite(query: str, limit: int = 5) -> list[dict]:
     substring matches, deduplicated. original_uuid is what an imported
     rule's source repo called it before Rulezet assigned its own uuid.
     """
+    query = export_name_uuid(query) or query          # "nemesis_<uuid>" from an export: that rule
     like_pattern = f"%{query}%"
     is_numeric = query.isdigit()
 
@@ -2665,10 +2677,14 @@ def filter_rules(search=None, search_field="all", author=None, sort_by=None, rul
         branch_list = [b.strip() for b in branch.split(',')] if isinstance(branch, str) else branch
         query = query.filter(Rule.branch.in_(branch_list))
 
+    if search and export_name_uuid(search):
+        # a name an export made unique ("nemesis_<uuid>", a file "<title>_<uuid>.yar"): the rule it came from
+        u = export_name_uuid(search)
+        query = query.filter(or_(Rule.uuid == u, Rule.original_uuid == u))
+        search = None
+
     if search:
         search = search.strip()
-
-
 
         if exact_match is True:
 
