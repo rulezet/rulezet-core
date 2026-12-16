@@ -1,0 +1,37 @@
+/* Admin → Integrations (admin/integrations.html): one card per integration. */
+.intg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 1.1rem; }
+.intg-card { position: relative; display: flex; flex-direction: column; gap: .8rem; padding: 1.25rem 1.3rem; border: 1px solid var(--border-color); border-radius: 12px;
+    background: var(--card-bg-color); color: var(--text-color); text-decoration: none; transition: border-color .15s; }
+.intg-card:hover { border-color: color-mix(in srgb, var(--c) 50%, transparent); color: var(--text-color); }
+.intg-top { display: flex; align-items: center; gap: .9rem; }
+.intg-link { color: inherit; text-decoration: none; }
+.intg-link::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }   /* the whole card opens the page */
+.intg-link:focus-visible::after { outline: 2px solid var(--c); outline-offset: 2px; }
+.intg-top h3 { margin: 0 0 .2rem; font: 700 1.1rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+.intg-logo { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--light-bg-color); }
+.intg-logo img { width: 34px; height: 34px; object-fit: contain; }
+.intg-logo--icon i { font-size: 1.7rem; color: var(--c); }
+.intg-dir { display: inline-flex; align-items: center; gap: .3rem; font: 700 .64rem 'Space Mono', ui-monospace, monospace; text-transform: uppercase; letter-spacing: .05em;
+    padding: .12rem .45rem; border-radius: 6px; color: #1d4ed8; background: rgba(29, 78, 216, .1); }
+.intg-dir.is-out { color: #0f766e; background: rgba(15, 118, 110, .1); }
+.intg-card p { margin: 0; font-size: .86rem; line-height: 1.55; color: var(--subtle-text-color); }
+.intg-figs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.intg-fig { display: flex; flex-direction: column; padding: .45rem .7rem; border-radius: 8px; background: var(--light-bg-color); min-width: 92px; }
+.intg-fig b { font: 700 .95rem 'Space Mono', ui-monospace, monospace; }
+.intg-fig span { font-size: .7rem; color: var(--subtle-text-color); }
+.intg-fig.is-warn { background: rgba(220, 38, 38, .08); }
+.intg-fig.is-warn b { color: #dc2626; }
+.intg-foot { margin-top: auto; display: flex; align-items: center; gap: 1rem; padding-top: .3rem; }
+.intg-open { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; font-size: .85rem; color: var(--c); }
+.intg-open i { font-size: .72rem; transition: transform .15s; }
+.intg-card:hover .intg-open i { transform: translateX(3px); }
+.intg-how { position: relative; z-index: 1; margin-left: auto; font-size: .8rem; color: var(--subtle-text-color); text-decoration: none; }
+.intg-how:hover { color: var(--text-color); text-decoration: underline; }
+.intg-state { align-self: flex-start; margin-left: auto; display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+.intg-state.is-on { color: #15803d; background: rgba(22, 163, 74, .13); }
+.intg-state.is-error { color: #dc2626; background: rgba(220, 38, 38, .1); }
+.intg-state.is-pending { color: #b45309; background: rgba(217, 119, 6, .13); }
+.intg-state.is-off { color: var(--subtle-text-color); background: var(--light-bg-color); }
+html[data-bs-theme="dark"] .intg-state.is-on { color: #4ade80; }
+html[data-bs-theme="dark"] .intg-state.is-error { color: #f87171; }
+html[data-bs-theme="dark"] .intg-state.is-pending { color: #fbbf24; }

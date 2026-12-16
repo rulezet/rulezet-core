@@ -5,7 +5,7 @@ import uuid as _uuid_mod
 
 import requests
 from app.features.ui.ui_core import render_ui
-from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
@@ -181,6 +181,9 @@ def admin_graph_template(name):
 def admin_list():
     if not current_user.is_admin():
         abort(403)
+    from app.features.ui.ui_core import current_ui
+    if current_ui() == 'v2':    # v2: posts are managed from the blog list itself (js/v2/blog/BlogAdminTools.js)
+        return redirect('/blog/')
     return render_template('blog/admin_list.html')
 
 

@@ -1,0 +1,41 @@
+{# Rulezet v2 — puts the Admin group tabs (v2/admin/_groups.html) into the page's header band: the classic
+   .explorer-banner, or a v2 .v2-ph without tabs of its own; and takes out of the page's old sub-menu (.dr-nav) what
+   the tabs now give: links to a page of an Admin group and the "Admin navigation" button with its panel
+   (a sub-menu left without any entry goes too; the page's own tabs stay). Runs during parsing, before the page's
+   scripts (modules are deferred), so a Vue app that owns these parts compiles the result. #}
+<script>
+(function () {
+    var bar = document.getElementById('v2-agroup')
+    if (!bar) return
+    var root = document.getElementById('rz-page') || document
+    var head = root.querySelector('.explorer-banner') || root.querySelector('.v2-ph:not(:has(.v2-ph-tabs))')
+    if (head) { head.appendChild(bar); bar.classList.add('is-in-head') }
+    var grouped = JSON.parse(bar.getAttribute('data-hrefs') || '[]').map(function (h) { return h.replace(/\/$/, '') })
+    root.querySelectorAll('.dr-nav-toggle, #adminNavPanel').forEach(function (el) { el.remove() })
+    root.querySelectorAll('.dr-nav').forEach(function (nav) {
+        if (nav === bar || bar.contains(nav)) return
+        nav.querySelectorAll('a.dr-nav__item[href]').forEach(function (a) {
+            var path = a.getAttribute('href').split(/[?#]/)[0].replace(/\/$/, '')
+            if (grouped.indexOf(path) !== -1) a.remove()
+        })
+        // the "Admin" label that introduced the old navigation button, now alone at the end
+        nav.querySelectorAll('.dr-nav__label').forEach(function (l) {
+            var n = l.nextElementSibling
+            while (n && n.classList.contains('dr-nav__sep')) n = n.nextElementSibling
+            if (!n) l.remove()
+        })
+        // separators left at an edge or side by side
+        var kids = Array.prototype.slice.call(nav.children)
+        kids.forEach(function (el, i) {
+            if (!el.classList.contains('dr-nav__sep')) return
+            var prev = el.previousElementSibling, next = el.nextElementSibling
+            if (!prev || !next || next.classList.contains('dr-nav__sep')) el.remove()
+        })
+        // empty = nothing left but separators and labels (a page's own tabs may get their class from Vue later)
+        var left = Array.prototype.filter.call(nav.children, function (el) {
+            return !el.classList.contains('dr-nav__sep') && !el.classList.contains('dr-nav__label')
+        })
+        if (!left.length) nav.remove()
+    })
+})()
+</script>

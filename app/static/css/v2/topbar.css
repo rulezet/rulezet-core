@@ -106,6 +106,36 @@ body:has(> .v2-top) { padding-top: 72px; }
 .v2m-badge { min-width: 18px; padding: 0 .35rem; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; text-align: center; }
 
 @media (max-width: 1150px) { .v2-search { max-width: 240px; } }
+/* an Admin entry with sub-pages: the entry opens its page, the ">" at its edge shows the sub-pages */
+.v2m-parent { position: relative; }
+.v2m-parent.has-sub > .v2m-item { padding-right: 2.4rem; }
+.v2m-arrow > button { position: absolute; top: 0; right: 0; height: 100%; width: 2.1rem; display: grid; place-items: center; border: 0; border-radius: 0 8px 8px 0; background: none; color: var(--v2-muted); font-size: 10px; cursor: pointer; }
+.v2m-fly { display: flex; flex-direction: column; gap: 1px; }
+.v2m-fly-item { display: flex; align-items: center; gap: .6rem; padding: .42rem .6rem; border-radius: 7px; font-size: 13px; color: var(--v2-text); white-space: nowrap; }
+.v2m-fly-item i, .v2m-fly-logo { width: 16px; text-align: center; font-size: 12px; color: var(--v2-muted); flex: none; }
+.v2m-fly-logo { height: 16px; object-fit: contain; }
+.v2m-fly-item:hover { background: var(--v2-bg); }
+.v2m-fly-item:hover i, .v2m-fly-item.is-active i { color: var(--v2-accent); }
+.v2m-fly-item.is-active { color: var(--v2-accent); font-weight: 600; }
+@media (min-width: 901px) {
+    .v2m-fly { position: absolute; top: -.45rem; left: calc(100% - 4px); z-index: 45; min-width: 210px; padding: .45rem;
+        background: var(--v2-surface); border: 1px solid var(--v2-border); border-radius: 12px; box-shadow: 0 16px 40px rgba(15, 23, 42, .16);
+        opacity: 0; visibility: hidden; transition: opacity .12s, visibility .12s; }
+    .v2m-arrow:hover .v2m-fly, .v2m-arrow:focus-within .v2m-fly, .v2m-arrow.is-open .v2m-fly { opacity: 1; visibility: visible; }
+    .v2m-arrow:hover > button, .v2m-arrow > button:focus-visible { background: var(--v2-accent-soft); color: var(--v2-accent); }
+}
+@media (min-width: 901px) and (max-width: 1180px) {   /* no room beside the last column: under the arrow */
+    .v2m-col:last-child .v2m-fly { top: calc(100% - 4px); left: auto; right: 0; }
+}
+@media (max-width: 900px) {
+    .v2m-arrow > button { width: 48px; height: 52px; font-size: 13px; }
+    .v2m-arrow.is-open > button { color: var(--v2-accent); transform: rotate(90deg); }
+    .v2m-parent.has-sub > .v2m-item { padding-right: 3.2rem !important; }
+    .v2m-arrow:not(.is-open) .v2m-fly { display: none; }
+    .v2m-fly { margin: 0 0 .4rem 2.1rem; padding-left: .5rem; border-left: 1px solid var(--v2-border); }
+    .v2m-fly-item { padding: .5rem; font-size: 14px; }
+}
+
 /* desktop with a mouse: open on hover too */
 @media (hover: hover) and (min-width: 901px) {
     .v2m-menu:hover .v2m-panel, .v2m-menu:focus-within .v2m-panel { opacity: 1; visibility: visible; transform: none; }
@@ -126,7 +156,8 @@ body:has(> .v2-top) { padding-top: 72px; }
     .v2-search .gs-panel { position: fixed; top: 72px; left: .5rem; right: .5rem; width: auto; }
     body.v2m-open .v2m {
         display: flex; flex-direction: column; align-items: stretch; gap: 0;
-        position: fixed; inset: 72px 0 0 0; z-index: 60; margin: 0; padding: .5rem 1rem 2rem;
+        position: fixed; inset: 72px 0 auto 0; height: calc(100dvh - 72px); z-index: 60;   /* not bottom: 0 — the bar's blur makes it the reference */
+         margin: 0; padding: .5rem 1rem 2rem;
         overflow-y: auto; background: var(--v2-surface);
     }
     body.v2m-open .v2m-menu { border-bottom: 1px solid var(--v2-border); }

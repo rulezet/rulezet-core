@@ -283,8 +283,10 @@
                     {% endif %}
                 </button>
 
+                {% if ui_mode == 'v2' %}{% include 'v2/admin/_groups.html' %}{% endif %}
                 {% block content %}
                 {% endblock %}
+                {% if ui_mode == 'v2' %}{% include 'v2/admin/_groups_place.html' %}{% endif %}
             </main>
             {% if csrf_token()|safe %}
             <div style="visibility: hidden; display: none">

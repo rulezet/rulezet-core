@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{# Admin → Integrations: the entry page — one card per integration, each opening its own page
+   (features/admin/integrations). Same template in both interfaces; v2 restyles the banner and adds the group tabs. #}
+{% block title %}Integrations — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin/integrations.css') }}">
+{% endblock %}
+{% block content %}
+<div class="container-fluid my-4">
+  <div class="explorer-banner mb-4">
+    <i class="fa-solid fa-plug banner-watermark"></i>
+    <nav aria-label="breadcrumb" class="mb-2">
+      <ol class="breadcrumb mb-0" style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.03em;">
+        <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted">Home</a></li>
+        <li class="breadcrumb-item active text-muted" aria-current="page">Integrations</li>
+      </ol>
+    </nav>
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <div class="banner-icon"><i class="fa-solid fa-plug"></i></div>
+      <div><h2 class="fw-bold mb-1">Integrations</h2><div class="banner-accent"></div></div>
+    </div>
+    <p class="text-muted mb-0" style="max-width:640px;font-size:.95rem;">
+      How Rulezet talks to other tools: rules pulled from other Rulezet instances, pushed to Velociraptor and MISP, mirrored into git repositories.
+    </p>
+  </div>
+
+  {% macro figure(value, label, warn=false) -%}
+  <div class="intg-fig{% if warn %} is-warn{% endif %}"><b>{{ value }}</b><span>{{ label }}</span></div>
+  {%- endmacro %}
+
+  {# is it set up? (integrations_core._state) #}
+  {% macro badge(state) -%}
+  {% set b = {'on': ('circle-check', 'Set up', 'Set up and working'), 'error': ('triangle-exclamation', 'To fix', 'Set up, but the last run or test failed'),
+              'pending': ('hourglass-half', 'To finish', 'Added, but not tested or switched off'), 'off': ('circle', 'Not set up', 'Nothing configured yet')}[state] %}
+  <span class="intg-state is-{{ state }}" title="{{ b[2] }}"><i class="fa-{{ 'regular' if state == 'off' else 'solid' }} fa-{{ b[0] }}"></i>{{ b[1] }}</span>
+  {%- endmacro %}
+
+  <div class="intg-grid">
+    <div class="intg-card" style="--c:#1d4ed8">
+      <div class="intg-top">
+        <span class="intg-logo"><img src="{{ url_for('static', filename='image/rulezet_official_logo.png') }}" alt=""></span>
+        <div><h3><a href="/connector/list" class="intg-link">Rulezet connectors</a></h3><span class="intg-dir"><i class="fa-solid fa-arrow-down"></i>Pull in</span></div>
+        {{ badge(s.connectors.state) }}
+      </div>
+      <p>Bring the rules and bundles of another Rulezet instance into this one, matched by UUID, kept up to date at each pull.</p>
+      <div class="intg-figs">
+        {{ figure(s.connectors.total, 'connector' if s.connectors.total == 1 else 'connectors') }}
+        {{ figure(s.connectors.last or '—', 'last pull') }}
+        {% if s.connectors.errors %}{{ figure(s.connectors.errors, 'in error', true) }}{% endif %}
+      </div>
+      <div class="intg-foot"><span class="intg-open">Open connectors<i class="fa-solid fa-arrow-right"></i></span>
+        <a href="/connector/how-it-works" class="intg-how">How it works</a></div></div>
+
+    <div class="intg-card" style="--c:#c2410c">
+      <div class="intg-top">
+        <span class="intg-logo"><img src="{{ url_for('static', filename='custom-icon/velociraptor-remove-bg.svg') }}" alt=""></span>
+        <div><h3><a href="/velociraptor/list" class="intg-link">Velociraptor</a></h3><span class="intg-dir is-out"><i class="fa-solid fa-arrow-up"></i>Push out</span></div>
+        {{ badge(s.velociraptor.state) }}
+      </div>
+      <p>Send a rule as a YARA / Sigma artifact to a Velociraptor server, authenticated by mutual TLS.</p>
+      <div class="intg-figs">
+        {{ figure(s.velociraptor.total, 'server' if s.velociraptor.total == 1 else 'servers') }}
+        {{ figure(s.velociraptor.verified, 'verified') }}
+        {{ figure(s.velociraptor.pushed, 'artifacts pushed') }}
+        {% if s.velociraptor.errors %}{{ figure(s.velociraptor.errors, 'in error', true) }}{% endif %}
+      </div>
+      <div class="intg-foot"><span class="intg-open">Open Velociraptor<i class="fa-solid fa-arrow-right"></i></span>
+        <a href="/velociraptor/how-it-works" class="intg-how">How it works</a></div></div>
+
+    <div class="intg-card" style="--c:#0f766e">
+      <div class="intg-top">
+        <span class="intg-logo"><img src="{{ url_for('static', filename='custom-icon/misp.svg') }}" alt=""></span>
+        <div><h3><a href="/misp/list" class="intg-link">MISP</a></h3><span class="intg-dir is-out"><i class="fa-solid fa-arrow-up"></i>Push out</span></div>
+        {{ badge(s.misp.state) }}
+      </div>
+      <p>Push a rule's MISP object or MISP event to a connected MISP instance, with its API key.</p>
+      <div class="intg-figs">
+        {{ figure(s.misp.total, 'instance' if s.misp.total == 1 else 'instances') }}
+        {{ figure(s.misp.verified, 'verified') }}
+        {{ figure(s.misp.pushed, 'pushes') }}
+        {% if s.misp.errors %}{{ figure(s.misp.errors, 'in error', true) }}{% endif %}
+      </div>
+      <div class="intg-foot"><span class="intg-open">Open MISP<i class="fa-solid fa-arrow-right"></i></span>
+        <a href="/misp/how-it-works" class="intg-how">How it works</a></div></div>
+
+    <div class="intg-card" style="--c:#f05133">
+      <div class="intg-top">
+        <span class="intg-logo intg-logo--icon"><i class="fa-brands fa-git-alt"></i></span>
+        <div><h3><a href="/admin/rule_mirror" class="intg-link">Rulesets mirror</a></h3><span class="intg-dir is-out"><i class="fa-solid fa-arrow-up"></i>Mirror out</span></div>
+        {{ badge(s.mirror.state) }}
+      </div>
+      <p>Write every active, public rule as plain files into git repositories, on a schedule set in Workflows.</p>
+      <div class="intg-figs">
+        {{ figure(s.mirror.total, 'repository' if s.mirror.total == 1 else 'repositories') }}
+        {{ figure(s.mirror.active, 'switched on') }}
+        {{ figure(s.mirror.last or '—', 'last sync') }}
+        {% if s.mirror.errors %}{{ figure(s.mirror.errors, 'in error', true) }}{% endif %}
+      </div>
+      <div class="intg-foot"><span class="intg-open">Open Rulesets mirror<i class="fa-solid fa-arrow-right"></i></span>
+        <a href="/admin/rule_mirror/how-it-works" class="intg-how">How it works</a></div></div>
+  </div>
+</div>
+{% endblock %}

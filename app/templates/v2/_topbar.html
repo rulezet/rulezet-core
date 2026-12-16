@@ -90,7 +90,11 @@
             const m = e.target.closest('.v2m-menu')
             document.querySelectorAll('.v2m-menu.is-open').forEach(x => x !== m && x.classList.remove('is-open'))
             if (m && e.target.closest('.v2m-top')) m.classList.toggle('is-open')
+            // the ">" of an Admin entry: its sub-pages (hover opens them too on a desktop)
+            const arrow = e.target.closest('.v2m-arrow > button')?.parentElement
+            document.querySelectorAll('.v2m-arrow.is-open').forEach(x => x !== arrow && x.classList.remove('is-open'))
+            if (arrow) arrow.classList.toggle('is-open')
         })
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.v2m-menu.is-open').forEach(x => x.classList.remove('is-open')) })
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.v2m-menu.is-open, .v2m-arrow.is-open').forEach(x => x.classList.remove('is-open')) })
         document.addEventListener('click', e => { document.querySelectorAll('.v2-new[open], .v2-user[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open') }) })
     </script>

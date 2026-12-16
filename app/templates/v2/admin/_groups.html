@@ -1,0 +1,22 @@
+{# Rulezet v2 — the Admin groups (v2 mode only, included by base.html): pages that belong together keep their own
+   address and template, and show the group's tabs at the bottom of their header band (moved there by
+   v2/admin/_groups_place.html, right after the page content, before the page's own scripts mount Vue). A tab is shown only to whoever may open its page (the pages still
+   check it themselves); the strip appears only with two tabs or more. Same groups as the Admin menu (v2/_menu.html). #}
+{% if current_user.is_authenticated %}
+{% set p = request.path %}
+{% import 'v2/admin/_group_defs.html' as gd with context %}
+{% set groups = gd.groups %}
+{% for title, gicon, tabs in groups %}
+    {% set shown = tabs | selectattr(3) | list %}
+    {% set ns = namespace(here=false) %}
+    {% for t in shown %}{% for pre in t[4] %}{% if p.startswith(pre) %}{% set ns.here = true %}{% endif %}{% endfor %}{% endfor %}
+    {% if ns.here and shown | length > 1 %}
+<nav class="v2-agroup" id="v2-agroup" aria-label="{{ title }}" data-hrefs="{{ (groups | map(attribute=2) | sum(start=[]) | map(attribute=0) | list) | tojson | forceescape }}">
+    {% for href, icon, label, allowed, prefixes in shown %}
+        {% set ns2 = namespace(on=false) %}{% for pre in prefixes %}{% if p.startswith(pre) %}{% set ns2.on = true %}{% endif %}{% endfor %}
+    <a href="{{ href }}" class="{{ 'is-active' if ns2.on }}"{% if ns2.on %} aria-current="page"{% endif %}>{{ gd.icon(icon, 'v2-agroup-logo') }}{{ label }}</a>
+    {% endfor %}
+</nav>
+    {% endif %}
+{% endfor %}
+{% endif %}

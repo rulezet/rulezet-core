@@ -198,6 +198,15 @@ def heatmap_data():
     return jsonify(get_global_coverage())
 
 
+@attack_blueprint.route('/gaps_data')
+@cache.cached(timeout=60 * 60 * 6)
+def gaps_data():
+    """Techniques no active rule covers, by tactic — the "No rule yet" tab of the v2 ATT&CK page. Public like
+    /heatmap_data (it only says what that page leaves out), same 6h cache."""
+    from app.features.attack.attack_core import get_coverage_gaps
+    return jsonify(get_coverage_gaps())
+
+
 @attack_blueprint.route('/technique/<string:technique_id>')
 def technique_detail(technique_id):
     """Public technique page — built like the CVE response kit (attack_kit_core.py)."""

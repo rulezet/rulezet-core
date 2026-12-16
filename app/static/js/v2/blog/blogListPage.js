@@ -8,6 +8,7 @@
 import UserChip from '/static/js/components/UserChip.js'
 import FilterMenu from '/static/js/components/FilterMenu.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js'
+import { BlogWriteMenu, BlogPostMenu } from '/static/js/v2/blog/BlogAdminTools.js'
 import { create_message } from '/static/js/toaster.js'
 
 const { createApp, ref, reactive, computed, watch, onMounted } = Vue
@@ -28,7 +29,8 @@ const VIEW_KEY = 'rz-blog-view'
 export function mountBlogList(el, { isAdmin }) {
     createApp({
         delimiters: ['[[', ']]'],
-        components: { 'user-chip': UserChip, 'filter-menu': FilterMenu, 'pagination-component': PaginationComponent },
+        components: { 'user-chip': UserChip, 'filter-menu': FilterMenu, 'pagination-component': PaginationComponent,
+            'blog-write-menu': BlogWriteMenu, 'blog-post-menu': BlogPostMenu },
         setup() {
             const u = new URLSearchParams(location.search)
             const f = reactive({
@@ -61,6 +63,9 @@ export function mountBlogList(el, { isAdmin }) {
                 if (page.value > 1) p.set('page', page.value)
                 history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''))
             }
+
+            // admins: a post deleted from its ⋮ menu
+            function onDeleted() { if (posts.value.length === 1 && page.value > 1) page.value--; fetchPosts(); loadSide() }
 
             let seq = 0
             async function fetchPosts() {
@@ -165,7 +170,7 @@ export function mountBlogList(el, { isAdmin }) {
             return {
                 isAdmin, f, q, sort, view, posts, total, page, totalPages, loading, broken, picked, side,
                 menus, menuValue, setFilter, toggleTag, clearFilters, setSort, chips, removeChip, sortLabel, SORTS, KINDS,
-                onSearch, clearSearch, goToPage, shownTags, rssUrl, copied, copyRss, featured, listed, postUrl, open, excerptOf, readingTime, dateOf, dayOf, monthOf, kindsOf,
+                onSearch, clearSearch, goToPage, shownTags, rssUrl, copied, copyRss, featured, listed, postUrl, open, excerptOf, readingTime, dateOf, dayOf, monthOf, kindsOf, onDeleted,
             }
         },
     }).mount(el)

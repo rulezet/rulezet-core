@@ -4,12 +4,29 @@
 {% set p = request.path %}
 {% set authed = current_user.is_authenticated %}
 {% set admin = authed and current_user.is_admin() %}
+{% if authed %}{% import 'v2/admin/_group_defs.html' as gd with context %}{% endif %}
 {% macro item(href, icon, label, sub=none, active=false, badge=none, brand=false) -%}
 <a href="{{ href }}" class="v2m-item{% if active %} is-active{% endif %}">
     <span class="v2m-ico"><i class="fa-{{ 'brands' if brand else 'solid' }} fa-{{ icon }}"></i></span>
     <span class="v2m-txt"><span class="v2m-label">{{ label }}{% if badge %}<span class="v2m-badge">{{ badge }}</span>{% endif %}</span>
     {% if sub %}<span class="v2m-desc">{{ sub }}</span>{% endif %}</span>
 </a>
+{%- endmacro %}
+{# an Admin entry with sub-pages: the entry opens its page; only the ">" at its edge shows the sub-pages
+   (hover, click or keyboard), beside it — under it on a phone.
+   children: [(href, icon, label, …)] — icon as in v2/admin/_group_defs.html #}
+{% macro parent(href, icon, label, sub, active, children, badge=none) -%}
+<div class="v2m-parent{% if children|length > 1 %} has-sub{% endif %}">
+    {{ item(href, icon, label, sub, active, badge) }}
+    {% if children|length > 1 %}
+    <div class="v2m-arrow">
+    <button type="button" aria-label="{{ label }}: its pages" aria-haspopup="true"><i class="fa-solid fa-chevron-right"></i></button>
+    <div class="v2m-fly" role="menu" aria-label="{{ label }}">
+        {% for c in children %}<a href="{{ c[0] }}" class="v2m-fly-item{% if request.full_path.rstrip('?') == c[0] %} is-active{% endif %}" role="menuitem">{{ gd.icon(c[1], 'v2m-fly-logo') }}<span>{{ c[2] }}</span></a>{% endfor %}
+    </div>
+    </div>
+    {% endif %}
+</div>
 {%- endmacro %}
 {% macro menu(title, active=false, wide=false) -%}
 <div class="v2m-menu{% if active %} is-active{% endif %}">
@@ -68,46 +85,38 @@
         {{ item('/community/comments', 'comments', 'Discussions', 'Comments and public channels', p == '/community/comments') }}
     {% endcall %}
 
+    {# Admin: grouped pages share one entry and show the group's tabs (v2/admin/_groups.html) #}
     {% if authed and (admin or current_user.has_permission('rule.tag_any') or current_user.has_permission('ai.manage')) %}
-    {% call menu('Admin', '/admin' in p or p == '/rule/trash', admin) %}
-        {% if admin %}
+    {% set in_rulebase = p == '/rule/admin/manage_format_rule' or p.startswith('/tags/admin/list') or p.startswith('/attack/admin') or p == '/rule/trash' %}
+    {% call menu('Admin', '/admin' in p or p == '/rule/trash' or p == '/requests' and admin or p.startswith('/connector') or p.startswith('/velociraptor') or p.startswith('/misp/list'), admin) %}
         <div class="v2m-col">
-            <div class="v2m-head">People</div>
-            {{ item('/account/admin/all_users', 'users', 'Users', none, p == '/account/admin/all_users') }}
-            {{ item('/admin/roles/list', 'user-lock', 'Roles', none, p.startswith('/admin/roles')) }}
-            {{ item('/requests', 'envelope', 'Ownerships', none, p == '/requests') }}
-            {{ item('/report/admin', 'triangle-exclamation', 'Reports', none, p.startswith('/report/admin')) }}
-            <div class="v2m-head">Content</div>
-            {{ item('/rule/admin/manage_format_rule', 'file-code', 'Formats', none, p == '/rule/admin/manage_format_rule') }}
-            {{ item('/attack/admin/list', 'crosshairs', 'ATT&CK', none, p.startswith('/attack/admin')) }}
-            {{ item('/rule/trash', 'trash-can-arrow-up', 'Trash', none, p == '/rule/trash') }}
-            {{ item('/blog/admin/', 'newspaper', 'Blog', none, p.startswith('/blog/admin')) }}
-        </div>
-        {% endif %}
-        <div class="v2m-col">
-            {% if admin or current_user.has_permission('rule.tag_any') %}
-            <div class="v2m-head">Tags</div>
-            {{ item('/tags/admin/list', 'tag', 'Tags', none, p.startswith('/tags/admin/list')) }}
-            {{ item('/tags/admin/validation', 'shield-virus', 'Rule validation', none, p == '/tags/admin/validation') }}
+            {% if admin %}
+            <div class="v2m-head">People &amp; content</div>
+            {{ parent('/account/admin/all_users', 'users', 'People', 'Users and roles', p == '/account/admin/all_users' or p.startswith('/admin/roles'), gd.kids['People']) }}
+            {{ parent('/report/admin', 'shield-halved', 'Moderation', 'Reports, ownership requests, messages, media', p.startswith('/report/admin') or p == '/requests' or p.startswith('/admin/messages') or p.startswith('/admin/media'), gd.kids['Moderation']) }}
             {% endif %}
+            {% if admin or current_user.has_permission('rule.tag_any') %}
+            {{ parent('/rule/admin/manage_format_rule' if admin else '/tags/admin/list', 'database', 'Rule base', 'Formats, tags, ATT&CK, trash' if admin else 'Tags', in_rulebase, gd.kids['Rule base']) }}
+            {% endif %}
+        </div>
+        <div class="v2m-col">
             <div class="v2m-head">Automation</div>
             {% if admin or current_user.has_permission('ai.manage') %}
-            {{ item('/ai/admin/overview', 'robot', 'AI', none, p.startswith('/ai/admin'), ai_pending_requests() or none) }}
+            {{ parent('/ai/admin/overview', 'robot', 'AI', 'Agents, providers, models', p.startswith('/ai/admin'), gd.menu_subs.ai, ai_pending_requests() or none) }}
             {% endif %}
             {% if admin %}
-            {{ item('/admin/jobs/list', 'gears', 'Jobs', none, p.startswith('/admin/jobs')) }}
-            {{ item('/admin/tasks/', 'calendar-check', 'Workflows', none, p.startswith('/admin/tasks')) }}
-            {{ item('/admin/rule_mirror', 'git-alt', 'Rulesets mirror', none, p == '/admin/rule_mirror', brand=true) }}
+            {{ item('/admin/jobs/list', 'gears', 'Jobs', 'Background work', p.startswith('/admin/jobs')) }}
+            {{ parent('/admin/tasks/', 'calendar-check', 'Workflows', 'Scheduled tasks', p.startswith('/admin/tasks'), gd.menu_subs.workflows) }}
+            {{ parent('/admin/integrations', 'plug', 'Integrations', 'Connectors, Velociraptor, MISP, Rulesets mirror', p == '/admin/integrations' or p.startswith('/connector') or p.startswith('/velociraptor') or p.startswith('/misp/list') or p.startswith('/admin/rule_mirror'), gd.kids['Integrations']) }}
             {% endif %}
         </div>
         {% if admin %}
         <div class="v2m-col">
             <div class="v2m-head">System</div>
-            {{ item('/connector/list', 'plug', 'Integrations', none, p.startswith('/connector')) }}
             {% if is_official %}{{ item('/account/admin/instances', 'earth-americas', 'Instances', none, p == '/account/admin/instances') }}{% endif %}
-            {{ item('/admin/configuration', 'sliders', 'Configuration', none, p.startswith('/admin/configuration')) }}
-            {{ item('/admin/settings', 'server', 'Server', none, p == '/admin/settings') }}
-            {{ item('/admin/logs', 'list-ul', 'Logs', none, p == '/admin/logs') }}
+            {{ parent('/admin/configuration', 'sliders', 'Configuration', 'Settings, graph styles', p.startswith('/admin/configuration') or p.startswith('/admin/pivotick'), gd.kids['Configuration']) }}
+            {{ parent('/admin/settings', 'server', 'Server', none, p == '/admin/settings', gd.menu_subs.server) }}
+            {{ parent('/admin/logs', 'list-ul', 'Logs', none, p.startswith('/admin/logs'), gd.menu_subs.logs) }}
         </div>
         {% endif %}
     {% endcall %}

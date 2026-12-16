@@ -41,6 +41,7 @@
         <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-update" role="tab">
             <i class="fa-solid fa-bolt"></i><span>Update &amp; Parse</span>
         </a>
+        {% if ui_mode != 'v2' %}{# v2: figures on Insights, uncovered techniques on the public ATT&CK page #}
         <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-analytics" role="tab" @click="loadAnalytics">
             <i class="fa-solid fa-chart-bar"></i><span>Analytics</span>
         </a>
@@ -48,6 +49,7 @@
             <i class="fa-solid fa-triangle-exclamation"></i><span>Coverage Gaps</span>
             <span v-if="gapTotal > 0" class="dr-nav__badge" style="background:#ffc107;color:#000;">[[ gapTotal ]]</span>
         </a>
+        {% endif %}
         <span class="dr-nav__sep"></span>
         {{ anav.admin_nav_toggle() }}
     </div>

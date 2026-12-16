@@ -1,4 +1,4 @@
-/* tags/validation.html — moved out of the template's inline <style> */
+/* Rule validation (ValidationRunner.js), shown by the Rule actions page (rule_actions/hub.html, module "validation"). */
 /* Same section-card pattern as detail_rule_propose_edit.html — a thin blue
    accent bar + small-caps title, instead of a plain Bootstrap card header. */
 .vr-card { background: var(--card-bg-color); border: 1px solid var(--border-color); border-radius: 14px; overflow: hidden; margin-bottom: 1.25rem; }

@@ -185,6 +185,21 @@
       "help": "Compares the rules with the others and lists the near duplicates, to merge or update. Opens the similarity session page once it starts; history on Admin → Similar rules."
     },
     {
+      "key": "validation",
+      "group": "Quality",
+      "permission": "rule.tag_any",
+      "scope": "any",
+      "access": "all",
+      "label": "Rule validation",
+      "icon": "fa-solid fa-shield-virus",
+      "color": "#d63384",
+      "text": "Scan every rule against known-clean files and quarantine the ones that fire.",
+      "help": "Runs rulezet-validation: every rule of the instance is scanned against a corpus of known-clean binaries; the rules that fire are listed with a proposed false-positive risk tag (MISP taxonomy). Nothing is applied automatically: accept the proposed tag or apply another from the result list. The rules picked above do not change what is scanned.",
+      "job_types": [
+        "rule_validation_run"
+      ]
+    },
+    {
       "key": "ai_analysis",
       "group": "AI",
       "permission": "ai.use",

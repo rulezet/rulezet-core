@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/diff-viewer.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/report-modal.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/similarity/duplicate-table.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tags/validation.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/account/user-picker.css') }}">
 {% endblock %}
@@ -145,10 +146,13 @@
                 </div>
             </div>
 
-            <div v-if="scope.mine && !USER_MODULES.includes(module)" class="alert alert-warning small">
+            <div v-if="module === 'validation'" class="alert alert-info small">
+                <i class="fa-solid fa-circle-info me-2"></i>Rule validation scans every rule of the instance: the rules picked above do not change what is scanned.
+            </div>
+            <div v-if="scope.mine && !USER_MODULES.includes(module) && module !== 'validation'" class="alert alert-warning small">
                 <i class="fa-solid fa-circle-info me-2"></i>This module works on All rules or on rules you choose — not on My rules.
             </div>
-            <div v-if="extraFilters && !USER_MODULES.includes(module)" class="alert alert-info small">
+            <div v-if="extraFilters && !USER_MODULES.includes(module) && module !== 'validation'" class="alert alert-info small">
                 <i class="fa-solid fa-circle-info me-2"></i>This module keeps only the format of the "all matching" selection
                 ([[ scope.format || 'every format' ]]): the other filters are not applied. Tick rules to narrow it down.
             </div>
@@ -177,6 +181,10 @@
             <rule-metadata-extractor v-if="module === 'metadata'" :key="'meta-' + scopeKey" :scope="scope"
                 :csrf-token="csrfToken" :formats="metadataFormats" @notify="notify">
             </rule-metadata-extractor>
+
+            <validation-runner v-if="module === 'validation'" :csrf-token="csrfToken" :current-user-id="RA_USER_ID"
+                :current-user-is-admin="IS_ADMIN" :current-user-is-authenticated="true" active-tab="validation" @notify="validationNotify">
+            </validation-runner>
 
             <malware-detector v-if="module === 'malware'" :scope="scope" :csrf-token="csrfToken" @notify="notify">
             </malware-detector>
@@ -213,6 +221,7 @@ import PlatformTagsModule from '/static/js/admin/platformTagsModule.js'
 import ImportedTagsExtractor from '/static/js/admin/importedTagsExtractor.js'
 import RuleMetadataExtractor from '/static/js/admin/ruleMetadataExtractor.js'
 import MalwareDetector from '/static/js/admin/malwareDetector.js'
+import ValidationRunner from '/static/js/tags/manage/ValidationRunner.js'
 import RuleList from '/static/js/rule/ruleList.js'
 import { TagsModule, DeleteModule, ExportModule, FolderModule } from '/static/js/rule_actions/userModules.js'
 import { QualityModule, OwnershipModule, AiAnalysisModule, SimilarModule } from '/static/js/rule_actions/jobModules.js'
@@ -229,7 +238,8 @@ const parseableFields    = {{ parseable_fields | tojson | safe }};
 const importedTagFormats = {{ imported_tag_formats | tojson | safe }};
 const metadataFormats    = {{ metadata_formats | tojson | safe }};
 const csrfToken          = '{{ csrf_token() }}';
-window.RA_USER_ID        = {{ current_user.id }};   // export of My rules by filters (userModules.js)
+window.RA_USER_ID        = {{ current_user.id }};
+const IS_ADMIN           = {{ is_admin | tojson }};   // export of My rules by filters (userModules.js)
 
 // The modules this user may use (setting rule_actions.modules, filtered on the server by role)
 const MODULES = {{ modules | tojson }};
@@ -245,6 +255,7 @@ createApp({
         'imported-tags-extractor': ImportedTagsExtractor,
         'rule-metadata-extractor': RuleMetadataExtractor,
         'malware-detector': MalwareDetector,
+        'validation-runner': ValidationRunner,
         'rule-list': RuleList,
         'tags-module': TagsModule,
         'delete-module': DeleteModule,
@@ -263,6 +274,8 @@ createApp({
     },
     setup() {
         function notify(msg, cls = 'info-subtle') { create_message(msg, cls); }
+        // ValidationRunner emits { message, level }
+        function validationNotify({ message, level }) { create_message(message, level === 'error' ? 'danger-subtle' : level === 'success' ? 'success-subtle' : 'info-subtle'); }
 
         // ── 1 · Rules: 'ALL' (optionally one format, from "all matching" in the picker) or ids ──
         const HAS_ALL = {{ has_all | tojson }};
@@ -339,7 +352,7 @@ createApp({
         return {
             USER_MODULES, canLiftAiCaps, extraFilters, fieldMeta, parseableFields, importedTagFormats, metadataFormats, csrfToken, notify,
             scope, scopeKey, pickerOpen, isAllRules, isPicked, onSend, resetScope, mineScope,
-            modules, groups, module, current, hasPanel, selectModule,
+            modules, groups, module, current, hasPanel, selectModule, validationNotify, IS_ADMIN, RA_USER_ID: window.RA_USER_ID,
             resumeJobUuid, onJobUuidChanged,
         };
     }

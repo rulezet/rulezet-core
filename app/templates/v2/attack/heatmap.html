@@ -17,6 +17,10 @@
             <p class="v2-ph-desc">Rules per MITRE ATT&amp;CK tactic and technique. Open a technique to see its rules, coverage and gaps.</p>
         </div>
     </div>
+    <nav class="v2-ph-tabs" aria-label="ATT&amp;CK views">
+        <a href="/attack/heatmap" :class="{ 'is-active': view === 'matrix' }" @click.prevent="setView('matrix')"><i class="fa-solid fa-table-cells"></i>Covered</a>
+        <a href="/attack/heatmap?view=gaps" :class="{ 'is-active': view === 'gaps' }" @click.prevent="setView('gaps')"><i class="fa-regular fa-circle"></i>No rule yet</a>
+    </nav>
 </div>
 
 <div class="va-toolbar" data-tour="attack-search">
@@ -26,9 +30,20 @@
     </div>
 </div>
 
-<div v-if="loading" class="va-skel" aria-hidden="true">
+<div v-if="loading && view === 'matrix' || view === 'gaps' && !gaps" class="va-skel" aria-hidden="true">
     <div class="va-skel-stats"><span v-for="n in 4" :key="n"></span></div>
     <div class="va-skel-cols"><div v-for="n in 10" :key="n" class="va-skel-col"><span class="va-skel-head"></span><span v-for="m in 12" :key="m"></span></div></div>
+</div>
+
+<!-- techniques no rule covers, by tactic -->
+<div v-else-if="view === 'gaps'" class="va-gaps">
+    <p class="va-gaps-sum"><b>[[ gapTotal ]]</b> technique[[ gapTotal === 1 ? '' : 's' ]] without a rule[[ searchQuery.trim() ? ' for this search' : '' ]]</p>
+    <section v-for="g in shownGaps" :key="g.key">
+        <header class="v2-sec"><h2>[[ g.label ]]</h2><span class="v2-sec__note">[[ g.techniques.length ]] without a rule</span></header>
+        <div class="va-gaps-list">
+            <a v-for="t in g.techniques" :key="t.technique_id" :href="'/attack/technique/' + t.technique_id"><b>[[ t.technique_id ]]</b><span>[[ t.name ]]</span></a>
+        </div>
+    </section>
 </div>
 
 <div data-tour="attack-matrix" v-else class="va-panel">
@@ -52,6 +67,7 @@
 <script type="module">
     const { createApp, ref, computed, onMounted } = Vue;
     import AttackMatrix from '/static/js/components/attack-matrix.js';
+    import { create_message } from '/static/js/toaster.js';
 
     createApp({
         delimiters: ['[[', ']]'],
@@ -71,6 +87,28 @@
                     loading.value = false;
                 }
             });
+
+            // Covered | No rule yet (?view=gaps), the second one loaded when first opened
+            const view = ref(new URLSearchParams(location.search).get('view') === 'gaps' ? 'gaps' : 'matrix');
+            const gaps = ref(null);
+            async function loadGaps() {
+                if (gaps.value) return;
+                try { gaps.value = await (await fetch('/attack/gaps_data')).json(); }
+                catch (e) { gaps.value = []; create_message('The techniques could not be loaded.', 'danger-subtle'); }
+            }
+            function setView(v) {
+                view.value = v;
+                history.replaceState(null, '', location.pathname + (v === 'gaps' ? '?view=gaps' : ''));
+                if (v === 'gaps') loadGaps();
+            }
+            if (view.value === 'gaps') loadGaps();
+            const shownGaps = computed(() => {
+                const q = searchQuery.value.trim().toLowerCase();
+                return (gaps.value || []).map(g => ({ ...g, techniques: g.techniques.filter(t => !q || (t.technique_id + ' ' + t.name).toLowerCase().includes(q)) }))
+                    .filter(g => g.techniques.length);
+            });
+            // a technique of several tactics is listed in each, counted once
+            const gapTotal = computed(() => new Set(shownGaps.value.flatMap(g => g.techniques.map(t => t.technique_id))).size);
 
             // menu of a technique / a tactic (v2): its page, its rules, the bundles holding them
             const menu = ref(null);
@@ -109,7 +147,7 @@
             document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.value = null; });
 
             return {
-                coverage, loading, searchQuery, menu, openTechMenu, openTacticMenu,
+                coverage, loading, searchQuery, menu, openTechMenu, openTacticMenu, view, setView, gaps, shownGaps, gapTotal,
             };
         },
     }).mount('#heatmap-app');

@@ -1,3 +1,4 @@
+from urllib.parse import quote
 from flask import Blueprint, flash, jsonify, render_template, request
 from flask_login import current_user, login_required
 import app.features.tags.tags_core as tags_core
@@ -536,10 +537,13 @@ def import_all_galaxies():
 @tags_blueprint.route('/admin/validation', methods=['GET'])
 @login_required
 def validation():
+    """Moved: Rule actions › Rule validation — old links and bookmarks land on the module (a ?job= run kept)."""
     if not current_user.is_admin() and not current_user.has_permission('rule.tag_any'):
         flash('You need to be admin to access this page.', 'danger')
         return render_template("access_denied.html"), 403
-    return render_template('tags/validation.html', tag_manager_view=not current_user.is_admin())
+    from flask import redirect
+    job = request.args.get('job', '')
+    return redirect('/rule-actions/?module=validation' + (f'&job={quote(job)}' if job else ''))
 
 
 @tags_blueprint.route('/admin/validation/launch', methods=['POST'])

@@ -254,7 +254,7 @@
                         <div class="col-3">
                            <div class="dr-nav-col__title">Integrations &amp; system</div>
                            <div class="dr-nav-col">
-                              <a href="/connector/list" class="dr-nav__item {% if request.path.startswith('/connector') or request.path.startswith('/velociraptor') or request.path.startswith('/misp') %}active{% endif %}">
+                              <a href="/admin/integrations" class="dr-nav__item {% if request.path == '/admin/integrations' or request.path.startswith('/connector') or request.path.startswith('/velociraptor') or request.path.startswith('/misp') %}active{% endif %}">
                                  <i class="fa-solid fa-plug"></i><span>Integrations</span>
                               </a>
                               {% if is_official %}

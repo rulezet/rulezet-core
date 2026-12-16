@@ -51,8 +51,11 @@ def test_open_tag_management_page(role, expected, every):
 
 @pytest.mark.parametrize("role, expected", matrix(TAG_MANAGERS))
 def test_open_rule_validation_page(role, expected, every):
+    """Moved to Rule actions: whoever may use it is sent to the module, the others are refused here."""
     response = every[role].get("/tags/admin/validation")
 
+    if response.status_code == 302 and "/rule-actions/" in response.headers["Location"]:
+        response = every[role].get(response.headers["Location"])
     assert_outcome(response, expected)
 
 

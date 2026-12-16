@@ -1,0 +1,59 @@
+{# Rulezet v2 — the Admin groups, defined once: the tabs of the grouped pages (v2/admin/_groups.html) and the
+   sub-entries of the Admin menu (v2/_menu.html). Import "with context" (needs current_user, signed in). #}
+{% set admin = current_user.is_admin() %}
+{% set tagger = admin or current_user.has_permission('rule.tag_any') %}
+{# group: (title, icon, [(href, icon — a solid icon name, 'fab:<brand icon>' or 'img:<static file>' —, label, allowed, [address prefixes that make it the active tab])]) #}
+{% set groups = [
+    ('People', 'users', [
+        ('/account/admin/all_users', 'users', 'Users', admin, ['/account/admin/all_users']),
+        ('/admin/roles/list', 'user-lock', 'Roles', admin, ['/admin/roles']),
+    ]),
+    ('Moderation', 'shield-halved', [
+        ('/report/admin', 'triangle-exclamation', 'Reports', admin, ['/report/admin']),
+        ('/requests', 'envelope', 'Ownership requests', admin, ['/requests']),
+        ('/admin/messages/', 'comments', 'Messages', admin, ['/admin/messages']),
+        ('/admin/media', 'images', 'Media', admin, ['/admin/media']),
+    ]),
+    ('Rule base', 'database', [
+        ('/rule/admin/manage_format_rule', 'file-code', 'Formats', admin, ['/rule/admin/manage_format_rule']),
+        ('/tags/admin/list', 'tag', 'Tags', tagger, ['/tags/admin/list']),
+        ('/attack/admin/list', 'crosshairs', 'ATT&CK', admin, ['/attack/admin']),
+        ('/rule/trash', 'trash-can-arrow-up', 'Trash', admin, ['/rule/trash']),
+    ]),
+    ('Integrations', 'plug', [
+        ('/admin/integrations', 'table-cells-large', 'All integrations', admin, ['/admin/integrations']),
+        ('/connector/list', 'plug', 'Rulezet connectors', admin, ['/connector']),
+        ('/velociraptor/list', 'img:custom-icon/velociraptor-remove-bg.svg', 'Velociraptor', admin, ['/velociraptor']),
+        ('/misp/list', 'img:custom-icon/misp.svg', 'MISP', admin, ['/misp/list', '/misp/how']),
+        ('/admin/rule_mirror', 'fab:git-alt', 'Rulesets mirror', admin, ['/admin/rule_mirror']),
+    ]),
+    ('Configuration', 'sliders', [
+        ('/admin/configuration', 'sliders', 'Settings', admin, ['/admin/configuration']),
+        ('/admin/pivotick', 'diagram-project', 'Graph styles', admin, ['/admin/pivotick']),
+    ]),
+] %}
+
+{# the tabs of each group this user may open, by group title — the sub-entries of the Admin menu #}
+{% set _ns = namespace(kids={}) %}
+{% for t, i, tabs in groups %}{% set _ns.kids = dict(_ns.kids, **{t: tabs | selectattr(3) | list}) %}{% endfor %}
+{% set kids = _ns.kids %}
+
+{# Admin menu entries whose pages have sub-pages of their own (not a group: no shared tabs): (href, icon, label) #}
+{% set menu_subs = {
+    'ai': [('/ai/admin/overview', 'gauge', 'Overview'), ('/ai/admin/chatbot', 'comments', 'Chatbot'),
+           ('/ai/admin/rule-analysis', 'magnifying-glass-chart', 'Rule analysis'), ('/ai/admin/bundle-analysis', 'layer-group', 'Bundle analysis'),
+           ('/ai/admin/rule-generator', 'wand-magic-sparkles', 'Rule generator'), ('/ai/admin/rule-fixer', 'screwdriver-wrench', 'Rule fixer'),
+           ('/ai/admin/tag-suggest', 'tags', 'Tag suggestions'), ('/ai/admin/models', 'shield-halved', 'Models & security'),
+           ('/ai/admin/how-it-works', 'circle-question', 'How it works')],
+    'workflows': [('/admin/tasks/', 'list', 'Tasks'), ('/admin/tasks/?view=calendar', 'calendar-days', 'Calendar')],
+    'server': [('/admin/settings', 'microchip', 'System'), ('/admin/settings?tab=submodules', 'code-branch', 'Submodules'),
+               ('/admin/settings?tab=config', 'key', 'Environment'), ('/admin/settings?tab=instance', 'id-card', 'Instance'),
+               ('/admin/settings?tab=vulns', 'bug', 'Vulnerability data'), ('/admin/settings?tab=cache', 'bolt', 'Cache')],
+    'logs': [('/admin/logs', 'list-ul', 'Activity'), ('/admin/logs/connections', 'right-to-bracket', 'User connections'),
+             ('/admin/logs/api', 'code', 'API activity'), ('/admin/logs/definitions', 'book', 'Log definitions')],
+} %}
+
+{# an icon of the lists above: a solid icon name, 'fab:<brand icon>' or 'img:<static file>' #}
+{% macro icon(i, cls='') -%}
+{% if i.startswith('img:') %}<img src="{{ url_for('static', filename=i[4:]) }}" alt="" class="{{ cls }}">{% elif i.startswith('fab:') %}<i class="fa-brands fa-{{ i[4:] }}"></i>{% else %}<i class="fa-solid fa-{{ i }}"></i>{% endif %}
+{%- endmacro %}

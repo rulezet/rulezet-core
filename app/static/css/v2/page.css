@@ -143,3 +143,19 @@ html[data-bs-theme="dark"] .v2-ph::after, html[data-bs-theme="dark"] .explorer-b
 .v2-ph-new:hover { background: #1e40af; }
 .v2-ph-inner:has(.v2-ph-new) { flex-wrap: wrap; }
 @media (max-width: 640px) { .v2-ph-new { margin-left: 0; } }
+
+/* ── Admin groups (v2/admin/_groups.html): the tabs of the pages grouped under one Admin entry,
+   at the bottom of the page's header band (or alone above the page when it has no band) ── */
+.v2-agroup { display: flex; align-items: center; gap: 1.4rem; overflow-x: auto; scrollbar-width: none; margin: 0 0 1.2rem; border-bottom: 1px solid var(--v2-border, var(--border-color)); }
+.v2-agroup.is-in-head { margin: 1rem 0 -1.35rem; border-bottom: 0; }
+.v2-ph .v2-agroup.is-in-head { margin: 0 0 0; }
+.v2-agroup a { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem 0 .7rem; white-space: nowrap; font-size: .88rem; font-weight: 500;
+    color: var(--subtle-text-color); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.v2-agroup a i { font-size: .8rem; opacity: .8; }
+.v2-agroup-logo { width: 16px; height: 16px; object-fit: contain; }
+.v2-agroup a:hover { color: var(--text-color); }
+.v2-agroup a.is-active { color: var(--text-color); font-weight: 600; border-bottom-color: #1d4ed8; }
+.v2-agroup a.is-active i { color: #1d4ed8; opacity: 1; }
+html[data-bs-theme="dark"] .v2-agroup a.is-active i { color: #79b8ff; }
+html[data-bs-theme="dark"] .v2-agroup a.is-active { border-bottom-color: #79b8ff; }
+@media (max-width: 640px) { .v2-agroup.is-in-head { margin-bottom: -1rem; } .v2-agroup { gap: 1.1rem; } }

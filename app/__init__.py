@@ -184,6 +184,8 @@ def create_app(start_worker=True):
     app.register_blueprint(rule_mirror_blueprint)
     from app.features.admin.cache.cache_routes import cache_admin_blueprint
     app.register_blueprint(cache_admin_blueprint)          # /admin/cache
+    from app.features.admin.integrations.integrations_routes import integrations_admin_blueprint
+    app.register_blueprint(integrations_admin_blueprint)   # /admin/integrations
     from app.features.admin.ip_lookup.ip_lookup_routes import ip_lookup_blueprint
     app.register_blueprint(ip_lookup_blueprint)            # /admin/ip-lookup/<ip>
     app.register_blueprint(media_blueprint)

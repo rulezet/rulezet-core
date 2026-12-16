@@ -2,6 +2,8 @@
 {# Rulezet v2 — Blog (/blog/), shown instead of blog/list_blog.html in v2 mode (features/ui). Same list route as the
    classic page (/blog/api/posts, with the v2 filters author / period / kind), plus /blog/api/facet (each filter menu
    offers only what exists, with its count) and /blog/api/sidebar (topics, most read, archive).
+   Admins write (blank, from a vulnerability, from a release), edit, publish and delete from here: BlogAdminTools.js —
+   /blog/admin/ sends to this page in v2 mode.
    Script: js/v2/blog/blogListPage.js. CSS: css/v2/blog/blog_list.css (+ git_sources.css for the toolbar, filter-menu.css). #}
 {% block title %}Blog — Rulezet{% endblock %}
 
@@ -25,8 +27,7 @@
         <div class="imp-head-actions">
             <a href="{{ url_for('blog.rss_feed') }}" class="imp-btn" title="The blog's RSS feed, for your feed reader"><i class="fa-solid fa-rss"></i>RSS</a>
             {% if current_user.is_authenticated and current_user.is_admin() %}
-            <a href="/blog/admin/" class="imp-btn"><i class="fa-solid fa-list-check"></i>Manage posts</a>
-            <a href="/blog/admin/create" class="imp-btn imp-btn--main"><i class="fa-solid fa-pen-nib"></i>Write a post</a>
+            <blog-write-menu></blog-write-menu>
             {% endif %}
         </div>
     </div>
@@ -45,6 +46,7 @@
                 <span v-for="k in kindsOf(featured)" :key="k" class="bl2-kind" :class="'is-' + k"><i :class="KINDS[k].icon"></i>[[ KINDS[k].label ]]</span>
                 <span v-if="isAdmin && featured.is_draft" class="bl2-kind is-draft"><i class="fa-solid fa-file-pen"></i>Draft</span>
                 <span v-if="isAdmin && !featured.is_public && !featured.is_draft" class="bl2-kind is-private"><i class="fa-solid fa-lock"></i>Private</span></div>
+            <blog-post-menu v-if="isAdmin" :post="featured" @deleted="onDeleted"></blog-post-menu>
             <h2 class="bl2-feat-title"><a :href="postUrl(featured)">[[ featured.title ]]</a></h2>
             <p class="bl2-feat-excerpt">[[ excerptOf(featured, 320) ]]</p>
             <div class="bl2-tags" v-if="shownTags(featured).length">
@@ -114,6 +116,7 @@
                     <span v-for="k in kindsOf(p)" :key="k" class="bl2-kind" :class="'is-' + k"><i :class="KINDS[k].icon"></i>[[ KINDS[k].label ]]</span>
                     <span v-if="isAdmin && p.is_draft" class="bl2-kind is-draft"><i class="fa-solid fa-file-pen"></i>Draft</span>
                     <span v-if="isAdmin && !p.is_public && !p.is_draft" class="bl2-kind is-private"><i class="fa-solid fa-lock"></i>Private</span></div>
+                <blog-post-menu v-if="isAdmin" :post="p" @deleted="onDeleted"></blog-post-menu>
                 <h3 class="bl2-title"><a :href="postUrl(p)">[[ p.title ]]</a></h3>
                 <p class="bl2-excerpt">[[ excerptOf(p, 220) ]]</p>
                 <div class="bl2-tags" v-if="shownTags(p).length">
@@ -133,6 +136,7 @@
         <article v-for="p in listed" :key="p.uuid" class="bl2-row" @click="open($event, p)">
             <div class="bl2-row-date"><b>[[ dayOf(p) ]]</b><span>[[ monthOf(p) ]]</span></div>
             <div class="bl2-row-main">
+                <blog-post-menu v-if="isAdmin" :post="p" @deleted="onDeleted"></blog-post-menu>
                 <h3 class="bl2-title"><a :href="postUrl(p)">[[ p.title ]]</a>
                     <span v-for="k in kindsOf(p)" :key="k" class="bl2-kind" :class="'is-' + k"><i :class="KINDS[k].icon"></i>[[ KINDS[k].label ]]</span>
                     <span v-if="isAdmin && p.is_draft" class="bl2-kind is-draft"><i class="fa-solid fa-file-pen"></i>Draft</span>

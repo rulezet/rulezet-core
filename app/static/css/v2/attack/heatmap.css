@@ -156,3 +156,14 @@ html[data-bs-theme="dark"] .v2-attack {
 .va-menu__item small { margin-left: auto; font-size: .7rem; color: var(--subtle-text-color); }
 @media (min-width: 901px) { .v2-attack .va-search { margin-top: calc(.9rem + 1.3rem - 19px + 27px); } }
 @media (min-width: 901px) { .v2-attack .va-search { margin-top: calc(.9rem + 1.3rem - 19px + 40px); } }
+
+/* ── "No rule yet": the techniques without a rule, by tactic ── */
+.va-gaps section { margin-bottom: 1.6rem; }
+.va-gaps-sum { margin: 0 0 1.3rem; padding-top: .3rem; font-size: .9rem; color: var(--subtle-text-color); }
+.va-gaps-sum b { font: 700 1rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+.va-gaps-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: .4rem; }
+.va-gaps-list a { display: flex; align-items: baseline; gap: .55rem; padding: .45rem .7rem; border: 1px dashed var(--border-color); border-radius: 9px; background: var(--card-bg-color); color: var(--text-color); text-decoration: none; font-size: .83rem; min-width: 0; }
+.va-gaps-list a:hover { border-color: rgba(29, 78, 216, .5); }
+.va-gaps-list b { font: 700 .78rem 'Space Mono', ui-monospace, monospace; color: var(--v2-title, #1f6feb); }
+.va-gaps-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-attack .v2-ph-tabs { margin-top: 0; }
