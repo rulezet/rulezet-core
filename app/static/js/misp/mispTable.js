@@ -313,7 +313,7 @@ export default {
       <span class="msp-count">[[ filtered.length ]] server[[ filtered.length!==1?'s':'' ]]</span>
     </div>
     <div class="msp-toolbar-right">
-      <button class="btn btn-primary btn-sm rounded-pill px-3" @click="$emit('create')">
+      <button class="btn btn-primary btn-sm rounded-pill px-3 tbl-create" @click="$emit('create')">
         <i class="fa-solid fa-plus me-1"></i>Add instance
       </button>
     </div>

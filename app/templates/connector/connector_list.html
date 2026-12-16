@@ -24,9 +24,10 @@
       <div class="d-flex align-items-center gap-3 mb-3">
          <div class="banner-icon"><i class="fa-solid fa-plug"></i></div>
          <div>
-            <h2 class="fw-bold mb-1">Connectors</h2>
+            <h2 class="fw-bold mb-1">Rulezet connectors</h2>
             <div class="banner-accent"></div>
          </div>
+         <a href="{{ url_for('connector.connector_how_it_works') }}" class="v2-ph-sec v2-head-new d-none"><i class="fa-solid fa-book-open"></i>How it works</a><button type="button" class="v2-ph-new v2-head-new d-none" @click="openCreate('rulezet')"><i class="fa-solid fa-plus"></i>Add connector</button><!-- v2 interface only (hidden in the classic one, shown by css/v2/panel.css) -->
       </div>
       <p class="text-muted mb-0" style="max-width:600px;font-size:.95rem;">
          Sync detection rules from remote Rulezet instances or compatible platforms.
@@ -42,7 +43,7 @@
    {{ anav.admin_nav_panel('connectors') }}
 
    <!-- ── How connectors work — link to doc page ─────────── -->
-   <div class="mb-4" data-tour="connector-howto">
+   <div class="v2-docs-row mb-4" data-tour="connector-howto">
       <a href="{{ url_for('connector.connector_how_it_works') }}"
          class="d-inline-flex align-items-center gap-2 px-4 py-2 rounded-pill text-decoration-none fw-semibold shadow-sm"
          style="background:var(--card-bg-color);border:1px solid var(--border-color);color:var(--text-color);font-size:.875rem;transition:box-shadow .15s;">
@@ -55,7 +56,7 @@
    <!-- ═══════════════════════════════════════════════════════
         SECTION 1 — Rulezet Instances
    ════════════════════════════════════════════════════════ -->
-   <div class="d-flex align-items-center gap-2 mb-3">
+   <div class="v2-hide-title d-flex align-items-center gap-2 mb-3">
       <i class="fa-solid fa-shield-halved text-primary"></i>
       <h5 class="fw-bold mb-0">Rulezet Instances</h5>
    </div>

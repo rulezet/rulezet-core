@@ -962,7 +962,7 @@ export default {
         </button>
       </div>
       <!-- Add button -->
-      <button class="btn btn-primary btn-sm rounded-pill px-3" @click="$emit('create')">
+      <button class="btn btn-primary btn-sm rounded-pill px-3 tbl-create" @click="$emit('create')">
         <i class="fa-solid fa-plus me-1"></i>Add
       </button>
     </div>

@@ -72,3 +72,27 @@ html.v2-panel main a.shadow-sm, html.v2-panel main button.shadow-sm { box-shadow
     html.v2-panel main .dr-nav__item span, html.v2-panel main .dr-nav__item > span { display: inline !important; }
     html.v2-panel main .dr-nav { gap: 1.1rem; }
 }
+
+/* Integrations (connectors, Velociraptor, MISP, Rulesets mirror): the "Add …" button in the header, top right, like
+   "New rule" — the table's own Add button hidden; a logo in the header in the usual tile; the tables flat on the page */
+html.v2-panel .explorer-banner .v2-head-new { display: inline-flex !important; }
+html.v2-panel .explorer-banner > .d-flex:has(.v2-head-new) { flex-wrap: wrap; }
+html.v2-panel body:has(.v2-head-new) .tbl-create { display: none !important; }
+html.v2-panel body:has(.v2-head-new) :is(.v2-docs-row, .v2-hide-title) { display: none !important; }
+/* the doc links beside it, second look: white, blue outline */
+html.v2-panel .explorer-banner .v2-ph-sec ~ :is(.v2-ph-sec, .v2-ph-new) { margin-left: -.25rem; }
+.v2-ph-sec { margin-left: auto; flex: none; align-items: center; gap: .45rem; height: 38px; padding: 0 1rem; border: 1px solid #1d4ed8; border-radius: 9px;
+    background: var(--card-bg-color); color: #1d4ed8 !important; font-weight: 600; font-size: .86rem; text-decoration: none; }
+.v2-ph-sec:hover { background: color-mix(in srgb, #1d4ed8 8%, var(--card-bg-color)); }
+html[data-bs-theme="dark"] .v2-ph-sec { border-color: #79b8ff; color: #79b8ff !important; }
+html.v2-panel .explorer-banner .banner-icon:has(> img) { width: 50px; height: 50px; flex: none; display: grid; place-items: center; border-radius: 12px;
+    background: var(--card-bg-color); border: 1.5px solid #1d4ed8; box-shadow: 5px 5px 0 rgba(29, 78, 216, .2); }
+html.v2-panel .explorer-banner .banner-icon > img { width: 30px !important; height: 30px !important; margin: 0 !important; }
+html.v2-panel main .card.rs-table-card.shadow-sm { background: none !important; box-shadow: none !important; border: 0 !important; }
+html.v2-panel .rs-table-card > .card-body { padding: 0 !important; }
+@media (max-width: 640px) {
+    html.v2-panel .explorer-banner > .d-flex:has(.v2-head-new) { gap: .6rem !important; margin-bottom: .6rem !important; }
+    html.v2-panel .explorer-banner > .d-flex:has(.v2-head-new) > .banner-icon { width: 42px; height: 42px; margin-right: .4rem; }
+    html.v2-panel .explorer-banner > .d-flex:has(.v2-head-new) > .banner-icon + div { flex: 1 1 calc(100% - 70px); min-width: 0; }
+    html.v2-panel .explorer-banner .v2-head-new.v2-head-new { margin-left: 0; height: 34px; padding: 0 .7rem; font-size: .78rem; }
+}

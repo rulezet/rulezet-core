@@ -29,6 +29,7 @@
             <h2 class="fw-bold mb-1">MISP</h2>
             <div class="banner-accent"></div>
          </div>
+         <a href="{{ url_for('misp.misp_how_it_works') }}" class="v2-ph-sec v2-head-new d-none"><i class="fa-solid fa-book-open"></i>How it works</a><button type="button" class="v2-ph-new v2-head-new d-none" @click="openCreate()"><i class="fa-solid fa-plus"></i>Add instance</button><!-- v2 interface only (hidden in the classic one, shown by css/v2/panel.css) -->
       </div>
       <p class="text-muted mb-0" style="max-width:640px;font-size:.95rem;">
          Push a rule's generated MISP Object or MISP Event directly to a connected MISP instance.
@@ -44,7 +45,7 @@
    {{ anav.admin_nav_panel('misp') }}
 
    <!-- ── How it works — link to doc page ─────────── -->
-   <div class="mb-4">
+   <div class="v2-docs-row mb-4">
       <a href="{{ url_for('misp.misp_how_it_works') }}"
          class="d-inline-flex align-items-center gap-2 px-4 py-2 rounded-pill text-decoration-none fw-semibold shadow-sm"
          style="background:var(--card-bg-color);border:1px solid var(--border-color);color:var(--text-color);font-size:.875rem;transition:box-shadow .15s;">
