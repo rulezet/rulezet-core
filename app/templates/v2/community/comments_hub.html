@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Discussions (/community/comments), shown instead of community/comments_hub.html in v2 mode (features/ui).
+   Same data as the classic page: /api/comments/hub (one row per subject — a rule and its suggested edits are one
+   thread — with the v2 additions type=, type_counts=1 and channels=1: public channels as discussions, their messages
+   counted like comments; a channel shows its description, never its messages). What each user sees is decided on the server
+   (community_core._apply_hub_filters: private bundles, private / draft posts, merge requests of private bundles,
+   deleted rules; only public channels, never a private channel or a direct conversation). Script: js/v2/community/commentsHubPage.js. CSS: css/v2/community/comments_hub.css
+   (+ git_sources.css for the toolbar, filter-menu.css, comment-thread.css for the previews). #}
+{% block title %}Discussions — Rulezet{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/filter-menu.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/comment-thread.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/voter-popover.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/git_sources.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/community/comments_hub.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-chub" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-comments"></i></span>
+        <div class="imp-head">
+            <h1 class="v2-ph-title">Discussions</h1>
+            <p class="v2-ph-desc">Every conversation on the platform in one place: comments on rules and their suggested edits, bundles, merge requests and blog posts, and the messages of the public channels.</p>
+        </div>
+    </div>
+    <nav class="v2-ph-tabs imp-ph-tabs" role="tablist">
+        <button type="button" role="tab" :class="{ active: !mine }" :aria-selected="!mine" @click="setMine(false)"><i class="fa-regular fa-comments"></i>All discussions</button>
+        <button type="button" role="tab" :class="{ active: mine }" :aria-selected="mine" @click="setMine(true)"><i class="fa-regular fa-user"></i>Where I took part</button>
+    </nav>
+</div>
+
+<div class="ch-layout">
+<div class="ch-main">
+    <div class="grl-toolbar">
+        <div class="grl-search">
+            <i class="fas fa-search"></i>
+            <input v-model="q" type="text" placeholder="Search inside the comments and messages…" @input="onSearch" @keydown.esc="q && clearSearch()" aria-label="Search the comments and messages">
+            <button v-if="q" type="button" @click="clearSearch" aria-label="Clear the search"><i class="fas fa-xmark"></i></button>
+        </div>
+    </div>
+    <div class="grl-head ch-head">
+        <span v-if="loading" class="grl-count"><span class="ch-sk" style="width:90px"></span></span>
+        <span v-else class="grl-count"><b>[[ total ]]</b> discussion[[ total === 1 ? '' : 's' ]]</span>
+        <div class="lt-menus">
+            <filter-menu label="Type" :model-value="f.type" @update:model-value="v => setFilter('type', v)" :options="typeOptions" align="start"></filter-menu>
+            <filter-menu label="Period" :model-value="f.period" @update:model-value="v => setFilter('period', v)" :options="PERIODS"></filter-menu>
+            <filter-menu label="Size" title="Discussions with at least this many comments or messages" :model-value="f.min" @update:model-value="v => setFilter('min', v)" :options="SIZES"></filter-menu>
+            <filter-menu label="Replies" title="Count and search the replies too" :model-value="f.scope" @update:model-value="v => setFilter('scope', v)" :options="SCOPES"></filter-menu>
+            <filter-menu :label="'Sort: ' + sortLabel" title="Sort by" :model-value="sort" @update:model-value="v => v && setSort(v)" :options="SORTS"></filter-menu>
+        </div>
+        <div v-if="chips.length" class="lt-chips grl-chips ch-chips">
+            <span v-for="c in chips" :key="c.key" class="lt-chip"><span class="lt-chip-key">[[ c.label ]]:</span>[[ c.text ]]
+                <button type="button" @click="removeChip(c)" :aria-label="'Remove ' + c.label"><i class="fas fa-xmark"></i></button></span>
+            <button type="button" class="lt-chips-clear" @click="clearFilters"><i class="fas fa-xmark me-1"></i>Clear filters</button>
+        </div>
+    </div>
+
+    <div v-if="loading" class="ch-list" aria-busy="true" aria-label="Loading">
+        <div v-for="n in 6" :key="n" class="ch-item ch-item--sk">
+            <span class="ch-sk ch-sk--tile"></span>
+            <div class="ch-body"><span class="ch-sk" style="width:120px"></span><span class="ch-sk" style="width:55%;height:15px"></span><span class="ch-sk" style="width:90%"></span><span class="ch-sk" style="width:40%"></span></div>
+        </div>
+    </div>
+
+    <div v-else-if="!items.length" class="ch-empty">
+        <i class="fa-regular fa-comments"></i>
+        <template v-if="chips.length || f.q">No discussion matches these filters. <button type="button" class="ch-link" @click="clearFilters">Clear the filters</button></template>
+        <template v-else-if="mine">You haven't written anything yet. The discussions and channels you write in will show up here.</template>
+        <template v-else>No discussion yet.</template>
+    </div>
+
+    <div v-else class="ch-list">
+        <article v-for="it in items" :key="it.id" class="ch-item" :class="{ 'is-open': open[it.id] }">
+            <a :href="it.link" class="ch-tile" :class="'is-' + it.object_type" :title="'Open the ' + typeOf(it).label.toLowerCase()"><img v-if="it.avatar && !broken[it.id]" :src="it.avatar" alt="" @error="broken[it.id] = true"><i v-else :class="typeOf(it).icon"></i></a>
+            <div class="ch-body">
+                <div class="ch-flags">
+                    <button type="button" class="ch-type" :class="'is-' + it.object_type" @click="setFilter('type', it.object_type)" :title="'Only ' + typeOf(it).plural.toLowerCase()">[[ typeOf(it).label ]]</button>
+                    <span v-if="it.is_private" class="ch-flag is-private" title="Private: only its owner, admins and the people it is shared with see it"><i class="fa-solid fa-lock"></i>Private</span>
+                    <span v-if="it.is_archived" class="ch-flag is-archived"><i class="fa-solid fa-box-archive"></i>Archived</span>
+                    <span v-if="edits(it)" class="ch-flag is-edit"><i class="fa-solid fa-code-pull-request"></i>[[ edits(it) ]] suggested edit[[ edits(it) === 1 ? '' : 's' ]] discussed</span>
+                    <span class="ch-when" :title="fullDate(it.last_activity)"><i class="fa-regular fa-clock"></i>[[ ago(it.last_activity) ]]</span>
+                </div>
+                <h3 class="ch-title"><a :href="it.link">[[ it.title ]]</a></h3>
+                <p v-if="it.object_type === 'channel'" class="ch-topic">[[ it.topic || 'No description.' ]]</p>
+
+                <a v-if="it.object_type !== 'channel' && it.preview && it.preview[0]" :href="it.preview[0].link" class="ch-last">
+                    <span class="ch-ava"><img v-if="it.preview[0].author.avatar" :src="it.preview[0].author.avatar" alt=""><b v-else>[[ initials(it.preview[0].author.name) ]]</b></span>
+                    <span class="ch-last-text"><b>[[ it.preview[0].author.name ]]</b> [[ it.preview[0].is_reply ? 'replied' : 'wrote' ]]: <span v-html="mark(it.preview[0].excerpt)"></span></span>
+                </a>
+
+                <div class="ch-foot">
+                    <span class="ch-people" v-if="it.participants.length">
+                        <a v-for="p in it.participants" :key="p.id" :href="'/account/detail_user/' + p.id" class="ch-ava ch-ava--sm" :title="p.name"><img v-if="p.avatar" :src="p.avatar" alt=""><b v-else>[[ initials(p.name) ]]</b></a>
+                        <span class="ch-people-n">[[ peopleText(it) ]]</span>
+                    </span>
+                    <span class="ch-count"><i :class="it.object_type === 'channel' ? 'fa-regular fa-message' : 'fa-regular fa-comment'"></i>[[ it.comment_count ]] [[ it.object_type === 'channel' ? 'message' : 'comment' ]][[ it.comment_count === 1 ? '' : 's' ]]</span>
+                    <span class="ch-actions">
+                        <button v-if="it.object_type !== 'channel'" type="button" class="imp-btn imp-btn--sm" @click="toggle(it)" :aria-expanded="!!open[it.id]"><i class="fa-solid" :class="open[it.id] ? 'fa-chevron-up' : 'fa-chevron-down'"></i>[[ open[it.id] ? 'Hide' : 'Read here' ]]</button>
+                        <a :href="threadLink(it)" class="imp-btn imp-btn--sm imp-btn--main"><i class="fa-solid fa-arrow-up-right-from-square"></i>[[ it.object_type === 'channel' ? 'Open the channel' : 'Open the thread' ]]</a>
+                    </span>
+                </div>
+
+                <div v-if="open[it.id]" class="ch-preview">
+                    <div v-if="(it.categories || []).length > 1" class="ch-cats">
+                        <button v-for="c in it.categories" :key="c.key" type="button" class="ch-cat" :class="{ 'is-on': activeCat(it).key === c.key }" @click="cat[it.id] = c.key">
+                            <i :class="c.kind === 'proposal' ? 'fa-solid fa-code-pull-request' : 'fa-regular fa-comment'"></i>[[ c.label ]]<span>[[ c.count ]]</span></button>
+                    </div>
+                    <comment-thread :key="activeCat(it).key" :object-type="activeCat(it).object_type" :object-id="activeCat(it).object_id"
+                        :can-create="false" :can-edit-own="true" :can-delete-own="true" :can-moderate="isAdmin"
+                        :current-user-id="currentUserId" :csrf-token="csrf" :per-page="3" :auto-load="false" :allow-markdown="true"></comment-thread>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <pagination-component v-if="totalPages > 1" :current-page="page" :total-pages="totalPages" @change-page="goToPage"></pagination-component>
+</div>
+
+<aside class="ch-side">
+    <section class="ch-card">
+        <header class="v2-sec"><h2>By type</h2></header>
+        <template v-if="typeCounts">
+            <button v-for="t in TYPE_LIST" :key="t.key" type="button" class="ch-side-type" :class="{ 'is-on': f.type === t.key }" @click="setFilter('type', f.type === t.key ? '' : t.key)" :disabled="!typeCounts[t.key] && f.type !== t.key">
+                <span class="ch-tile ch-tile--sm" :class="'is-' + t.key"><i :class="t.icon"></i></span>[[ t.plural ]]<b>[[ typeCounts[t.key] || 0 ]]</b></button>
+        </template>
+        <span v-else v-for="n in 4" :key="n" class="ch-sk" style="display:block;margin:.55rem 0;height:22px"></span>
+    </section>
+    <section class="ch-card">
+        <header class="v2-sec"><h2>Most discussed</h2><span class="v2-sec__note">last 30 days</span></header>
+        <span v-if="hot === null" v-for="n in 4" :key="n" class="ch-sk" style="display:block;margin:.6rem 0;height:30px"></span>
+        <p v-else-if="!hot.length" class="ch-side-none">Nothing in the last 30 days.</p>
+        <a v-else v-for="h in hot" :key="h.id" :href="h.link" class="ch-hot">
+            <span class="ch-tile ch-tile--sm" :class="'is-' + h.object_type"><i :class="typeOf(h).icon"></i></span>
+            <span class="ch-hot-title">[[ h.title ]]</span><b>[[ h.comment_count ]]</b></a>
+        <button v-if="hot && hot.length" type="button" class="ins-all ch-all" @click="showHot">All the most discussed<i class="fa-solid fa-arrow-right"></i></button>
+    </section>
+</aside>
+</div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+import { mountCommentsHub } from '/static/js/v2/community/commentsHubPage.js'
+mountCommentsHub('#main-container', {
+    csrf: '{{ csrf_token() }}',
+    currentUserId: {{ current_user.id }},
+    isAdmin: {{ current_user.is_admin() | tojson }},
+})
+</script>
+{% endblock %}

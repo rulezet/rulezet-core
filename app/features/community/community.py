@@ -11,4 +11,5 @@ community_blueprint = Blueprint(
 @community_blueprint.route('/comments')
 @login_required
 def comments_hub():
-    return render_template('community/comments_hub.html')
+    from app.features.ui.ui_core import render_ui
+    return render_ui('community/comments_hub.html')

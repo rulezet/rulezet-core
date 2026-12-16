@@ -45,6 +45,8 @@ body:has(.v2-page) { overflow-x: clip; }
 html:has(.v2-page) { overflow-x: clip; }
 body:has(.v2-page) #rz-page { max-width: none; padding: 0; }
 body:has(.v2-page) #rz-page > main { padding: 0 !important; }
+/* core.css gives every <main> a 200px left padding (the classic sidebar): none inside a v2 page */
+.v2-page main { padding-left: 0; }
 
 /* "Show on cards" menu (the rule and bundle indexes: a <details class="v2-fields"> built by the page script) */
 .v2-fields { position: relative; }

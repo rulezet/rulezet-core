@@ -65,7 +65,7 @@
         {{ item('/blog/', 'newspaper', 'Blog', 'News and write-ups', p.startswith('/blog') and '/admin' not in p) }}
         {{ item('/platform/insights', 'chart-pie', 'Insights', 'The platform in numbers', p == '/platform/insights') }}
         {{ item('/account/contributor', 'user-group', 'Contributors', none, p == '/account/contributor') }}
-        {{ item('/community/comments', 'comments', 'Comments', 'Latest discussions', p == '/community/comments') }}
+        {{ item('/community/comments', 'comments', 'Discussions', 'Comments and public channels', p == '/community/comments') }}
     {% endcall %}
 
     {% if authed and (admin or current_user.has_permission('rule.tag_any') or current_user.has_permission('ai.manage')) %}

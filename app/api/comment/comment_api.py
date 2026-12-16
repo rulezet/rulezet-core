@@ -446,6 +446,9 @@ class CommentHub(Resource):
             min_comments=_int_arg('min_comments', 0, low=0),
             page=_int_arg('page', 1),
             per_page=_int_arg('per_page', 20, high=_PER_PAGE_MAX),
+            object_type=(lambda t: t if t in ('rule', 'bundle', 'blog_post', 'bundle_mr', 'channel') else '')(request.args.get('type', '').strip()),
+            with_type_counts=request.args.get('type_counts', '') == '1',
+            channels=request.args.get('channels', '') == '1',
         )
 
 

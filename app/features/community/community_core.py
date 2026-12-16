@@ -1,12 +1,13 @@
 import datetime
 
-from sqlalchemy import and_, case, func, literal, or_
+from sqlalchemy import and_, case, func, literal, or_, select, union_all
 from sqlalchemy.orm import aliased
 
 from app import db
 from app.core.db_class.blog import BlogPost
 from app.core.db_class.bundle import Bundle
 from app.core.db_class.comment import UnifiedComment
+from app.core.db_class.message import Channel, ChannelMessage
 from app.core.db_class.rule import Rule
 from app.core.db_class.rule_proposal import RuleEditProposal
 from app.core.db_class.user import User
@@ -98,6 +99,25 @@ def _apply_hub_filters(query, user, scope, search, date_from, date_to):
             UnifiedComment.object_id.in_(hidden_post_ids),
         ))
 
+    # Merge requests: same rule as their page (bundle_fork_core.can_view_mr) —
+    # an MR touching a private bundle is seen only by its author, the owner of
+    # that bundle and admins.
+    if not (user.is_authenticated and user.is_admin()):
+        from app.core.db_class.bundle_fork import BundleMergeRequest
+        uid = user.id if user.is_authenticated else -1
+        private_others = db.session.query(Bundle.id).filter(Bundle.access == False, Bundle.user_id != uid)
+        target_owner = db.session.query(Bundle.id).filter(Bundle.user_id == uid)
+        hidden_mr_ids = db.session.query(BundleMergeRequest.id).filter(
+            or_(BundleMergeRequest.target_bundle_id.in_(private_others),
+                BundleMergeRequest.source_bundle_id.in_(private_others)),
+            or_(BundleMergeRequest.user_id.is_(None), BundleMergeRequest.user_id != uid),
+            ~BundleMergeRequest.target_bundle_id.in_(target_owner),
+        )
+        query = query.filter(~and_(
+            UnifiedComment.object_type == 'bundle_mr',
+            UnifiedComment.object_id.in_(hidden_mr_ids),
+        ))
+
     # Soft-deleted rules are hidden everywhere on the platform — their groups
     # would deep-link to 404s. This also hides proposal-comments for such a
     # rule, since those get folded into the rule's own subject below.
@@ -144,6 +164,15 @@ def _load_objects_meta(rows):
             meta[('blog_post', post.id)] = {
                 'title': post.title,
                 'link':  object_context_path('blog_post', post.id, blog_slug=post.uuid),
+            }
+
+    if ids.get('bundle_mr'):
+        from app.core.db_class.bundle_fork import BundleMergeRequest
+        for mr in BundleMergeRequest.query.filter(BundleMergeRequest.id.in_(ids['bundle_mr'])).all():
+            meta[('bundle_mr', mr.id)] = {
+                'title': mr.title or f'Merge request #{mr.id}',
+                'link':  f'/bundle/merge_request/{mr.uuid}',
+                'is_private': bool(mr.target and not mr.target.access),
             }
 
     return meta
@@ -406,9 +435,72 @@ def _preview_comments_batch(rows, links_by_pair, user, scope, search, date_from,
     return out
 
 
+def _channel_groups(user, scope, search, date_from, date_to, mine, min_comments):
+    """Public channels as discussions (v2 Comments page): one row per channel with its messages counted like
+    comments. Only public channels — never a private channel or a direct conversation, whoever asks (the same
+    channels messages_core.can_view opens to every signed-in user). Deleted and system messages don't count."""
+    q = db.session.query(
+        literal('channel').label('subject_type'),
+        ChannelMessage.channel_id.label('subject_id'),
+        func.count(ChannelMessage.id).label('comment_count'),
+        func.max(ChannelMessage.created_at).label('last_activity'),
+    ).join(Channel, Channel.id == ChannelMessage.channel_id).filter(
+        Channel.kind == 'channel', Channel.is_private.is_(False),
+        ChannelMessage.deleted_at.is_(None), ChannelMessage.kind == 'message',
+    )
+    if scope == 'main':
+        q = q.filter(ChannelMessage.reply_to_id.is_(None))
+    if search:
+        q = q.filter(ChannelMessage.content.ilike(f'%{search}%'))
+    df = _parse_date(date_from)
+    if df:
+        q = q.filter(ChannelMessage.created_at >= df)
+    dt = _parse_date(date_to, end_of_day=True)
+    if dt:
+        q = q.filter(ChannelMessage.created_at < dt)
+    if mine and user.is_authenticated:
+        Mine = aliased(ChannelMessage)
+        q = q.filter(db.session.query(Mine.id).filter(
+            Mine.channel_id == ChannelMessage.channel_id, Mine.user_id == user.id,
+            Mine.deleted_at.is_(None), Mine.kind == 'message').exists())
+    q = q.group_by(ChannelMessage.channel_id)
+    if min_comments and min_comments > 0:
+        q = q.having(func.count(ChannelMessage.id) >= min_comments)
+    return q
+
+
+def _channel_extras(channel_ids):
+    """Title, link, description and people of each public channel on the page (its messages are not sent)."""
+    from app.features.messages.messages_core import avatar_url
+
+    out = {}
+    if not channel_ids:
+        return out
+    chans = {c.id: c for c in Channel.query.filter(Channel.id.in_(channel_ids), Channel.is_private.is_(False),
+                                                   Channel.kind == 'channel').all()}
+    for cid, c in chans.items():
+        people = (db.session.query(ChannelMessage.user_id, func.max(ChannelMessage.created_at).label('last'))
+                  .filter(ChannelMessage.channel_id == cid, ChannelMessage.deleted_at.is_(None),
+                          ChannelMessage.kind == 'message', ChannelMessage.user_id.isnot(None))
+                  .group_by(ChannelMessage.user_id).order_by(func.max(ChannelMessage.created_at).desc()).all())
+        users = {u.id: u for u in User.query.filter(User.id.in_([p.user_id for p in people[:_PARTICIPANTS_MAX]])).all()} if people else {}
+        out[cid] = {
+            'title': '#' + (c.name or 'channel'),
+            'link': f'/messages/c/{c.uuid}',   # same address as messages_core._link
+            'topic': c.topic or '',
+            'avatar': avatar_url(c),
+            'is_archived': bool(c.is_archived),
+            'participants': [{'id': p.user_id, 'name': users[p.user_id].get_username(), 'avatar': users[p.user_id].get_avatar_url()}
+                             for p in people[:_PARTICIPANTS_MAX] if p.user_id in users],
+            'participant_count': len(people),
+        }
+    return out
+
+
 def get_comment_hub_groups(user, scope='main', search='', date_from='', date_to='',
                            sort='last_activity', direction='desc',
-                           mine=False, min_comments=0, page=1, per_page=20):
+                           mine=False, min_comments=0, page=1, per_page=20,
+                           object_type='', with_type_counts=False, channels=False):
     """Comments grouped by commented subject (a rule and all its edit-proposal
     discussions count as one subject), paginated on the groups."""
     if sort in _LEGACY_SORTS:
@@ -469,32 +561,83 @@ def get_comment_hub_groups(user, scope='main', search='', date_from='', date_to=
     if min_comments and min_comments > 0:
         grouped = grouped.having(func.count(UnifiedComment.id) >= min_comments)
 
-    if sort == 'title':
-        RuleT, BundleT, BlogT = aliased(Rule), aliased(Bundle), aliased(BlogPost)
-        grouped = (grouped
-                   .outerjoin(RuleT, and_(subject_type == 'rule', subject_id == RuleT.id))
-                   .outerjoin(BundleT, and_(subject_type == 'bundle', subject_id == BundleT.id))
-                   .outerjoin(BlogT, and_(subject_type == 'blog_post', subject_id == BlogT.id)))
-        order = func.min(func.lower(case(
-            (subject_type == 'rule', RuleT.title),
-            (subject_type == 'bundle', BundleT.name),
-            (subject_type == 'blog_post', BlogT.title),
-            else_='',
-        )))
-    elif sort == 'comment_count':
-        order = func.count(UnifiedComment.id)
-    elif sort == 'object_type':
-        order = subject_type
-    else:
-        order = func.max(UnifiedComment.created_at)
-
-    order = order.desc() if direction == 'desc' else order.asc()
-    grouped = grouped.order_by(order, func.max(UnifiedComment.created_at).desc())
-
-    total = grouped.count()
     page = max(page, 1)
     per_page = max(per_page, 1)
-    rows = grouped.offset((page - 1) * per_page).limit(per_page).all()
+    type_counts = None
+
+    if channels:
+        # v2 page: comment threads and public channels sorted and paged together
+        cg = grouped.subquery()
+        chg = _channel_groups(user, scope, search, date_from, date_to, mine, min_comments).subquery()
+        u = union_all(
+            select(cg.c.subject_type, cg.c.subject_id, cg.c.comment_count, cg.c.last_activity),
+            select(chg.c.subject_type, chg.c.subject_id, chg.c.comment_count, chg.c.last_activity),
+        ).subquery()
+        q = db.session.query(u.c.subject_type.label('subject_type'), u.c.subject_id.label('subject_id'),
+                             u.c.comment_count.label('comment_count'), u.c.last_activity.label('last_activity'))
+        if with_type_counts:
+            type_counts = {t: c for t, c in db.session.query(u.c.subject_type, func.count()).group_by(u.c.subject_type).all()}
+        if object_type:
+            q = q.filter(u.c.subject_type == object_type)
+        if sort == 'title':
+            from app.core.db_class.bundle_fork import BundleMergeRequest
+            RuleT, BundleT, BlogT, ChanT, MrT = aliased(Rule), aliased(Bundle), aliased(BlogPost), aliased(Channel), aliased(BundleMergeRequest)
+            q = (q.outerjoin(RuleT, and_(u.c.subject_type == 'rule', u.c.subject_id == RuleT.id))
+                  .outerjoin(BundleT, and_(u.c.subject_type == 'bundle', u.c.subject_id == BundleT.id))
+                  .outerjoin(BlogT, and_(u.c.subject_type == 'blog_post', u.c.subject_id == BlogT.id))
+                  .outerjoin(ChanT, and_(u.c.subject_type == 'channel', u.c.subject_id == ChanT.id))
+                  .outerjoin(MrT, and_(u.c.subject_type == 'bundle_mr', u.c.subject_id == MrT.id)))
+            order = func.lower(case(
+                (u.c.subject_type == 'rule', RuleT.title), (u.c.subject_type == 'bundle', BundleT.name),
+                (u.c.subject_type == 'blog_post', BlogT.title), (u.c.subject_type == 'channel', ChanT.name),
+                (u.c.subject_type == 'bundle_mr', MrT.title), else_=''))
+        elif sort == 'comment_count':
+            order = u.c.comment_count
+        elif sort == 'object_type':
+            order = u.c.subject_type
+        else:
+            order = u.c.last_activity
+        order = order.desc() if direction == 'desc' else order.asc()
+        q = q.order_by(order, u.c.last_activity.desc())
+        total = q.count()
+        rows = q.offset((page - 1) * per_page).limit(per_page).all()
+    else:
+        # v2 page: how many subjects of each type match the other filters
+        if with_type_counts:
+            sub = grouped.subquery()
+            type_counts = {t: c for t, c in db.session.query(sub.c.subject_type, func.count()).group_by(sub.c.subject_type).all()}
+        if object_type:
+            grouped = grouped.having(subject_type == object_type)
+
+        if sort == 'title':
+            RuleT, BundleT, BlogT = aliased(Rule), aliased(Bundle), aliased(BlogPost)
+            grouped = (grouped
+                       .outerjoin(RuleT, and_(subject_type == 'rule', subject_id == RuleT.id))
+                       .outerjoin(BundleT, and_(subject_type == 'bundle', subject_id == BundleT.id))
+                       .outerjoin(BlogT, and_(subject_type == 'blog_post', subject_id == BlogT.id)))
+            order = func.min(func.lower(case(
+                (subject_type == 'rule', RuleT.title),
+                (subject_type == 'bundle', BundleT.name),
+                (subject_type == 'blog_post', BlogT.title),
+                else_='',
+            )))
+        elif sort == 'comment_count':
+            order = func.count(UnifiedComment.id)
+        elif sort == 'object_type':
+            order = subject_type
+        else:
+            order = func.max(UnifiedComment.created_at)
+
+        order = order.desc() if direction == 'desc' else order.asc()
+        grouped = grouped.order_by(order, func.max(UnifiedComment.created_at).desc())
+
+        total = grouped.count()
+        rows = grouped.offset((page - 1) * per_page).limit(per_page).all()
+
+    channel_rows = [r for r in rows if r.subject_type == 'channel']
+    chan_extra = _channel_extras([r.subject_id for r in channel_rows]) if channel_rows else {}
+    all_rows = rows
+    rows = [r for r in rows if r.subject_type != 'channel']
 
     meta = _load_objects_meta(rows)
 
@@ -526,7 +669,20 @@ def get_comment_hub_groups(user, scope='main', search='', date_from='', date_to=
     preview_by_key = _preview_comments_batch(rows, links_by_pair, user, scope, search, date_from, date_to)
 
     items = []
-    for row in rows:
+    for row in all_rows:
+        if row.subject_type == 'channel':
+            x = chan_extra.get(row.subject_id)
+            if not x:
+                continue
+            items.append({
+                'id': f'channel:{row.subject_id}', 'object_type': 'channel', 'object_id': row.subject_id,
+                'participants': x['participants'], 'participant_count': x['participant_count'],
+                'title': x['title'], 'link': x['link'], 'topic': x['topic'], 'avatar': x['avatar'], 'is_archived': x['is_archived'],
+                'is_private': False, 'comment_count': row.comment_count,
+                'last_activity': row.last_activity.isoformat() if row.last_activity else None,
+                'categories': [], 'preview': [],
+            })
+            continue
         key = (row.subject_type, row.subject_id)
         m = _meta_for(row)
         categories = categories_by_key.get(key, [])
@@ -548,10 +704,13 @@ def get_comment_hub_groups(user, scope='main', search='', date_from='', date_to=
             'preview':           preview_by_key.get(key, []),
         })
 
-    return {
+    out = {
         'items':       items,
         'total':       total,
         'page':        page,
         'per_page':    per_page,
         'total_pages': max(1, -(-total // per_page)),
     }
+    if type_counts is not None:
+        out['type_counts'] = type_counts
+    return out
