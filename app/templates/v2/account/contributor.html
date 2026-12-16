@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Contributors (/account/contributor, menu Community), shown instead of account/contributor.html in v2 mode
+   (features/ui). Same data as the classic page (/account/leaderboard/global, /account/refresh, /account/my_contributions),
+   three tabs: Leaderboard · My contributions (js/v2/account/MyContributions.js) · Top rules (RuleList, the v2
+   rules index version). The tab is in the URL (?tab=); RuleList's own sort / filters stay in the URL as on the index.
+   Script js/v2/account/contributorPage.js, CSS css/v2/account/contributor.css. #}
+{% block title %}Contributors — Rulezet{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/chart-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/account/user_detail.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/report-modal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/account/earn_points.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/account/contributor.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-contrib" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-trophy"></i></span>
+        <div class="imp-head">
+            <h1 class="v2-ph-title">Contributors</h1>
+            <p class="v2-ph-desc">Who improves the rule base: points, ranks and badges earned by sharing rules, accepted edits, bundles, tests and ATT&amp;CK mappings.</p>
+        </div>
+        <div class="imp-head-actions">
+            <a href="{{ url_for('account.how_to_earn_points') }}" class="imp-btn"><i class="fa-solid fa-book-open"></i>How to earn points</a>
+            <template v-if="isAdmin">
+                <span v-if="refreshJobUuid" class="ct-progress" role="status" :title="'Recomputing points: ' + refreshPct + '%'"><span><i :style="{ width: refreshPct + '%' }"></i></span>[[ refreshPct ]]%</span>
+                <button type="button" class="imp-btn" @click="refreshData" :disabled="isRunning" title="Admins: recompute every user's points in a background job">
+                    <i class="fa-solid fa-rotate" :class="{ 'fa-spin': isRunning }"></i>[[ isRunning ? 'Recomputing…' : 'Recompute points' ]]</button>
+            </template>
+        </div>
+    </div>
+    <nav class="v2-ph-tabs imp-ph-tabs" role="tablist">
+        <button type="button" role="tab" :class="{ active: tab === 'board' }" :aria-selected="tab === 'board'" @click="setTab('board')"><i class="fa-solid fa-ranking-star"></i>Leaderboard<span v-if="board.state.totalItems">[[ board.state.totalItems ]]</span></button>
+        <button type="button" role="tab" :class="{ active: tab === 'me' }" :aria-selected="tab === 'me'" @click="setTab('me')"><i class="fa-solid fa-chart-line"></i>My contributions</button>
+        <button type="button" role="tab" :class="{ active: tab === 'rules' }" :aria-selected="tab === 'rules'" @click="setTab('rules')"><i class="fa-solid fa-fire"></i>Top rules</button>
+    </nav>
+</div>
+
+<!-- ══ Leaderboard ══ -->
+<div v-show="tab === 'board'">
+    <div ref="podiumFxRoot" class="ud-fx"></div>
+
+    <section class="ct-card ct-podium-card">
+        <header class="v2-sec"><h2>Podium</h2><span class="v2-sec__note">by total points</span>
+            <span v-if="podiumMessage" class="ct-you-podium"><i class="fa-solid fa-trophy"></i>[[ podiumMessage ]]</span></header>
+        <div v-if="podiumLoading" class="ct-podium" aria-hidden="true">
+            <div v-for="n in [2, 1, 3]" :key="n" class="ct-step" :class="'ct-step--' + n"><span class="ct-sk ct-sk--ava"></span><span class="ct-sk"></span><span class="ct-step-block"></span></div>
+        </div>
+        <div v-else-if="podiumSlots.length" class="ct-podium">
+            <a v-for="s in podiumSlots" :key="s.place" class="ct-step" :class="['ct-step--' + s.place, { 'is-me': s.c.user_id == currentUserId }]" :style="{ '--d': s.delay + 's' }" :href="'/account/detail_user/' + s.c.user_id">
+                <i v-if="s.place === 1" class="fa-solid fa-crown ct-crown"></i>
+                <span class="ct-ava"><img v-if="s.c.avatar && !brokenAvatar[s.c.user_id]" :src="s.c.avatar" alt="" @error="brokenAvatar[s.c.user_id] = true"><b v-else>[[ initials(s.c) ]]</b><i class="ct-medal">[[ s.place ]]</i></span>
+                <span class="ct-step-name">[[ s.c.username ]]</span>
+                <span class="ct-step-pts">[[ n(podiumPoints[s.place] ?? 0) ]] <small>pts</small></span>
+                <span class="ct-step-meta">[[ n(s.c.rules_owned ?? 0) ]] rules · [[ n(s.c.bundles_owned ?? 0) ]] bundles</span>
+                <span class="ct-step-block"><span>[[ s.place ]]</span></span>
+            </a>
+        </div>
+        <p v-else class="ct-none">Nobody has earned points yet.</p>
+    </section>
+
+    <section class="ct-card">
+        <header class="v2-sec"><h2>Ranking</h2><span class="v2-sec__note">updated [[ updatedAt ]]</span></header>
+        <div class="ct-cats" role="tablist" aria-label="Rank by">
+            <button v-for="c in CATS" :key="c.key" type="button" role="tab" :aria-selected="board.state.sortBy === c.key" :class="{ 'is-on': board.state.sortBy === c.key }" @click="board.sortBy(c.key)" :title="c.help">
+                <i :class="c.icon"></i>[[ c.label ]]</button>
+        </div>
+        <div class="ct-tools">
+            <label class="ct-search"><i class="fa-solid fa-magnifying-glass"></i>
+                <input type="search" placeholder="Search a contributor…" v-model="board.state.search" @input="board.onSearchInput" aria-label="Search contributors">
+                <button v-if="board.state.search" type="button" @click="board.clearSearch" aria-label="Clear search"><i class="fa-solid fa-xmark"></i></button></label>
+            <div class="ct-seg" role="group" aria-label="Active">
+                <button v-for="a in ACTIVE" :key="a.key" type="button" :class="{ 'is-on': board.state.activeSince === a.key }" @click="board.setActive(a.key)">[[ a.label ]]</button>
+            </div>
+            <select v-model.number="board.state.perPage" @change="board.goToPage(1)" class="ct-select" aria-label="Rows per page">
+                <option :value="10">10 / page</option><option :value="25">25 / page</option><option :value="50">50 / page</option>
+            </select>
+        </div>
+        <div class="ct-table-wrap">
+            <table class="ct-table">
+                <thead><tr>
+                    <th class="ct-rank">Rank</th><th>Contributor</th>
+                    <th v-for="col in COLS" :key="col.key" class="ct-num is-sort" :class="{ 'is-sorted': board.state.sortBy === col.key }" @click="board.sortColumn(col.key)" :title="col.help">
+                        [[ col.label ]] <i :class="board.sortIcon(col.key)"></i></th>
+                </tr></thead>
+                <tbody v-if="board.state.loading && !board.state.items.length">
+                    <tr v-for="k in 8" :key="k"><td><span class="ct-sk" style="width:26px"></span></td><td><span class="ct-sk" :style="{ width: (90 + (k * 37) % 70) + 'px' }"></span></td><td v-for="c in COLS" :key="c.key" class="ct-num"><span class="ct-sk ct-sk--n"></span></td></tr>
+                </tbody>
+                <tbody v-else-if="board.state.items.length" :class="{ 'is-loading': board.state.loading }">
+                    <tr v-for="c in board.state.items" :key="c.user_id" :class="{ 'is-me': c.user_id == currentUserId }" @click="openUser(c)">
+                        <td class="ct-rank"><span class="ct-rank-n" :class="c.rank <= 3 ? 'is-' + c.rank : ''">[[ c.rank ]]</span></td>
+                        <td><a class="ct-user" :href="'/account/detail_user/' + c.user_id" @click.stop>
+                            <span class="ct-ava-s"><img v-if="c.avatar && !brokenAvatar[c.user_id]" :src="c.avatar" alt="" @error="brokenAvatar[c.user_id] = true"><b v-else>[[ initials(c) ]]</b></span>
+                            <span class="ct-user-name">[[ c.username ]]</span><span v-if="c.user_id == currentUserId" class="ct-you">You</span></a></td>
+                        <td v-for="col in COLS" :key="col.key" class="ct-num" :class="{ 'is-sorted': board.state.sortBy === col.key }">[[ col.key === 'last_contribution_date' ? (c[col.key] || '—') : n(c[col.key] ?? 0) ]]</td>
+                    </tr>
+                </tbody>
+                <tbody v-else><tr><td :colspan="COLS.length + 2" class="ct-none">No contributor found.</td></tr></tbody>
+            </table>
+        </div>
+        <div class="ct-foot">
+            <span>[[ n(board.state.totalItems) ]] contributor[[ board.state.totalItems === 1 ? '' : 's' ]]</span>
+            <pagination-component v-if="board.state.totalPages > 1" :current-page="board.state.page" :total-pages="board.state.totalPages" @change-page="board.goToPage"></pagination-component>
+        </div>
+    </section>
+
+    <a class="ct-earn" href="{{ url_for('account.how_to_earn_points') }}">
+        <i class="fa-solid fa-circle-question"></i>
+        <span><b>How are points earned?</b> Rules shared, edits accepted, bundles published, tests run, ATT&amp;CK mappings, community votes and daily streaks, with every badge to unlock.</span>
+        <span class="ct-earn-go">Read it<i class="fa-solid fa-arrow-right"></i></span>
+    </a>
+</div>
+
+<!-- ══ My contributions (mounted when first opened) ══ -->
+<div v-if="seen.me" v-show="tab === 'me'">
+    <my-contributions :user-id="{{ current_user.id }}" :sources="pointSources" :levels="levels"></my-contributions>
+</div>
+
+<!-- ══ Top rules: the rules index list, most liked first ══ -->
+<div v-if="seen.rules" v-show="tab === 'rules'" class="v2-rules ct-rules">
+    <rule-list
+        mode="read"
+        default-view="card"
+        fetch-url="/rule/data_table"
+        initial-sort="vote_up"
+        initial-dir="desc"
+        :can-vote="true"
+        :can-favorite="true"
+        :current-user-id="{{ current_user.id }}"
+        :current-user-is-admin="isAdmin"
+        :current-user-is-authenticated="true"
+        :show-rulezy-filter="false"
+        :show-create="false"
+        :card-chips-max="999"
+        :chips-add-to-filter="true"
+        :default-hidden-columns="['description', 'editor']"
+        :table-chips-max="6"
+        :markdown-descriptions="true"
+        :csrf-token="csrf">
+    </rule-list>
+</div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+    import { mountContributors } from '/static/js/v2/account/contributorPage.js'
+    mountContributors('#main-container', { csrf: '{{ csrf_token() }}', currentUserId: {{ current_user.id }}, isAdmin: {{ current_user.is_admin() | tojson }},
+        pointSources: {{ point_sources | tojson }}, levels: {{ level_thresholds | tojson }} })
+</script>
+{% endblock %}

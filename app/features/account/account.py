@@ -1204,7 +1204,12 @@ def remove_rule_favorite() -> jsonify:
 @login_required
 def contributor() -> str:
     """Contributor page"""
-    return render_template("account/contributor.html")
+    from app.core.db_class.gamification import LEVEL_THRESHOLDS, POINTS
+    from app.features.ui.ui_core import render_ui
+    # v2 page (My contributions): what each action is worth and the levels, from the same settings as the scores
+    sources = [{**copy, 'key': key, 'points': POINTS[key]} for key, copy in _POINT_SOURCE_COPY.items() if key in POINTS]
+    return render_ui("account/contributor.html", point_sources=sources,
+                     level_thresholds=sorted(LEVEL_THRESHOLDS.items()))
 
 
 _POINT_SOURCE_COPY = {
@@ -1235,8 +1240,12 @@ def how_to_earn_points() -> str:
         for key, copy in _POINT_SOURCE_COPY.items()
     ]
 
-    return render_template(
+    from app.core.db_class.gamification import Gamification
+    from app.features.ui.ui_core import render_ui
+    me = Gamification.query.filter_by(user_id=current_user.id).first()
+    return render_ui(
         "account/how_to_earn_points.html",
+        my_points=(me.total_points or 0) if me else 0,   # v2 page: where you stand on the levels
         point_sources=point_sources,
         level_thresholds=sorted(LEVEL_THRESHOLDS.items()),
         badges=badges_catalog_json(),

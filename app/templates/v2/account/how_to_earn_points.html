@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — How to earn points (/account/how_to_earn_points), shown instead of account/how_to_earn_points.html in
+   v2 mode (features/ui). Same values (POINTS, LEVEL_THRESHOLDS, BADGES) + the viewer's own points (my_points) to show
+   where they stand on the levels and which badges they hold. Static page, no script. CSS css/v2/account/earn_points.css. #}
+{% block title %}How to earn points — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/account/user_detail.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/account/earn_points.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set levels = level_thresholds %}
+{% set ns = namespace(level=levels[0][0] if levels else 1, next=None) %}
+{% for level, threshold in levels %}{% if my_points >= threshold %}{% set ns.level = level %}{% elif ns.next is none %}{% set ns.next = (level, threshold) %}{% endif %}{% endfor %}
+<div class="v2-page v2-page--wide v2-imports v2-earn" id="main-container">
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-coins"></i></span>
+        <div class="imp-head">
+            <h1 class="v2-ph-title">How to earn points</h1>
+            <p class="v2-ph-desc">Every point source, every level and every badge, read from the values the leaderboard itself uses.</p>
+        </div>
+        <div class="imp-head-actions">
+            <a href="{{ url_for('account.contributor') }}" class="imp-btn"><i class="fa-solid fa-trophy"></i>Leaderboard</a>
+            <a href="{{ url_for('account.contributor') }}?tab=me" class="imp-btn imp-btn--main"><i class="fa-solid fa-chart-line"></i>My contributions</a>
+        </div>
+    </div>
+</div>
+
+<!-- where you stand -->
+<section class="ep-you">
+    <div class="ep-you-main">
+        <span class="ep-you-label">You</span>
+        <b>{{ '{:,}'.format(my_points) }} <small>points</small></b>
+        <span class="ep-you-level">Level {{ ns.level }}</span>
+    </div>
+    {% if ns.next %}
+    {% set prev = namespace(t=0) %}{% for level, threshold in levels %}{% if level == ns.level %}{% set prev.t = threshold %}{% endif %}{% endfor %}
+    {% set span = (ns.next[1] - prev.t) or 1 %}
+    {% set pct = (((my_points - prev.t) / span) * 100) | round(0, 'floor') | int %}
+    <div class="ep-you-next">
+        <div class="ep-you-bar"><i style="width: {{ [[pct, 0]|max, 100]|min }}%"></i></div>
+        <span><b>{{ '{:,}'.format(ns.next[1] - my_points) }}</b> points to Level {{ ns.next[0] }}</span>
+    </div>
+    {% else %}
+    <div class="ep-you-next"><span><i class="fa-solid fa-crown"></i> Top level reached.</span></div>
+    {% endif %}
+</section>
+
+<!-- point sources -->
+<section class="ep-card">
+    <header class="v2-sec"><h2>Point sources</h2><span class="v2-sec__note">what each action is worth</span></header>
+    <div class="ep-sources">
+        {% for src in point_sources %}
+        <div class="ep-src">
+            <span class="ep-src-icon"><i class="fa-solid {{ src.icon }}"></i></span>
+            <div class="ep-src-main">
+                <b>{{ src.label }}</b>
+                <p>{{ src.description }}</p>
+            </div>
+            <span class="ep-pts">+{{ src.points }}<small> pt{{ 's' if src.points != 1 else '' }}</small></span>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- levels -->
+<section class="ep-card">
+    <header class="v2-sec"><h2>Levels</h2><span class="v2-sec__note">points needed for each level</span></header>
+    <ol class="ep-levels">
+        {% for level, threshold in levels %}
+        <li class="{% if level < ns.level %}is-done{% elif level == ns.level %}is-here{% endif %}">
+            <span class="ep-lv">{{ level }}</span>
+            <span class="ep-th">{{ '{:,}'.format(threshold) }}</span>
+            {% if level == ns.level %}<span class="ep-here">You are here</span>{% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+</section>
+
+<!-- badges -->
+<section class="ep-card">
+    <header class="v2-sec"><h2>Badges</h2><span class="v2-sec__note">{{ badges | selectattr('key', 'in', my_badge_keys) | list | length }} of {{ badges | length }} earned</span></header>
+    <div class="ep-badges">
+        {% for badge in badges %}
+        {% set got = badge.key in my_badge_keys %}
+        <div class="ep-badge ud-badge-tile--{{ badge.color }}{% if got %} is-got{% endif %}">
+            <span class="ep-badge-icon">
+                {% if mascot_enabled %}<img src="{{ url_for('static', filename='images/rulezy/' + badge.rulezy_pose + '.png') }}" alt="">
+                {% else %}<i class="fa-solid {{ badge.icon }}"></i>{% endif %}
+            </span>
+            <div>
+                <b>{{ badge.name }}{% if got %}<i class="fa-solid fa-circle-check ep-got" title="Earned"></i>{% endif %}</b>
+                <p>{{ badge.description }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if secret_badges %}
+    <h3 class="ep-sub"><i class="fa-solid fa-user-secret"></i>Hidden badges <span>Nobody will tell you how to get these. Look around.</span></h3>
+    <div class="ep-badges">
+        {% for badge in secret_badges %}
+        {% set found = badge.key in my_badge_keys %}
+        <div class="ep-badge ud-badge-tile--{{ badge.color }}{% if found %} is-got{% else %} is-hidden{% endif %}">
+            <span class="ep-badge-icon">
+                {% if found and mascot_enabled %}<img src="{{ url_for('static', filename='images/rulezy/' + badge.rulezy_pose + '.png') }}" alt="">
+                {% elif found %}<i class="{{ badge.icon }}"></i>
+                {% else %}<i class="fa-solid fa-question"></i>{% endif %}
+            </span>
+            <div>
+                <b>{{ badge.name }}{% if found %}<i class="fa-solid fa-circle-check ep-got" title="Found"></i>{% endif %}</b>
+                <p>{{ badge.description }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+</div>
+{% endblock %}
