@@ -1,4 +1,4 @@
-"""Admin → Settings → Cache (expert tab, /admin/settings?tab=cache): status, hit ratio, settings and actions. Admins only."""
+"""Admin → Settings → Cache (/admin/settings?tab=cache): status, hit ratio, settings and actions. Admins only."""
 from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
@@ -25,7 +25,8 @@ def cache_page():
 
 @cache_admin_blueprint.route('/admin/cache/status', methods=['GET'])
 def cache_status():
-    return jsonify(cache_core.status())
+    from app.features.admin.cache import cache_areas
+    return jsonify({**cache_core.status(), 'areas': cache_areas.describe()})
 
 
 @cache_admin_blueprint.route('/admin/cache/action', methods=['POST'])
@@ -49,6 +50,23 @@ def cache_action():
     elif action == 'reset_stats':
         page_cache.reset_stats()
         msg = 'Hit / miss counters reset.'
+    elif action in ('empty_area', 'rebuild_area'):        # one area at a time (cache_areas.py, v2 Server → Cache)
+        from flask_login import current_user
+        from app.features.admin.cache import cache_areas
+        area = (data.get('area') or '').strip()
+        if not cache_areas.get(area):
+            return jsonify({'success': False, 'message': 'Unknown cache area.'}), 400
+        if action == 'empty_area':
+            msg, job = cache_areas.empty(area), None
+        else:
+            if not cache_areas.get(area)['rebuild']:
+                return jsonify({'success': False, 'message': 'This one is built again by the next visit.'}), 400
+            msg, job = cache_areas.rebuild(area, current_user.id)
+        log_activity(f'cache.{action}', msg)
+        out = {'success': True, 'message': msg, 'status': cache_core.status()}
+        if job:
+            out['job'] = job.to_json()
+        return jsonify(out)
     else:
         return jsonify({'success': False, 'message': 'Unknown action.'}), 400
     log_activity(f'cache.{action}', msg)

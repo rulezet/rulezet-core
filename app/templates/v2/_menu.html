@@ -13,7 +13,7 @@
 </a>
 {%- endmacro %}
 {# an Admin entry with sub-pages: the entry opens its page; only the ">" at its edge shows the sub-pages
-   (hover, click or keyboard), beside it — under it on a phone.
+   (a click or the keyboard, not on hover), beside it — under it on a phone.
    children: [(href, icon, label, …)] — icon as in v2/admin/_group_defs.html #}
 {% macro parent(href, icon, label, sub, active, children, badge=none) -%}
 <div class="v2m-parent{% if children|length > 1 %} has-sub{% endif %}">

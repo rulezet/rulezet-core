@@ -8,6 +8,7 @@ from ... import db
 from ... import oauth
 from flask import Blueprint, jsonify, render_template, redirect, url_for, request, flash, session, current_app, abort
 from app.core.utils.official_instance import is_official_instance
+from app.core.utils.moved_settings import sign_up_open
 from .form import LoginForm, EditUserForm, AddNewUserForm, ForgotPasswordForm, ResetPasswordForm
 from ..rule import rule_core as RuleModel
 from . import account_core as AccountModel
@@ -984,7 +985,7 @@ def logout() -> redirect:
 @account_blueprint.route('/register', methods=['GET', 'POST'])
 def add_user() -> redirect:
     """Add a new user"""
-    if not current_app.config.get("SIGN_UP_ENABLED"):
+    if not sign_up_open():
         abort(404)
     form = AddNewUserForm()
     if form.validate_on_submit():

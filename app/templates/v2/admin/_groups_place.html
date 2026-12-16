@@ -5,11 +5,21 @@
    scripts (modules are deferred), so a Vue app that owns these parts compiles the result. #}
 <script>
 (function () {
+    // an admin page without group tabs: its own tab bar right under its header goes into the header (same parent, so the
+    // same Vue app: its bindings still work)
+    if (document.documentElement.classList.contains('v2-panel') && !document.getElementById('v2-agroup')) {
+        var bn = document.querySelector('main .explorer-banner'), nx = bn && bn.nextElementSibling
+        if (nx && nx.classList.contains('dr-nav')) { nx.querySelectorAll('.dr-nav-toggle').forEach(function (el) { el.remove() }); bn.appendChild(nx) }
+        var panel = document.getElementById('adminNavPanel'); if (panel) panel.remove()
+    }
     var bar = document.getElementById('v2-agroup')
     if (!bar) return
     var root = document.getElementById('rz-page') || document
     var head = root.querySelector('.explorer-banner') || root.querySelector('.v2-ph:not(:has(.v2-ph-tabs))')
     if (head) { head.appendChild(bar); bar.classList.add('is-in-head') }
+    // no Rulezy in a v2 header: a pose in the header tile is replaced by the active tab's icon
+    var pose = head && head.querySelector('.banner-icon--mascot'), tabIcon = bar.querySelector('a.is-active > i')
+    if (pose && tabIcon) { pose.replaceChildren(tabIcon.cloneNode(true)); pose.classList.remove('banner-icon--mascot'); pose.classList.add('is-from-tab') }
     var grouped = JSON.parse(bar.getAttribute('data-hrefs') || '[]').map(function (h) { return h.replace(/\/$/, '') })
     root.querySelectorAll('.dr-nav-toggle, #adminNavPanel').forEach(function (el) { el.remove() })
     root.querySelectorAll('.dr-nav').forEach(function (nav) {

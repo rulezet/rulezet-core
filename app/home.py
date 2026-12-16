@@ -907,16 +907,6 @@ def trigger_backup():
     return jsonify({"success": True, "job": job.to_json(), "message": "Backup job queued!"})
 
 
-@home_blueprint.route('/admin/vulnerabilities/update', methods=['GET'])
-@login_required
-def UpdateVulnerabilities():
-    if not current_user.is_admin():
-        return jsonify({"error": "Unauthorized", "toast_class": "danger-subtle", "message": "Unauthorized"}), 401
-    success , msg = RuleModel.migrate_rule_cve_to_json()
-    if not success:
-        return jsonify({"success": success, "message": msg, "toast_class": "danger-subtle"}), 500
-    return jsonify({"success": success, "message": msg, "toast_class": "success-subtle"}), 200
-
 @home_blueprint.route('/admin/similar_rules', methods=['GET'])
 @login_required
 def similar_rules():
@@ -1542,7 +1532,8 @@ def bulk_set_log_definition_visibility():
 def admin_settings():
     if not current_user.is_admin():
         abort(403)
-    return render_template('admin/settings.html')
+    from app.features.ui.ui_core import render_ui
+    return render_ui('admin/settings.html')
 
 
 @home_blueprint.route('/admin/settings/system', methods=['GET'])
@@ -1689,7 +1680,10 @@ def admin_settings_sso():
             return jsonify({'success': False, 'message': 'Set the client secret before enabling single sign-on.'}), 400
 
     values['OIDC_ENABLED'] = 'true' if enabled else 'false'
-    values['SIGN_UP_ENABLED'] = 'true' if data.get('sign_up_enabled', True) else 'false'
+    # the classic page sends the sign-up switch with the SSO form; the v2 page does not (it is in Configuration):
+    # without it, sign-up stays as it is
+    if 'sign_up_enabled' in data:
+        values['SIGN_UP_ENABLED'] = 'true' if data.get('sign_up_enabled') else 'false'
     if secret:
         values['OIDC_CLIENT_SECRET'] = secret
 
@@ -1699,11 +1693,14 @@ def admin_settings_sso():
         os.environ[key] = val
         current_app.config[key] = (val == 'true') if key in ('OIDC_ENABLED', 'SIGN_UP_ENABLED') else val
     register_oidc_client(current_app)
+    if 'SIGN_UP_ENABLED' in values:
+        from app.core.utils.moved_settings import SIGN_UP_KEY, save as save_moved
+        save_moved(SIGN_UP_KEY, values['SIGN_UP_ENABLED'] == 'true', user_id=current_user.id)   # Configuration too
 
     log_activity('admin.settings_changed',
                  f"Single sign-on {'enabled' if enabled else 'disabled'}"
-                 f"{' (client secret replaced)' if secret else ''}; sign-up "
-                 f"{'open' if values['SIGN_UP_ENABLED'] == 'true' else 'closed'}",
+                 f"{' (client secret replaced)' if secret else ''}"
+                 + (f"; sign-up {'open' if values['SIGN_UP_ENABLED'] == 'true' else 'closed'}" if 'SIGN_UP_ENABLED' in values else ''),
                  extra={'keys': sorted(values)})
     return jsonify({'success': True, 'message': 'Saved and applied.'})
 
@@ -1778,6 +1775,7 @@ def admin_settings_instance():
         return jsonify({'error': 'Unauthorized'}), 403
     from app.core.db_class.ai import AIAgentConfig
     from app.core.db_class.connector import InstanceConfig
+    from app.core.utils.moved_settings import telemetry_on
     cfg = InstanceConfig.query.first()
     if not cfg:
         return jsonify({'exists': False})
@@ -1789,7 +1787,7 @@ def admin_settings_instance():
     return jsonify({
         'exists':            True,
         'endpoint_uuid':     cfg.uuid,
-        'telemetry_enabled': cfg.telemetry_enabled,
+        'telemetry_enabled': telemetry_on(cfg.telemetry_enabled),   # Configuration → Instance, else the column
         'chatbot_enabled':   chatbot_agent_cfg.enabled if chatbot_agent_cfg else True,
         'public_url':        cfg.public_url,
         'reported_url':      reported_url,
@@ -1860,6 +1858,8 @@ def admin_settings_email_toggle():
 
     cfg.email_enabled = bool(data.get('enabled', True))
     db.session.commit()
+    from app.core.utils.moved_settings import EMAIL_KEY, save as save_moved
+    save_moved(EMAIL_KEY, cfg.email_enabled, user_id=current_user.id)   # Configuration → Accounts too
     log_activity('admin.email_toggle',
                  f"{'Enabled' if cfg.email_enabled else 'Disabled'} email features instance-wide",
                  target_type='instance_config', target_id=cfg.id, is_public=False)

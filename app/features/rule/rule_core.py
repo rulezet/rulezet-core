@@ -5941,50 +5941,6 @@ def get_rules_vulnerabilities_usage(filters: dict = None):
     ]
 
 
-def migrate_rule_cve_to_json() -> Tuple[bool, str]:
-    """Migrate Rule.cve_id to JSON format."""
-    rules = Rule.query.all()
-    updated_count = 0
-
-    vuln_regex = re.compile(r'(?:CVE|GHSA|PYSEC|RHSA)[\s\-_]\d{4,}[\s\-_]\d{3,}', re.IGNORECASE)
-
-    for rule in rules:
-        if rule.cve_id is None:
-            rule.cve_id = json.dumps([])
-            updated_count += 1
-            continue
-
-        original_value = str(rule.cve_id).strip()
-        
-     
-        if original_value.startswith('[') and original_value.endswith(']'):
-            continue
-
-      
-        matches = vuln_regex.findall(original_value)
-        
-        if matches:
-            cleaned_list = []
-            for m in matches:
-                normalized = re.sub(r'[\s\_]', '-', m).upper()
-                cleaned_list.append(normalized)
-            
-            final_list = sorted(list(set(cleaned_list)))
-            rule.cve_id = json.dumps(final_list)
-            updated_count += 1
-        else:
-            rule.cve_id = json.dumps([])
-            updated_count += 1
-            
-    try:
-        db.session.commit()
-        return True, f"Success! {updated_count} rules were updated to the standard JSON format."
-    except Exception as e:
-        db.session.rollback()
-        return False, f"Error during migration: {e}"
-
-
-
 def get_vulnerabilities_for_rule(rule_id: int):
     """
     Retrieve the list of vulnerability strings stored in the rule.

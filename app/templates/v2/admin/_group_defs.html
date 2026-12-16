@@ -46,12 +46,20 @@
            ('/ai/admin/tag-suggest', 'tags', 'Tag suggestions'), ('/ai/admin/models', 'shield-halved', 'Models & security'),
            ('/ai/admin/how-it-works', 'circle-question', 'How it works')],
     'workflows': [('/admin/tasks/', 'list', 'Tasks'), ('/admin/tasks/?view=calendar', 'calendar-days', 'Calendar')],
-    'server': [('/admin/settings', 'microchip', 'System'), ('/admin/settings?tab=submodules', 'code-branch', 'Submodules'),
-               ('/admin/settings?tab=config', 'key', 'Environment'), ('/admin/settings?tab=instance', 'id-card', 'Instance'),
-               ('/admin/settings?tab=vulns', 'bug', 'Vulnerability data'), ('/admin/settings?tab=cache', 'bolt', 'Cache')],
+    'server': [('/admin/settings', 'gauge', 'Overview'), ('/admin/settings?tab=modules', 'code-branch', 'Modules'),
+               ('/admin/settings?tab=access', 'key', 'Access & secrets'), ('/admin/settings?tab=messages', 'envelope', 'Messages'),
+               ('/admin/settings?tab=cache', 'bolt', 'Cache')],
     'logs': [('/admin/logs', 'list-ul', 'Activity'), ('/admin/logs/connections', 'right-to-bracket', 'User connections'),
              ('/admin/logs/api', 'code', 'API activity'), ('/admin/logs/definitions', 'book', 'Log definitions')],
 } %}
+
+{# pages that are not in a group but whose sub-pages show as header tabs too (title, menu_subs key, address prefixes);
+   their tab is active when the address starts with the tab's own address #}
+{% set tab_subs = [('AI', 'ai', ['/ai/admin']), ('Logs', 'logs', ['/admin/logs'])] if admin else [] %}
+
+{# the admin pages (the "panel"): their classic markup gets the v2 look of css/v2/panel.css (class v2-panel on <html>) #}
+{% set panel_prefixes = ['/admin/', '/ai/admin', '/jobs', '/rule-actions', '/connector', '/velociraptor', '/misp/list', '/misp/how',
+                         '/account/admin', '/report/admin', '/requests', '/tags/admin', '/rule/admin', '/rule/trash', '/attack/admin'] %}
 
 {# an icon of the lists above: a solid icon name, 'fab:<brand icon>' or 'img:<static file>' #}
 {% macro icon(i, cls='') -%}

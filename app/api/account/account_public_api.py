@@ -7,6 +7,7 @@ from wtforms.validators import Email, ValidationError
 
 
 from app.core.db_class.user import User
+from app.core.utils.moved_settings import sign_up_open
 from app.features.account import account_core as AccountModel
 from flask_restx import Namespace, Resource
 
@@ -30,7 +31,7 @@ class Register(Resource):
         'last_name': 'Last name'
     })
     def post(self):
-        if not current_app.config.get("SIGN_UP_ENABLED"):
+        if not sign_up_open():
             return {"message": "Sign-up is disabled on this instance"}, 404
         data = request.get_json(silent=True)
         if data is None:

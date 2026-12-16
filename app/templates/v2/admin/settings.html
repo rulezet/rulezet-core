@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Server (/admin/settings), replaces admin/settings.html in v2. Four tabs instead of six: Overview (the machine
+   and the instance), Modules (git submodules), Access & secrets (sign-in, git access, keys — .env), Messages (email, Matrix),
+   plus Cache (js/v2/admin/ServerCache.js). The switches that are choices rather than server settings are in Configuration (email features,
+   local sign-up, telemetry — core/utils/moved_settings.py); the chatbot switch is in AI. Same routes as the classic page.
+   Script: js/v2/admin/serverPage.js. CSS: css/v2/admin/server.css. #}
+{% block title %}Server — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/help-tip.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/admin/server.css') }}">
+{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-server" id="main-container" v-cloak>
+<input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-server"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Server</h1>
+            <p class="v2-ph-desc">The machine Rulezet runs on, its modules, secrets and messages. What the application does is in <a href="/admin/configuration">Configuration</a>.</p></div>
+    </div>
+    <nav class="v2-ph-tabs" aria-label="Server">
+        <a v-for="t in TABS" :key="t.key" :href="t.key === 'overview' ? '?' : '?tab=' + t.key" :class="{ 'is-active': tab === t.key }"
+           :aria-current="tab === t.key ? 'page' : null" @click.prevent="go(t.key)"><i :class="t.icon"></i>[[ t.label ]]
+           <span v-if="t.key === 'modules' && modules" class="srv-count" :class="{ 'is-warn': modulesToSee }">[[ modulesToSee || modules.length ]]</span></a>
+    </nav>
+</div>
+
+<!-- ═══ Overview: the machine and the instance ═══ -->
+<template v-if="tab === 'overview'">
+    <section class="srv-sec">
+        <header class="v2-sec"><h2>Machine</h2><span class="v2-sec__note" v-if="system">read at [[ system.timestamp ]] · <button type="button" class="srv-link" @click="loadSystem(true)">Refresh</button></span></header>
+        <div class="srv-cells">
+            <template v-if="!system"><div v-for="n in 4" :key="n" class="srv-cell"><span class="v2-sk" style="width:40%"></span><span class="v2-sk" style="width:75%;height:16px"></span></div></template>
+            <template v-else>
+                <div class="srv-cell"><span>Host</span><b>[[ system.hostname ]]</b><small>[[ system.os ]] [[ system.os_release ]]</small></div>
+                <div class="srv-cell"><span>Python</span><b>[[ system.python_version ]]</b><small>Flask [[ system.flask_version ]]</small></div>
+                <div class="srv-cell"><span>Running at</span><b>[[ system.flask_url ]]:[[ system.flask_port ]]</b><small>process [[ system.pid ]]</small></div>
+                <div class="srv-cell"><span>Environment</span><b>[[ cap(system.environment) ]]</b><small :class="system.debug ? 'srv-bad' : 'srv-ok'">Debug [[ system.debug ? 'on' : 'off' ]]</small></div>
+                <div class="srv-cell srv-cell--bar"><span>Disk</span><b>[[ system.disk.used_gb ]] / [[ system.disk.total_gb ]] GB</b>
+                    <i class="srv-bar" :class="barClass(system.disk.percent)"><i :style="{ width: system.disk.percent + '%' }"></i></i><small>[[ system.disk.percent ]] % used · [[ system.disk.free_gb ]] GB free</small></div>
+                <div class="srv-cell srv-cell--bar"><span>Memory</span><b>[[ round(system.memory.total_gb - system.memory.available_gb) ]] / [[ system.memory.total_gb ]] GB</b>
+                    <i class="srv-bar" :class="barClass(system.memory.percent)"><i :style="{ width: system.memory.percent + '%' }"></i></i><small>[[ system.memory.percent ]] % used · [[ system.memory.available_gb ]] GB available</small></div>
+                <div class="srv-cell srv-cell--wide"><span>Database</span><b class="srv-mono">[[ system.db_uri || '—' ]]</b></div>
+            </template>
+        </div>
+        <details v-if="system" class="srv-more"><summary>Full details</summary>
+            <dl class="srv-rows">
+                <div><dt>Operating system</dt><dd class="srv-mono">[[ system.os_full ]]</dd></div>
+                <div><dt>Architecture</dt><dd class="srv-mono">[[ system.architecture ]]</dd></div>
+                <div><dt>Python</dt><dd class="srv-mono">[[ system.python_full ]]</dd></div>
+                <div><dt>Working directory</dt><dd class="srv-mono">[[ system.cwd ]]</dd></div>
+            </dl>
+        </details>
+    </section>
+
+    <section class="srv-sec">
+        <header class="v2-sec"><h2>Instance</h2><span class="v2-sec__note" v-if="instance"><button type="button" class="srv-link" :disabled="instanceBusy" @click="initInstance">[[ instanceBusy ? 'Refreshing…' : 'Refresh' ]]</button></span></header>
+        <div v-if="instance === null" class="srv-panel srv-empty"><i class="fa-solid fa-fingerprint"></i>
+            <div><b>Not set up yet</b><p>The instance has no registry identity. Set it up to get its UUID and its first boot date.</p></div>
+            <button type="button" class="imp-btn imp-btn--main" :disabled="instanceBusy" @click="initInstance">Set it up</button></div>
+        <dl v-else class="srv-rows srv-panel">
+            <template v-if="!instance"><div v-for="n in 5" :key="n"><dt><span class="v2-sk" style="width:110px"></span></dt><dd><span class="v2-sk" style="width:220px"></span></dd></div></template>
+            <template v-else>
+                <div><dt>Registry UUID <help-tip title="Registry UUID" text="Identifies this instance in the Rulezet instance registry. Computed from the reported address below: it changes when the address changes."></help-tip></dt>
+                    <dd class="srv-mono">[[ instance.endpoint_uuid || '—' ]] <button v-if="instance.endpoint_uuid" type="button" class="srv-icon" title="Copy" aria-label="Copy the UUID" @click="copy(instance.endpoint_uuid)"><i class="fa-regular fa-copy"></i></button></dd></div>
+                <div><dt>Version</dt><dd><span class="srv-pill">v[[ instance.version ]]</span></dd></div>
+                <div><dt>Reported address <help-tip title="Reported address" text="The address sent to the registry. Set INSTANCE_PUBLIC_URL in .env to give another one (the public address behind a proxy)."></help-tip></dt>
+                    <dd class="srv-mono">[[ instance.reported_url ]] <button type="button" class="srv-icon" title="Copy" aria-label="Copy the address" @click="copy(instance.reported_url)"><i class="fa-regular fa-copy"></i></button></dd></div>
+                <div><dt>Official instance</dt><dd>[[ instance.is_official ? 'Yes — rulezet.org, receives the pings' : 'No — a community instance' ]]</dd></div>
+                <div><dt>First boot</dt><dd class="srv-mono">[[ instance.created_at || '—' ]]</dd></div>
+                <div><dt>Last started</dt><dd class="srv-mono">[[ instance.last_started_at || '—' ]]</dd></div>
+                <div><dt>Telemetry <help-tip title="Telemetry" text="Every 24 h the instance sends its address, version and rule / bundle counts to rulezet.org for the instance registry."></help-tip></dt>
+                    <dd><span class="srv-state" :class="instance.telemetry_enabled ? 'is-on' : 'is-off'">[[ instance.telemetry_enabled ? 'On' : 'Off' ]]</span>
+                        <a class="srv-conf" href="/admin/configuration?q=instance.telemetry">Change in Configuration<i class="fa-solid fa-arrow-right"></i></a></dd></div>
+            </template>
+        </dl>
+    </section>
+</template>
+
+<!-- ═══ Modules: git submodules ═══ -->
+<template v-if="tab === 'modules'">
+    <section class="srv-sec">
+        <header class="v2-sec"><h2>Git submodules</h2>
+            <span class="v2-sec__note srv-actions">
+                <button v-if="picked.length" type="button" class="imp-btn pp-btn-s" @click="updateModules(picked)"><i class="fa-solid fa-rotate"></i>Update the [[ picked.length ]] ticked</button>
+                <button type="button" class="imp-btn imp-btn--main pp-btn-s" :disabled="!modules || !modules.length" @click="updateModules(modules.map(m => m.path))"><i class="fa-solid fa-rotate"></i>Update all</button>
+            </span></header>
+        <p class="srv-note">Each update runs as a background job (My jobs): the module is moved to the commit its remote branch is on.</p>
+        <div class="srv-filters" v-if="modules && modules.length">
+            <button v-for="f in moduleFilters" :key="f.key" type="button" class="v2-quick" :class="{ 'is-on': modFilter === f.key }" @click="modFilter = f.key">[[ f.label ]] <b>[[ f.n ]]</b></button>
+        </div>
+        <div class="v2-table-wrap">
+            <table class="v2-table srv-table">
+                <thead><tr><th class="srv-tick"><input type="checkbox" :checked="shownModules.length && picked.length === shownModules.length" :disabled="!shownModules.length" aria-label="Tick every module shown" @change="picked = $event.target.checked ? shownModules.map(m => m.path) : []"></th>
+                    <th>Module</th><th>Commit</th><th>State</th><th>Last commit</th><th></th></tr></thead>
+                <tbody>
+                    <template v-if="!modules"><tr v-for="n in 6" :key="n"><td></td><td><span class="v2-sk" style="width:140px"></span></td><td><span class="v2-sk" style="width:70px"></span></td><td><span class="v2-sk" style="width:90px"></span></td><td><span class="v2-sk" style="width:240px"></span></td><td></td></tr></template>
+                    <tr v-else-if="!shownModules.length"><td colspan="6" class="srv-none">No module in this state.</td></tr>
+                    <template v-for="m in shownModules" :key="m.path">
+                        <tr class="is-link" :class="{ 'is-open': openModule === m.path, 'is-ticked': picked.includes(m.path) }" @click="openModule = openModule === m.path ? null : m.path">
+                            <td class="srv-tick" @click.stop><input type="checkbox" :value="m.path" v-model="picked" :aria-label="'Tick ' + m.name"></td>
+                            <td><b class="srv-name">[[ m.name ]]</b><small class="srv-sub">[[ m.path ]]</small></td>
+                            <td><code class="srv-sha">[[ m.sha ]]</code></td>
+                            <td><span class="srv-state" :class="stateLook(m.status).cls"><i :class="stateLook(m.status).icon"></i>[[ stateLook(m.status).label ]]</span></td>
+                            <td class="srv-last"><span>[[ m.last_commit_msg || '—' ]]</span><small class="srv-sub">[[ m.last_commit_date ]]<template v-if="m.last_commit_author"> · [[ m.last_commit_author ]]</template></small></td>
+                            <td class="srv-row-actions" @click.stop><button type="button" class="imp-btn pp-btn-s" @click="updateModules([m.path])"><i class="fa-solid fa-rotate"></i>Update</button>
+                                <i class="fa-solid fa-chevron-down srv-fold" :class="{ 'is-open': openModule === m.path }"></i></td>
+                        </tr>
+                        <tr v-if="openModule === m.path" class="is-under"><td colspan="6">
+                            <dl class="srv-rows srv-under">
+                                <div><dt>Path</dt><dd class="srv-mono">[[ m.path ]]</dd></div>
+                                <div><dt>Commit</dt><dd class="srv-mono">[[ m.sha_full || m.sha ]]</dd></div>
+                                <div v-if="m.describe"><dt>Describe</dt><dd class="srv-mono">[[ m.describe ]]</dd></div>
+                                <div v-if="m.url"><dt>Remote</dt><dd class="srv-mono"><a :href="webUrl(m.url)" target="_blank" rel="noopener">[[ m.url ]]</a></dd></div>
+                                <div><dt>Last commit</dt><dd>[[ m.last_commit_msg || '—' ]]</dd></div>
+                            </dl>
+                        </td></tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</template>
+
+<!-- ═══ Access & secrets (.env) ═══ -->
+<template v-if="tab === 'access'">
+    <div v-if="!config" class="srv-sec"><div class="srv-panel"><span class="v2-sk" v-for="n in 5" :key="n" style="width:100%;height:18px;margin:.6rem 0"></span></div></div>
+    <template v-else>
+    <section class="srv-sec">
+        <header class="v2-sec"><h2>Sign-in</h2></header>
+        <dl class="srv-rows srv-panel">
+            <div><dt>Single sign-on <help-tip title="Single sign-on" text="OIDC: Keycloak, Authentik, Entra ID… People sign in with the identity provider; its groups can make them admin or editor."></help-tip></dt>
+                <dd><span class="srv-state" :class="config.sso.oidc_enabled ? 'is-on' : 'is-off'">[[ config.sso.oidc_enabled ? 'On (OIDC)' : 'Off' ]]</span>
+                    <span v-if="config.sso.oidc_enabled" class="srv-sub srv-inline">[[ host(config.sso.oidc_discovery_endpoint) ]]</span>
+                    <button type="button" class="srv-icon srv-edit" :aria-label="'Edit single sign-on'" title="Edit" @click="toggleSso"><i class="fa-solid fa-pen"></i></button></dd></div>
+            <div v-if="ssoForm" class="srv-form-row">
+                <form class="srv-form" @submit.prevent="saveSso">
+                    <label class="srv-check"><input type="checkbox" v-model="ssoForm.oidc_enabled"> Single sign-on on</label>
+                    <div class="srv-form-grid">
+                        <label>Discovery URL<input v-model.trim="ssoForm.oidc_discovery_endpoint" type="url" placeholder="https://sso.example.org/realms/main/.well-known/openid-configuration"></label>
+                        <label>Client ID<input v-model.trim="ssoForm.oidc_client_id" type="text" placeholder="rulezet"></label>
+                        <label>Client secret<input v-model="ssoSecret" type="password" autocomplete="new-password" :placeholder="config.sso.oidc_client_secret_set ? 'Set — leave empty to keep it' : 'Not set'"></label>
+                        <label>Scope<input v-model.trim="ssoForm.oidc_scope" type="text" placeholder="openid email profile"></label>
+                        <label>Admin group<input v-model.trim="ssoForm.oidc_group_admin" type="text" placeholder="RulezetAdmin"></label>
+                        <label>Editor group<input v-model.trim="ssoForm.oidc_group_editor" type="text" placeholder="RulezetEditor"></label>
+                    </div>
+                    <p class="srv-note">Redirect URI to register in the identity provider: <code>[[ config.sso.callback_url ]]</code></p>
+                    <p v-if="ssoTest" class="srv-result" :class="ssoTest.success ? 'is-ok' : 'is-bad'"><i :class="ssoTest.success ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'"></i>[[ ssoTest.success ? 'Discovery document found' + (ssoTest.issuer ? ' — issuer ' + ssoTest.issuer : '') + '.' : ssoTest.message ]]</p>
+                    <div class="srv-form-foot"><button type="button" class="imp-btn pp-btn-s" :disabled="busy || !ssoForm.oidc_discovery_endpoint" @click="testSso">Test the discovery URL</button>
+                        <span class="srv-grow"></span><button type="button" class="imp-btn pp-btn-s" @click="ssoForm = null">Cancel</button>
+                        <button type="submit" class="imp-btn imp-btn--main pp-btn-s" :disabled="busy">Save</button></div>
+                </form>
+            </div>
+            <div><dt>Local sign-up</dt>
+                <dd><span class="srv-state" :class="config.sso.sign_up_enabled ? 'is-on' : 'is-off'">[[ config.sso.sign_up_enabled ? 'Open' : 'Closed' ]]</span>
+                    <a class="srv-conf" href="/admin/configuration?q=accounts.sign_up">Change in Configuration<i class="fa-solid fa-arrow-right"></i></a></dd></div>
+        </dl>
+    </section>
+
+    <section class="srv-sec">
+        <header class="v2-sec"><h2>Git access</h2><span class="v2-sec__note">used to import rules and keep them up to date</span></header>
+        <dl class="srv-rows srv-panel"><env-row v-for="f in GIT_FIELDS" :key="f.key" :field="f" :config="config" :busy="busy" @save="saveEnv"></env-row></dl>
+    </section>
+
+    <section class="srv-sec">
+        <header class="v2-sec"><h2>Keys</h2></header>
+        <dl class="srv-rows srv-panel"><env-row v-for="f in KEY_FIELDS" :key="f.key" :field="f" :config="config" :busy="busy" @save="saveEnv" @generate="generateKey"></env-row></dl>
+    </section>
+    </template>
+</template>
+
+<!-- ═══ Messages: email and Matrix ═══ -->
+<template v-if="tab === 'messages'">
+    <div v-if="!config" class="srv-sec"><div class="srv-panel"><span class="v2-sk" v-for="n in 5" :key="n" style="width:100%;height:18px;margin:.6rem 0"></span></div></div>
+    <div v-else class="srv-two">
+    <section class="srv-sec">
+        <header class="v2-sec"><h2>Email</h2><span class="v2-sec__note"><span class="srv-state" :class="config.mail.available ? 'is-on' : 'is-off'">[[ config.mail.available ? 'Sending' : (config.mail.configured ? 'Switched off' : 'Not set up') ]]</span></span></header>
+        <dl class="srv-rows srv-panel">
+            <div><dt>Email features <help-tip title="Email features" text="Alert emails and digests sent to users. They also stay off while SMTP is not set up."></help-tip></dt>
+                <dd><span class="srv-state" :class="config.mail.features_enabled ? 'is-on' : 'is-off'">[[ config.mail.features_enabled ? 'On' : 'Off' ]]</span>
+                    <a class="srv-conf" href="/admin/configuration?q=accounts.email_features">Change in Configuration<i class="fa-solid fa-arrow-right"></i></a></dd></div>
+            <env-row v-for="f in MAIL_FIELDS" :key="f.key" :field="f" :config="config" :busy="busy" @save="saveEnv"></env-row>
+            <div><dt>Security</dt><dd>[[ config.mail.use_ssl ? 'SSL' : config.mail.use_tls ? 'STARTTLS' : 'None' ]]</dd></div>
+            <div><dt>Default sender</dt><dd class="srv-mono">[[ config.mail.default_sender || '—' ]]</dd></div>
+        </dl>
+        <form class="srv-test" @submit.prevent="testEmail">
+            <label>Send a test email<span><input v-model.trim="testTo" type="email" placeholder="recipient@example.org" required>
+                <button type="submit" class="imp-btn imp-btn--main pp-btn-s" :disabled="busy || !testTo"><i class="fa-solid fa-paper-plane"></i>Send</button></span></label>
+            <p v-if="mailResult" class="srv-result" :class="mailResult.success ? 'is-ok' : 'is-bad'"><i :class="mailResult.success ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'"></i>[[ mailResult.success ? 'Sent.' : (mailResult.error || 'Not sent.') ]]</p>
+        </form>
+    </section>
+
+    <section class="srv-sec">
+        <header class="v2-sec"><h2>Matrix</h2><span class="v2-sec__note"><span class="srv-state" :class="matrixSet ? 'is-on' : 'is-off'">[[ matrixSet ? 'Set' : 'Off' ]]</span></span></header>
+        <p class="srv-note"><code>manage.py start-prod</code> posts in this room when an update starts, when the site is back and if it fails.
+            <help-tip title="Set it up in 4 steps" :width="340" text="1. Create a Matrix account for the bot (e.g. @rulezet-bot:matrix.org) — better than your own.&#10;2. Invite it to the room, log in with it in Element and accept the invite.&#10;3. Fill in the 3 fields below (the ? next to each says where to find it).&#10;4. Send a test message: it shows up in the room, or this card says what is wrong."></help-tip></p>
+        <dl class="srv-rows srv-panel"><env-row v-for="f in MATRIX_FIELDS" :key="f.key" :field="f" :config="config" :busy="busy" @save="saveEnv"></env-row></dl>
+        <div class="srv-test"><button type="button" class="imp-btn pp-btn-s" :disabled="busy || !matrixSet" @click="testMatrix"><i class="fa-solid fa-paper-plane"></i>Send a test message</button>
+            <p v-if="matrixResult" class="srv-result" :class="matrixResult.success ? 'is-ok' : 'is-bad'"><i :class="matrixResult.success ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'"></i>[[ matrixResult.success ? 'Posted in the room.' : (matrixResult.error || 'Not posted.') ]]</p></div>
+    </section>
+    </div>
+</template>
+
+<!-- ═══ Cache: js/v2/admin/ServerCache.js (the classic page keeps admin/cachePanel.js) ═══ -->
+<server-cache v-if="tab === 'cache'"></server-cache>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountServer } from '/static/js/v2/admin/serverPage.js'
+    mountServer('#main-container')
+</script>
+{% endblock %}

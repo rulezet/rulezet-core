@@ -1,0 +1,7 @@
+{
+    "label": "Email features",
+    "category": "Accounts",
+    "description": "Alert emails and digests sent to users. Off: their settings are hidden from users and their routes refuse, instance-wide. They also stay off while SMTP is not set up (Admin → Server → Messages).",
+    "public": false,
+    "value": true
+}

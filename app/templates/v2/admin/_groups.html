@@ -6,6 +6,9 @@
 {% set p = request.path %}
 {% import 'v2/admin/_group_defs.html' as gd with context %}
 {% set groups = gd.groups %}
+{% set ns_any = namespace(found=false) %}
+{% set ns_panel = namespace(on=false) %}{% for pre in gd.panel_prefixes %}{% if p.startswith(pre) %}{% set ns_panel.on = true %}{% endif %}{% endfor %}
+{% if ns_panel.on %}<script>document.documentElement.classList.add('v2-panel')</script>{% endif %}
 {% for title, gicon, tabs in groups %}
     {% set shown = tabs | selectattr(3) | list %}
     {% set ns = namespace(here=false) %}
@@ -17,6 +20,17 @@
     <a href="{{ href }}" class="{{ 'is-active' if ns2.on }}"{% if ns2.on %} aria-current="page"{% endif %}>{{ gd.icon(icon, 'v2-agroup-logo') }}{{ label }}</a>
     {% endfor %}
 </nav>
-    {% endif %}
+    {% set ns_any.found = true %}{% endif %}
 {% endfor %}
+{# not in a group: AI, Logs — their own sub-pages as tabs (an address that is a prefix of another is matched exactly) #}
+{% if not ns_any.found %}{% for title, key, prefixes in gd.tab_subs %}{% if p.startswith(prefixes[0]) %}
+{% set subs = gd.menu_subs[key] %}
+<nav class="v2-agroup" id="v2-agroup" aria-label="{{ title }}" data-hrefs="{{ (subs | map(attribute=0) | list) | tojson | forceescape }}">
+    {% for href, icon, label in subs %}
+        {% set on = p.rstrip('/') == href.rstrip('/') or (p.startswith(href + '/') and not (subs | selectattr(0, 'ne', href) | map(attribute=0) | select('in', [p]) | list)) %}
+        {% set badge = ai_pending_requests('rule') if href.endswith('/rule-analysis') else ai_pending_requests('bundle') if href.endswith('/bundle-analysis') else 0 %}
+    <a href="{{ href }}" class="{{ 'is-active' if on }}"{% if on %} aria-current="page"{% endif %}>{{ gd.icon(icon, 'v2-agroup-logo') }}{{ label }}{% if badge %}<span class="v2-agroup-badge" title="Requests waiting">{{ badge }}</span>{% endif %}</a>
+    {% endfor %}
+</nav>
+{% endif %}{% endfor %}{% endif %}
 {% endif %}

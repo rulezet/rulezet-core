@@ -451,6 +451,13 @@ def create_app(start_worker=True):
 
     app.jinja_env.globals['can_suggest_tags'] = can_suggest_tags
 
+    def sign_up_open():
+        """Local sign-up open (setting accounts.sign_up, else SIGN_UP_ENABLED): the sign-in page's \"Create one\" link."""
+        from app.core.utils.moved_settings import sign_up_open as _open
+        return _open()
+
+    app.jinja_env.globals['sign_up_open'] = sign_up_open
+
     def pending_update_info():
         """Admin-only: {version, url} of a newer GitHub release than this
         instance's local `version` file, or None — used by base.html to show
@@ -526,6 +533,8 @@ def create_app(start_worker=True):
                 return f'Something went wrong (reference {ref}).', 500, {'Content-Type': 'text/plain; charset=utf-8'}
 
     _init_instance_config(app)
+    from app.core.utils.moved_settings import seed_moved_settings
+    seed_moved_settings(app)   # switches moved from Server to Configuration: keep the value in use
     if start_worker:
         _start_telemetry(app)
         _start_update_checker(app)
@@ -602,7 +611,8 @@ def _start_telemetry(app):
             try:
                 with app.app_context():
                     cfg = InstanceConfig.query.first()
-                    if cfg and cfg.telemetry_enabled:
+                    from app.core.utils.moved_settings import telemetry_on
+                    if cfg and telemetry_on(cfg.telemetry_enabled):
                         reported_url = cfg.public_url or (
                             f"http://{app.config.get('FLASK_URL', '127.0.0.1')}"
                             f":{app.config.get('FLASK_PORT', 7009)}"

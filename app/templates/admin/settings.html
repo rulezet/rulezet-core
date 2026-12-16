@@ -32,7 +32,7 @@
         </div>
         <p class="text-muted mb-0" style="max-width:640px;font-size:.95rem;">
             The machine Rulezet runs on: system, submodules, environment (.env secrets, mail, SSO, Git),
-            instance identity, vulnerability data and cache. The application settings (lists, labels, access to the
+            instance identity and cache. The application settings (lists, labels, access to the
             editors…) are on <a href="/admin/configuration">Configuration</a>.
         </p>
     </div>
@@ -52,9 +52,7 @@
         <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-instance" role="tab" @click="loadInstance">
             <i class="fa-solid fa-fingerprint"></i><span>Instance</span>
         </a>
-        <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-vulns" role="tab">
-            <i class="fa-solid fa-bug-slash"></i><span>Vulnerability data</span>
-        </a>
+        
         <a class="dr-nav__item" data-bs-toggle="tab" href="#pane-cache" role="tab" @click="cacheOpened = true">
             <i class="fa-solid fa-gauge-high"></i><span>Cache</span><span class="dr-nav__badge">expert</span>
         </a>
@@ -1080,7 +1078,7 @@
                                 <div class="text-muted" style="font-size:.78rem;line-height:1.6;">
                                     <i class="fa-solid fa-circle-info text-primary me-1"></i>
                                     This instance pings <strong>rulezet.org</strong> every 24 h so the community can see it in the instance registry.
-                                    To opt out, set <code style="font-size:.72rem;">telemetry_enabled = False</code> directly in the database.
+                                    To opt out: <a href="/admin/configuration?q=instance.telemetry">Configuration → Telemetry</a>.
                                 </div>
                             </div>
                         </div>
@@ -1148,18 +1146,7 @@
 
         </div><!-- /pane-instance -->
 
-        <!-- ══════════════════════════════════════════════════════
-             TAB — VULNERABILITY DATA
-        ══════════════════════════════════════════════════════ -->
-        <div class="tab-pane fade" id="pane-vulns" role="tabpanel">
-            <div class="config-section" style="max-width:640px;">
-                <div class="config-section__title"><i class="fa-solid fa-bug-slash text-warning"></i>Vulnerability data</div>
-                <p class="small text-muted">Fetch and restore the latest vulnerability definitions into the local database.</p>
-                <button class="btn btn-sm btn-outline-primary rounded-pill px-3" @click="updateVulnerabilities" :disabled="vulnUpdating">
-                    <i class="fa-solid me-1" :class="vulnUpdating ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'"></i>Run the update
-                </button>
-            </div>
-        </div><!-- /pane-vulns -->
+        
 
         <!-- ══════════════════════════════════════════════════════
              TAB — CACHE (expert): static/js/admin/cachePanel.js, app/features/admin/cache/
@@ -1409,17 +1396,6 @@ createApp({
         }
 
 
-        /* ── Vulnerability data ── */
-        const vulnUpdating = ref(false)
-        async function updateVulnerabilities() {
-            vulnUpdating.value = true
-            try {
-                const data = await fetch('/admin/vulnerabilities/update').then(r => r.json())
-                const { create_message } = await import('/static/js/toaster.js')
-                create_message(data.message, data.toast_class)
-            } finally { vulnUpdating.value = false }
-        }
-
         /* ── Config ── */
         async function loadConfig() {
             if (configLoaded.value) return
@@ -1628,7 +1604,7 @@ createApp({
 
         // the open tab follows the address (?tab=config…): a reload or a shared link opens the same one
         const cacheOpened = ref(false)      // the Cache tab loads its data only when opened
-        const TAB_LOADERS = { system: null, submodules: loadSubmodules, config: loadConfig, instance: loadInstance, vulns: null,
+        const TAB_LOADERS = { system: null, submodules: loadSubmodules, config: loadConfig, instance: loadInstance,
                               cache: () => { cacheOpened.value = true } }
         onMounted(() => {
             const tabs = document.getElementById('settingsTabs')
@@ -1670,7 +1646,7 @@ createApp({
             testEmailRecipient, testEmailSending, testEmailResult, sendTestEmail,
             instance, instanceLoading, instanceInitSaving, loadInstance, initInstance, copyText,
             chatbotToggleSaving, toggleChatbotEnabled, cacheOpened,
-            vulnUpdating, updateVulnerabilities,
+            
         }
     }
 }).component('cache-panel', CachePanel).mount('#settings-app')

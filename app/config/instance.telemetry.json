@@ -1,0 +1,7 @@
+{
+    "label": "Telemetry",
+    "category": "Instance",
+    "description": "Every 24 h this instance sends its address, version and rule / bundle counts to rulezet.org, so the community can see it in the instance registry. Off: no ping at all.",
+    "public": false,
+    "value": true
+}

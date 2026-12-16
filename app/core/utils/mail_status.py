@@ -3,7 +3,8 @@ mail_status.py — one answer to "can this instance send user-facing email?".
 
 Two conditions, both required:
   - enabled:    the admin hasn't switched email features off
-                (Admin → Settings → Email, InstanceConfig.email_enabled);
+                (Admin → Configuration, setting accounts.email_features; without an admin
+                value there, InstanceConfig.email_enabled as before — moved_settings.py);
   - configured: SMTP is actually set up. config.py defaults MAIL_SERVER to
                 smtp.gmail.com, so a server name alone proves nothing — a
                 sender (MAIL_DEFAULT_SENDER or MAIL_USERNAME) is required too.
@@ -28,6 +29,8 @@ def email_status(instance_config=_UNSET) -> dict:
         cfg = InstanceConfig.query.first() if instance_config is _UNSET else instance_config
         if cfg is not None:
             enabled = bool(cfg.email_enabled)
+        from app.core.utils.moved_settings import email_features_on
+        enabled = email_features_on(enabled)   # Configuration → Accounts, else the column above
     except Exception:
         # Column not migrated yet — behave as before the switch existed.
         from app import db

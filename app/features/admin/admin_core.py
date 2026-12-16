@@ -6,6 +6,7 @@ import sys
 from datetime import datetime
 
 from flask import current_app, url_for
+from app.core.utils.moved_settings import sign_up_open
 
 
 # ──────────────────────────────────────────────
@@ -255,7 +256,7 @@ def get_app_config() -> dict:
             'oidc_scope': current_app.config.get('OIDC_SCOPE', 'openid email profile'),
             'oidc_group_admin': current_app.config.get('OIDC_GROUP_ADMIN', ''),
             'oidc_group_editor': current_app.config.get('OIDC_GROUP_EDITOR', ''),
-            'sign_up_enabled': bool(current_app.config.get('SIGN_UP_ENABLED', True)),
+            'sign_up_enabled': sign_up_open(),
             # What to register as "Valid redirect URI" in the IdP (Keycloak).
             'callback_url': url_for('account.oidc_callback', _external=True),
         },

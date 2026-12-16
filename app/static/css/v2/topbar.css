@@ -106,7 +106,7 @@ body:has(> .v2-top) { padding-top: 72px; }
 .v2m-badge { min-width: 18px; padding: 0 .35rem; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; text-align: center; }
 
 @media (max-width: 1150px) { .v2-search { max-width: 240px; } }
-/* an Admin entry with sub-pages: the entry opens its page, the ">" at its edge shows the sub-pages */
+/* an Admin entry with sub-pages: the entry opens its page, a click on the ">" at its edge shows the sub-pages */
 .v2m-parent { position: relative; }
 .v2m-parent.has-sub > .v2m-item { padding-right: 2.4rem; }
 .v2m-arrow > button { position: absolute; top: 0; right: 0; height: 100%; width: 2.1rem; display: grid; place-items: center; border: 0; border-radius: 0 8px 8px 0; background: none; color: var(--v2-muted); font-size: 10px; cursor: pointer; }
@@ -121,8 +121,8 @@ body:has(> .v2-top) { padding-top: 72px; }
     .v2m-fly { position: absolute; top: -.45rem; left: calc(100% - 4px); z-index: 45; min-width: 210px; padding: .45rem;
         background: var(--v2-surface); border: 1px solid var(--v2-border); border-radius: 12px; box-shadow: 0 16px 40px rgba(15, 23, 42, .16);
         opacity: 0; visibility: hidden; transition: opacity .12s, visibility .12s; }
-    .v2m-arrow:hover .v2m-fly, .v2m-arrow:focus-within .v2m-fly, .v2m-arrow.is-open .v2m-fly { opacity: 1; visibility: visible; }
-    .v2m-arrow:hover > button, .v2m-arrow > button:focus-visible { background: var(--v2-accent-soft); color: var(--v2-accent); }
+    .v2m-arrow.is-open .v2m-fly { opacity: 1; visibility: visible; }   /* on a click on the > only, not on hover */
+    .v2m-arrow > button:hover, .v2m-arrow > button:focus-visible, .v2m-arrow.is-open > button { background: var(--v2-accent-soft); color: var(--v2-accent); }
 }
 @media (min-width: 901px) and (max-width: 1180px) {   /* no room beside the last column: under the arrow */
     .v2m-col:last-child .v2m-fly { top: calc(100% - 4px); left: auto; right: 0; }

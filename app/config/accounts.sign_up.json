@@ -1,0 +1,7 @@
+{
+    "label": "Local sign-up",
+    "category": "Accounts",
+    "description": "Anyone can create an account with an email and a password (the \"Create one\" link of the sign-in page, /account/register and the API). Off: only single sign-on and the accounts an admin creates.",
+    "public": false,
+    "value": true
+}
