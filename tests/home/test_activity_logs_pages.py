@@ -27,7 +27,7 @@ def _login_plain_user(app, client):
         return _login(client, "t@t.t")
 
 
-_LOG_PAGE_URLS = ("/admin/logs", "/admin/logs/connections", "/admin/logs/api", "/admin/logs/definitions")
+_LOG_PAGE_URLS = ("/admin/logs", "/admin/logs/connections", "/admin/logs/api")
 
 
 def test_pages_require_admin(client):
@@ -50,17 +50,15 @@ def test_pages_render_for_admin(app, client):
         ("/admin/logs", b"Activity Logs"),
         ("/admin/logs/connections", b"User Connections"),
         ("/admin/logs/api", b"API Activity"),
-        ("/admin/logs/definitions", b"Log Definitions"),
     ):
         res = client.get(url)
         assert res.status_code == 200
         assert needle in res.data
 
 
-def test_all_four_log_pages_link_to_each_other(app, client):
-    """Every log page's nav row must carry links to all three sibling
-    pages (the fourth being itself) — the whole point of the shared
-    logs_nav_items macro."""
+def test_all_log_pages_link_to_each_other(app, client):
+    """Every log page's nav row must carry links to its sibling pages —
+    the whole point of the shared logs_nav_items macro."""
     _login_admin(app, client)
     for url in _LOG_PAGE_URLS:
         res = client.get(url)

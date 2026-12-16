@@ -1023,17 +1023,6 @@ def admin_api_logs():
     return render_template('admin/api_logs.html')
 
 
-@home_blueprint.route('/admin/logs/definitions', methods=['GET'])
-@login_required
-def admin_log_definitions():
-    """Icon/title/visibility manager for every known activity-log action —
-    was a Vue view-mode toggle inside admin/logs.html, now its own page
-    alongside Activity Logs/Connections/API so the same nav row reaches it."""
-    if not current_user.is_admin():
-        return render_template('access_denied.html')
-    return render_template('admin/log_definitions.html')
-
-
 def _parse_common_log_args():
     """Shared request.args parsing for every admin logs listing endpoint
     (general / connections / API) — keeps page/per_page/search/level/
@@ -1412,115 +1401,6 @@ def get_log_actions():
 
     actions = [r[0] for r in db.session.query(ActivityLog.action).distinct().order_by(ActivityLog.action).all()]
     return jsonify({"actions": actions}), 200
-
-
-##############################
-#   Log Definitions manager  #
-##############################
-
-@home_blueprint.route('/admin/log_definitions_data', methods=['GET'])
-@login_required
-def get_log_definitions_data():
-    if not current_user.is_admin():
-        return jsonify({"error": "Unauthorized"}), 401
-
-    from app.features.admin import log_definitions_core as LogDefModel
-
-    page      = request.args.get('page', 1, type=int)
-    per_page  = min(100, request.args.get('per_page', 20, type=int))
-    search    = request.args.get('search', '', type=str).strip()
-    category  = request.args.get('category', '', type=str).strip()
-    sort_key  = request.args.get('sort', 'action_key', type=str)
-    sort_dir  = request.args.get('dir', 'asc', type=str)
-
-    return jsonify(LogDefModel.list_all_actions(
-        search=search, category=category, sort_key=sort_key, sort_dir=sort_dir,
-        page=page, per_page=per_page,
-    )), 200
-
-
-@home_blueprint.route('/admin/log_definitions/save', methods=['POST'])
-@login_required
-def save_log_definition():
-    if not current_user.is_admin():
-        return jsonify({"error": "Unauthorized"}), 401
-
-    from app.features.admin import log_definitions_core as LogDefModel
-
-    data       = request.get_json() or {}
-    action_key = (data.get('action_key') or '').strip()
-    if not action_key:
-        return jsonify({"success": False, "message": "action_key is required"}), 400
-
-    row = LogDefModel.save_override(
-        action_key = action_key,
-        icon       = data.get('icon'),
-        title      = data.get('title'),
-        is_public  = data.get('is_public'),
-        user_id    = current_user.id,
-    )
-    log_activity('admin.settings_changed', f"Customized log display for action '{action_key}'",
-                 extra={'action_key': action_key})
-    return jsonify({"success": True, "definition": row}), 200
-
-
-@home_blueprint.route('/admin/log_definitions/reset', methods=['POST'])
-@login_required
-def reset_log_definition():
-    if not current_user.is_admin():
-        return jsonify({"error": "Unauthorized"}), 401
-
-    from app.features.admin import log_definitions_core as LogDefModel
-
-    data       = request.get_json() or {}
-    action_key = (data.get('action_key') or '').strip()
-    if not action_key:
-        return jsonify({"success": False, "message": "action_key is required"}), 400
-
-    ok = LogDefModel.reset_override(action_key)
-    return jsonify({"success": ok}), 200
-
-
-@home_blueprint.route('/admin/log_definitions/set_visibility', methods=['POST'])
-@login_required
-def set_log_definition_visibility():
-    if not current_user.is_admin():
-        return jsonify({"error": "Unauthorized"}), 401
-
-    from app.features.admin import log_definitions_core as LogDefModel
-
-    data       = request.get_json() or {}
-    action_key = (data.get('action_key') or '').strip()
-    is_public  = data.get('is_public')
-    if not action_key or not isinstance(is_public, bool):
-        return jsonify({"success": False, "message": "action_key and is_public are required"}), 400
-
-    row = LogDefModel.set_visibility(action_key, is_public, current_user.id)
-    log_activity('admin.settings_changed',
-                 f"Set log action '{action_key}' visibility to {'public' if is_public else 'private'}",
-                 extra={'action_key': action_key, 'is_public': is_public})
-    return jsonify({"success": True, "definition": row}), 200
-
-
-@home_blueprint.route('/admin/log_definitions/bulk_set_visibility', methods=['POST'])
-@login_required
-def bulk_set_log_definition_visibility():
-    if not current_user.is_admin():
-        return jsonify({"error": "Unauthorized"}), 401
-
-    from app.features.admin import log_definitions_core as LogDefModel
-
-    data        = request.get_json() or {}
-    action_keys = data.get('action_keys')
-    is_public   = data.get('is_public')
-    if not isinstance(action_keys, list) or not action_keys or not isinstance(is_public, bool):
-        return jsonify({"success": False, "message": "action_keys and is_public are required"}), 400
-
-    count = LogDefModel.bulk_set_visibility(action_keys, is_public, current_user.id)
-    log_activity('admin.settings_changed',
-                 f"Set {count} log action(s) visibility to {'public' if is_public else 'private'}",
-                 extra={'action_keys': action_keys, 'is_public': is_public})
-    return jsonify({"success": True, "count": count}), 200
 
 
 ###########################

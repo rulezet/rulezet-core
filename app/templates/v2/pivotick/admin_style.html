@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Graph styles (/admin/pivotick), replaces pivotick/admin_style.html in v2: each Pivotick graph on or off and,
+   for the rule and bundle graphs, what draws them. Nodes and relations keep Rulezet's built-in style (no longer edited).
+   Script: js/pivotick/adminStyleConfig.js (shared with the classic page). CSS: css/v2/admin/graph_styles.css. #}
+{% block title %}Graph styles — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/admin/graph_styles.css') }}">
+{% endblock %}
+{% block content %}
+<input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
+<div class="v2-page v2-page--wide v2-graphs" id="pivotick-admin-app" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-diagram-project"></i></span>
+        <div><h1 class="v2-ph-title">Graph styles</h1>
+            <p class="v2-ph-desc">The Pivotick graphs of the site: turn each one on or off, and choose what draws the rule and bundle MISP graphs.
+                Nodes and relations use Rulezet's built-in style.</p></div>
+    </div>
+</div>
+
+<section class="gs-sec">
+    <header class="v2-sec"><h2>Graphs</h2><span class="v2-sec__note">applied at once, for every visitor</span></header>
+    <div class="gs-list">
+        <div v-for="graph in graphs" :key="graph.key" class="gs-row" :class="{ 'is-off': !graph.enabled }">
+            <span class="gs-ico"><i :class="graph.icon"></i></span>
+            <div class="gs-text"><b>[[ graph.label ]]</b>
+                <small v-if="!graph.enabled">[[ graph.offText ]]</small>
+                <small v-else-if="graph.renderer">Drawn by [[ (renderers.find(r => r.id === graph.renderer) || {}).label ]]</small>
+                <small v-else>Built-in style</small></div>
+            <div v-if="graph.enabled && graph.renderer" class="gs-mode" role="group" :aria-label="'What draws the ' + graph.label">
+                <button v-for="r in renderers" :key="r.id" type="button" :title="r.title" :class="{ 'is-on': graph.renderer === r.id }"
+                        :disabled="graph.busy" @click="setRenderer(graph, r.id)"><i :class="r.icon"></i>[[ r.label ]]</button>
+            </div>
+            <label class="gs-switch" :title="graph.enabled ? 'Turn it off' : 'Turn it on'">
+                <input type="checkbox" role="switch" :checked="graph.enabled" :disabled="graph.busy" @change="toggleGraph(graph)" :aria-label="graph.label + ' on'">
+                <span>[[ graph.enabled ? 'On' : 'Off' ]]</span></label>
+        </div>
+    </div>
+</section>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { createPivotickAdminApp } from '/static/js/pivotick/adminStyleConfig.js'
+    createPivotickAdminApp({{ enabled | tojson }}, {{ renderers | tojson }}).mount('#pivotick-admin-app')
+</script>
+{% endblock %}

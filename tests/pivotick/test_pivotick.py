@@ -78,53 +78,12 @@ def test_admin_page_loads_for_admin(client):
     assert b"pivotick-admin-app" in r.data
 
 
-# ── Save / reset ──────────────────────────────────────────────────────────────
+# ── Node / relation styles: built in, no longer edited by hand ────────────────
 
-def test_save_requires_admin(client):
-    login_user(client)
-    r = client.post("/admin/pivotick/style/rule", json={"nodes": {"default": {}, "types": {}}, "edges": {"default": {}, "types": {}}})
-    assert r.status_code == 403
-
-
-def test_save_and_persist_and_reset(client):
+def test_style_routes_are_gone(client):
     login_admin(client)
-
-    custom = {
-        "nodes": {
-            "default": {"shape": "circle", "color": "#111111", "dark_color": "#222222", "size": 10, "icon": None},
-            "types": {
-                "tag": {"shape": "circle", "color": "#00ff00", "dark_color": "#00cc00", "size": 99, "icon": "fa-solid fa-hashtag"},
-            },
-        },
-        "edges": {
-            "default": {"color": "#333333", "dark_color": "#444444", "width": 1, "dashed": False},
-            "types": {},
-        },
-    }
-    r = client.post("/admin/pivotick/style/rule", json=custom)
-    assert r.status_code == 200
-    data = r.get_json()
-    assert data["success"] is True
-    assert data["config"]["nodes"]["types"]["tag"]["icon"] == "fa-solid fa-hashtag"
-    assert data["config"]["nodes"]["types"]["tag"]["size"] == 99
-    # Untouched types (e.g. "rule") survive via the default-merge.
-    assert "rule" in data["config"]["nodes"]["types"]
-
-    # Persisted — a fresh GET reflects the customization.
-    r2 = client.get("/pivotick/style/rule")
-    assert r2.get_json()["config"]["nodes"]["types"]["tag"]["icon"] == "fa-solid fa-hashtag"
-
-    # Reset restores the built-in default.
-    r3 = client.post("/admin/pivotick/style/rule/reset")
-    assert r3.status_code == 200
-    assert r3.get_json()["config"]["nodes"]["types"]["tag"]["icon"] == "fa-solid fa-tag"
-
-
-def test_save_rejects_malformed_payload(client):
-    login_admin(client)
-    r = client.post("/admin/pivotick/style/rule", json={"nope": True})
-    assert r.status_code == 400
-    assert r.get_json()["success"] is False
+    assert client.post("/admin/pivotick/style/rule", json={"nodes": {}, "edges": {}}).status_code in (404, 405)
+    assert client.post("/admin/pivotick/style/rule/reset").status_code in (404, 405)
 
 
 # ── On/off switch per graph + renderer choice (rule/bundle) ──────────────────

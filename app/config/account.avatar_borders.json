@@ -3,6 +3,7 @@
   "category": "Accounts",
   "description": "Name -> [label, ring colour].",
   "public": false,
+  "form": {"": {"key_label": "Name"}, "*": {"labels": ["Label", "Colour (empty = none)"]}},
   "value": {
     "none": [
       "None",

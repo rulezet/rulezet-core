@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Configuration (/admin/configuration), replaces admin/app_settings.html in v2: every setting of app/config/
+   with a real form, its JSON, its history. No inventory of the code here (the classic page keeps it).
+   Script: js/v2/admin/configPage.js (+ ValueEditor.js, the forms). CSS: css/v2/admin/config.css. #}
+{% block title %}Configuration — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/list.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/admin/config.css') }}">
+{% endblock %}
+{% block content %}
+<input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
+<div class="v2-page v2-page--wide v2-config" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-sliders"></i></span>
+        <div><h1 class="v2-ph-title">Configuration</h1>
+            <p class="v2-ph-desc">Lists, labels, limits and switches of Rulezet. A change is kept in the database: the file in
+                <code>app/config/</code> stays the default, one click away, and every version can be restored.</p></div>
+    </div>
+</div>
+
+    <!-- every on / off setting, switched right here -->
+    <section v-if="!settings" class="cf-block" aria-busy="true">
+    <header class="v2-sec"><h2>Switches</h2></header>
+    <div class="cf-switches"><div v-for="n in 6" :key="n" class="cf-sw cf-sk-sw"><span class="v2-sk" style="width:60%"></span><span class="v2-sk cf-sk-toggle"></span></div></div>
+</section>
+<section v-else-if="switches.length" class="cf-block cf-top" :class="{ 'is-form': phoneForm }">
+        <header class="v2-sec"><h2>Switches</h2><span class="v2-sec__note">on / off, saved at once</span></header>
+        <div class="cf-switches">
+            <div v-for="s in switches" :key="s.key" class="cf-sw" :class="{ 'is-on': view && view.key === s.key }">
+                <button type="button" class="cf-sw-main" @click="pick(s)"><b>[[ s.label ]]</b><small>[[ s.category ]]<i v-if="s.overridden" class="cf-dot" title="Changed here"></i></small></button>
+                <label class="ve-switch cf-sw-toggle" :title="s.value ? 'Turn it off' : 'Turn it on'">
+                    <input type="checkbox" role="switch" :checked="s.value" :disabled="busy" @change="flip(s)" :aria-label="s.label"></label>
+            </div>
+        </div>
+    </section>
+
+<header class="v2-sec cf-sec-rest cf-top" :class="{ 'is-form': phoneForm }"><h2>Settings</h2><span class="v2-sec__note">by category</span></header>
+<div class="cf-layout" :class="{ 'is-form': phoneForm }">
+    <!-- ── the settings ── -->
+    <aside class="cf-side">
+        <div class="cf-search"><i class="fa-solid fa-magnifying-glass"></i>
+            <input v-model="q" type="search" placeholder="Search a setting or a value…" aria-label="Search the settings">
+            <button v-if="q" type="button" aria-label="Clear the search" @click="q = ''"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="cf-filters">
+            <button type="button" class="v2-quick" :class="{ 'is-on': filter === 'all' }" @click="filter = 'all'">All <b>[[ counts.all ]]</b></button>
+            <button v-if="counts.changed" type="button" class="v2-quick" :class="{ 'is-on': filter === 'changed' }" @click="filter = 'changed'">Changed <b>[[ counts.changed ]]</b></button>
+            <button v-if="counts.review" type="button" class="v2-quick cf-review" :class="{ 'is-on': filter === 'review' }" @click="filter = 'review'">To review <b>[[ counts.review ]]</b></button>
+        </div>
+        <div class="cf-list">
+            <template v-if="!settings"><div v-for="n in 10" :key="n" class="cf-item"><span class="v2-sk" style="width:70%"></span></div></template>
+            <p v-else-if="!groups.length" class="cf-none">No setting matches. <button type="button" @click="q = ''; filter = 'all'">Clear</button></p>
+            <!-- the rest, by category, folded -->
+            <div v-for="g in groups" :key="g.name" class="cf-cat-box" :class="{ 'is-open': isOpen(g) }">
+                <button type="button" class="cf-cat-head" :class="{ 'is-shown': view && view.cat === g.name }" :aria-expanded="isOpen(g)" @click="openCat(g)">
+                    <i class="fa-solid fa-chevron-right cf-cat-fold"></i><b>[[ g.name ]]</b>
+                    <i v-if="g.review" class="fa-solid fa-code-merge cf-warn" title="A setting to review"></i>
+                    <i v-else-if="g.changed" class="cf-dot" :title="g.changed + ' changed here'"></i>
+                    <span class="cf-cat-n">[[ g.items.length ]]</span></button>
+                <div v-if="isOpen(g)" class="cf-cat-body">
+                    <template v-for="sub in g.subs" :key="sub.name">
+                        <h4 v-if="sub.name" class="cf-sub">[[ sub.name ]]</h4>
+                        <button v-for="s in sub.items" :key="s.key" type="button" class="cf-item" :class="{ 'is-on': focusKey === s.key }" @click="pick(s)">
+                            <span class="cf-item-main"><b>[[ s.label ]]</b><small>[[ matchedIn(s) || s.key ]]</small></span>
+                            <span class="cf-item-side">
+                                <i v-if="s.error" class="fa-solid fa-triangle-exclamation cf-bad" title="The file cannot be read"></i>
+                                <i v-else-if="s.file_changed" class="fa-solid fa-code-merge cf-warn" title="The file changed with an update"></i>
+                                <i v-else-if="s.overridden" class="cf-dot" title="Changed here"></i>
+                                <span class="cf-glance">[[ glance(s) ]]</span></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ── the open category: all its settings, one card each (CfSetting in configPage.js) ── -->
+    <section class="cf-main" v-if="view">
+        <button type="button" class="cf-back" @click="back"><i class="fa-solid fa-arrow-left"></i>All settings</button>
+        <header class="cf-view-head"><h2>[[ viewTitle ]]</h2>
+            <span v-if="view.cat">[[ viewItems.length ]] [[ viewItems.length === 1 ? 'setting' : 'settings' ]]</span></header>
+        <cf-setting v-for="s in viewItems" :key="s.key" :s="s" :focus="focusKey === s.key" @dirty="setDirty" @changed="reload"></cf-setting>
+    </section>
+    <section class="cf-main" v-else-if="!settings" aria-busy="true">
+        <span class="v2-sk cf-sk-title"></span>
+        <div v-for="n in 3" :key="n" class="cf-card cf-sk-card">
+            <span class="v2-sk" style="width:38%;height:16px"></span><span class="v2-sk" style="width:72%"></span><span class="v2-sk" style="width:20%"></span>
+            <div class="cf-sk-rows"><span v-for="r in 4" :key="r" class="v2-sk"></span></div>
+        </div>
+    </section>
+</div>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+import { mountConfig } from '/static/js/v2/admin/configPage.js'
+mountConfig('#main-container')
+</script>
+{% endblock %}

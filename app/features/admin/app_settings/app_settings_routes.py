@@ -20,11 +20,14 @@ def _require_admin():
 
 @app_settings_blueprint.route('/admin/configuration', methods=['GET'])
 def configuration_page():
-    return render_template('admin/app_settings.html')
+    from app.features.ui.ui_core import render_ui
+    return render_ui('admin/app_settings.html')
 
 
 @app_settings_blueprint.route('/admin/configuration/data', methods=['GET'])
 def configuration_data():
+    if request.args.get('only') == 'settings':          # the v2 page: the settings alone (no inventory of the code)
+        return jsonify({'settings': app_settings.list_settings()})
     return jsonify({
         'settings': app_settings.list_settings(),
         'constants': hardcoded_inventory.list_constants(),

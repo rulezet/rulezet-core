@@ -1,0 +1,22 @@
+/* Rulezet v2 — Graph styles (templates/v2/pivotick/admin_style.html): one row per Pivotick graph. */
+.v2-graphs { --gs-blue: #1d4ed8; }
+html[data-bs-theme="dark"] .v2-graphs { --gs-blue: #79b8ff; }
+.gs-sec { padding-bottom: 4rem; }
+.gs-list { border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); }
+.gs-row { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem; padding: 1rem 1.1rem; border-bottom: 1px solid var(--border-color); }
+.gs-row:last-child { border-bottom: 0; }
+.gs-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--gs-blue) 12%, transparent); color: var(--gs-blue); }
+.gs-row.is-off .gs-ico { background: var(--light-bg-color); color: var(--subtle-text-color); }
+.gs-text { flex: 1 1 260px; min-width: 0; }
+.gs-text b { display: block; font: 700 .95rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+.gs-text small { font-size: .8rem; color: var(--subtle-text-color); }
+.gs-mode { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--light-bg-color); }
+.gs-mode button { display: inline-flex; align-items: center; gap: .4rem; height: 28px; padding: 0 .75rem; border: 0; border-radius: 7px; background: none; color: var(--subtle-text-color); font-size: .78rem; font-weight: 600; }
+.gs-mode button.is-on { background: var(--card-bg-color); color: var(--gs-blue); box-shadow: 0 1px 2px rgba(15, 23, 42, .12); }
+.gs-mode button:disabled { opacity: .6; }
+.gs-switch { display: inline-flex; align-items: center; gap: .55rem; margin: 0; cursor: pointer; font-size: .84rem; font-weight: 600; min-width: 4.2rem; }
+.gs-switch input { appearance: none; position: relative; width: 38px; height: 22px; margin: 0; border-radius: 999px; background: color-mix(in srgb, var(--border-color) 90%, #94a3b8); transition: background .15s; cursor: pointer; }
+.gs-switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); transition: transform .15s; }
+.gs-switch input:checked { background: var(--gs-blue); }
+.gs-switch input:checked::after { transform: translateX(16px); }
+@media (max-width: 640px) { .gs-text { flex: 1 1 0; } .gs-mode { order: 5; width: 100%; } .gs-mode button { flex: 1; justify-content: center; } }

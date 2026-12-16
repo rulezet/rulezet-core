@@ -28,7 +28,7 @@
         ('/admin/rule_mirror', 'fab:git-alt', 'Rulesets mirror', admin, ['/admin/rule_mirror']),
     ]),
     ('Configuration', 'sliders', [
-        ('/admin/configuration', 'sliders', 'Settings', admin, ['/admin/configuration']),
+        ('/admin/configuration', 'gear', 'Settings', admin, ['/admin/configuration']),
         ('/admin/pivotick', 'diagram-project', 'Graph styles', admin, ['/admin/pivotick']),
     ]),
 ] %}
@@ -50,7 +50,7 @@
                ('/admin/settings?tab=access', 'key', 'Access & secrets'), ('/admin/settings?tab=messages', 'envelope', 'Messages'),
                ('/admin/settings?tab=cache', 'bolt', 'Cache')],
     'logs': [('/admin/logs', 'list-ul', 'Activity'), ('/admin/logs/connections', 'right-to-bracket', 'User connections'),
-             ('/admin/logs/api', 'code', 'API activity'), ('/admin/logs/definitions', 'book', 'Log definitions')],
+             ('/admin/logs/api', 'code', 'API activity')],
 } %}
 
 {# pages that are not in a group but whose sub-pages show as header tabs too (title, menu_subs key, address prefixes);

@@ -8,7 +8,8 @@ Usage:
                  target_type="rule", target_id=rule.id, target_uuid=rule.uuid)
 
 `is_public`, `icon`, `title`, `category` and `level` are auto-determined
-from the action if not provided. Never raises — failures are silently swallowed.
+from the action if not provided: title, icon and public from the setting logs.actions
+(app/config/logs.actions.json, editable on Admin → Configuration), the rest from the action's name. Never raises — failures are silently swallowed.
 """
 
 from __future__ import annotations
@@ -18,9 +19,6 @@ from contextlib import suppress
 from typing import Any
 
 from app.features.admin.log_action_defaults import (
-    ICONS as _ICONS,
-    PUBLIC_ACTIONS as _PUBLIC_ACTIONS,
-    TITLES as _TITLES,
     KNOWN_CATEGORIES as _KNOWN_CATEGORIES,
     CATEGORY_MAP as _CATEGORY_MAP,
     WARNING_KEYWORDS as _WARNING_KEYWORDS,
@@ -28,9 +26,20 @@ from app.features.admin.log_action_defaults import (
 )
 
 
+def _action_display(action: str) -> dict:
+    """The entry of setting logs.actions for *action* (app/config/logs.actions.json): title, icon, public."""
+    with suppress(Exception):
+        from app.core.utils.app_settings import get_setting
+        entry = (get_setting('logs.actions') or {}).get(action)
+        if isinstance(entry, dict):
+            return entry
+    return {}
+
+
 def _default_icon(action: str) -> str:
-    if action in _ICONS:
-        return _ICONS[action]
+    icon = _action_display(action).get('icon')
+    if icon:
+        return icon
     if action.startswith("admin."):
         return "fa-solid fa-lock"
     if action.startswith("rule."):
@@ -71,8 +80,9 @@ def _auto_level(action: str) -> str:
 
 
 def _auto_title(action: str) -> str:
-    if action in _TITLES:
-        return _TITLES[action]
+    title = _action_display(action).get('title')
+    if title:
+        return title
     parts = action.replace('.', ' ').replace('_', ' ').split()
     return ' '.join(p.capitalize() for p in parts)
 
@@ -184,21 +194,12 @@ def log_activity(
             # Caller-supplied data merged last — wins on key conflicts
             extra = {**base, **(extra or {})} or None
 
-        override = None
-        with suppress(Exception):
-            from app.features.admin.log_definitions_core import get_override
-            override = get_override(action)
-
-        resolved_public    = is_public if is_public is not None else (
-            override['is_public'] if override and override.get('is_public') is not None
-            else (action in _PUBLIC_ACTIONS))
-        resolved_icon      = icon if icon is not None else (
-            (override or {}).get('icon') or _default_icon(action))
+        display = _action_display(action)   # setting logs.actions
+        resolved_public    = is_public if is_public is not None else bool(display.get('public'))
+        resolved_icon      = icon if icon is not None else _default_icon(action)
         resolved_icon      = _git_host_icon(resolved_icon, extra)
-        resolved_title     = title if title is not None else (
-            (override or {}).get('title') or _auto_title(action))
-        resolved_category  = category if category is not None else (
-            (override or {}).get('category') or _auto_category(action))
+        resolved_title     = title if title is not None else _auto_title(action)
+        resolved_category  = category if category is not None else _auto_category(action)
         resolved_level     = level if level is not None else _auto_level(action)
 
         entry = ActivityLog(

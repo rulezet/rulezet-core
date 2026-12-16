@@ -104,7 +104,7 @@ class LogDetail(Resource):
 
     def patch(self, log_uuid):
         """Flip is_public on this one entry — independent of its action's
-        default visibility (see /admin/log_definitions), since a single
+        default visibility (setting logs.actions), since a single
         entry can carry more sensitive detail than the action type usually does."""
         data      = request.get_json(silent=True) or {}
         is_public = data.get('is_public')

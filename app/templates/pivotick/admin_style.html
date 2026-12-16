@@ -3,7 +3,6 @@
 {% block title %}Pivotick — Graph Rendering — Rulezet{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/components/smart-editor.css') }}">
 <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/pivotick/admin_style.css') }}">
 {% endblock %}
 
@@ -28,9 +27,8 @@
             </div>
         </div>
         <p class="text-muted mb-0" style="max-width:640px;font-size:.95rem;">
-            Turn each of the site's 3 Pivotick graphs on or off, choose how the rule and bundle MISP graphs are
-            drawn, and style their nodes and relations. Stored in the database, independent from the Pivotick
-            module itself: a Pivotick update never overwrites it.
+            Turn each of the site's 3 Pivotick graphs on or off and choose how the rule and bundle MISP graphs are
+            drawn. Nodes and relations use Rulezet's built-in style.
         </p>
     </div>
 
@@ -68,269 +66,9 @@
                             <i :class="r.icon" class="me-1"></i>[[ r.label ]]
                         </button>
                     </div>
-                    <span v-else class="text-muted">Styled with the settings below.</span>
+                    <span v-else class="text-muted">Built-in style.</span>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <div class="pvs-subhead mb-2" style="margin-top:0;">Node &amp; relation styles</div>
-
-    <!-- The Configuration page's tabs: graph style is one of them -->
-    <div class="dr-nav mb-2">
-        <a href="/admin/configuration" class="dr-nav__item"><i class="fa-solid fa-sliders"></i><span>Settings</span></a>
-        <a href="/admin/configuration?tab=code" class="dr-nav__item"><i class="fa-solid fa-code"></i><span>Values in the code</span></a>
-        <a href="/admin/configuration?tab=files" class="dr-nav__item"><i class="fa-solid fa-file-code"></i><span>Data files</span></a>
-        <a href="/admin/pivotick" class="dr-nav__item active"><i class="fa-solid fa-diagram-project"></i><span>Graph style (Pivotick)</span></a>
-    </div>
-
-    <!-- Rule / Bundle / ATT&CK panel switcher, with admin navigation inline (like one more tab) -->
-    <div class="dr-nav mb-3" role="tablist">
-        <a v-for="section in sections" :key="section.key"
-           class="dr-nav__item" :class="{ active: activeTab === section.key }"
-           role="tab" style="cursor:pointer;" @click="activeTab = section.key">
-            <i :class="section.icon"></i><span>[[ section.label ]]</span>
-        </a>
-        <span class="dr-nav__sep"></span>
-        {{ anav.admin_nav_toggle() }}
-    </div>
-    {{ anav.admin_nav_panel('pivotick') }}
-
-
-    <div v-for="section in sections" v-show="activeTab === section.key" :key="section.key" class="card border-0 shadow-sm rounded-3 mb-4">
-        <div class="card-body p-4">
-
-            <div class="pvs-section-head">
-                <div class="pvs-section-icon"><i :class="section.icon"></i></div>
-                <div>
-                    <div class="pvs-section-title">[[ section.label ]]</div>
-                    <div class="pvs-section-hint">[[ section.hint ]]</div>
-                </div>
-                <div class="d-flex gap-1 p-1 rounded-3 pvs-mode-toggle" style="background:var(--light-bg-color);">
-                    <button @click="setMode(section, 'form')"
-                            :style="section.mode === 'form' ? 'background:rgba(13,110,253,.1);color:#0d6efd;' : 'background:transparent;color:var(--subtle-text-color);'"
-                            style="font-size:.78rem;font-weight:600;padding:.32rem .75rem;border-radius:7px;border:none;cursor:pointer;transition:background .13s,color .13s;">
-                        <i class="fa-solid fa-sliders me-1"></i>Form
-                    </button>
-                    <button @click="setMode(section, 'json')"
-                            :style="section.mode === 'json' ? 'background:rgba(13,110,253,.1);color:#0d6efd;' : 'background:transparent;color:var(--subtle-text-color);'"
-                            style="font-size:.78rem;font-weight:600;padding:.32rem .75rem;border-radius:7px;border:none;cursor:pointer;transition:background .13s,color .13s;">
-                        <i class="fa-solid fa-code me-1"></i>Raw JSON
-                    </button>
-                </div>
-            </div>
-
-            <!-- ── Form mode ─────────────────────────────────────────── -->
-            <template v-if="section.mode === 'form'">
-
-                <div class="pvs-subhead">Default node (unknown type)</div>
-                <div class="pvs-row">
-                    <span class="pvs-row-name">
-                        <span class="pvs-icon-preview" :style="{ background: section.config.nodes.default.color }">
-                            <i :class="section.config.nodes.default.icon || 'fa-solid fa-circle'"></i>
-                        </span>
-                        default
-                    </span>
-                    <div class="pvs-field">
-                        <label>Shape</label>
-                        <select class="form-select form-select-sm" v-model="section.config.nodes.default.shape">
-                            <option v-for="s in shapes" :key="s" :value="s">[[ s ]]</option>
-                        </select>
-                    </div>
-                    <div class="pvs-field">
-                        <label>Icon (FontAwesome)</label>
-                        <input type="text" class="form-control form-control-sm pvs-icon-input"
-                               v-model="section.config.nodes.default.icon" placeholder="fa-solid fa-circle">
-                    </div>
-                    <div class="pvs-field">
-                        <label>Color</label>
-                        <input type="color" v-model="section.config.nodes.default.color">
-                    </div>
-                    <div class="pvs-field">
-                        <label>Dark color</label>
-                        <input type="color" v-model="section.config.nodes.default.dark_color">
-                    </div>
-                    <template v-if="!isAttack(section)">
-                        <div class="pvs-field">
-                            <label>Size</label>
-                            <input type="number" min="4" max="80" class="form-control form-control-sm pvs-size-input"
-                                   v-model.number="section.config.nodes.default.size">
-                        </div>
-                    </template>
-                    <template v-else>
-                        <div class="pvs-field">
-                            <label>Min size</label>
-                            <input type="number" min="4" max="80" class="form-control form-control-sm pvs-size-input"
-                                   v-model.number="section.config.nodes.default.size_min">
-                        </div>
-                        <div class="pvs-field">
-                            <label>Max size</label>
-                            <input type="number" min="4" max="80" class="form-control form-control-sm pvs-size-input"
-                                   v-model.number="section.config.nodes.default.size_max">
-                        </div>
-                    </template>
-                </div>
-
-                <div class="pvs-subhead">Node types</div>
-                <div v-for="(type, key) in section.config.nodes.types" :key="key" class="pvs-row">
-                    <span class="pvs-row-name">
-                        <span class="pvs-icon-preview" :style="{ background: type.color || '#64748b' }">
-                            <i :class="type.icon || 'fa-solid fa-circle'"></i>
-                        </span>
-                        [[ key ]]
-                    </span>
-                    <div class="pvs-field">
-                        <label>Shape</label>
-                        <select class="form-select form-select-sm" v-model="type.shape">
-                            <option v-for="s in shapes" :key="s" :value="s">[[ s ]]</option>
-                        </select>
-                    </div>
-                    <div class="pvs-field">
-                        <label>Icon (FontAwesome)</label>
-                        <input type="text" class="form-control form-control-sm pvs-icon-input"
-                               v-model="type.icon" placeholder="fa-solid fa-tag">
-                    </div>
-
-                    <template v-if="!isAttack(section) || key === 'tactic'">
-                        <div class="pvs-field">
-                            <label>Color</label>
-                            <input type="color" v-model="type.color">
-                        </div>
-                        <div class="pvs-field">
-                            <label>Dark color</label>
-                            <input type="color" v-model="type.dark_color">
-                        </div>
-                    </template>
-                    <span v-else class="pvs-inherit-note">Color inherited from the parent tactic</span>
-
-                    <template v-if="!isAttack(section)">
-                        <div class="pvs-field">
-                            <label>Size</label>
-                            <input type="number" min="4" max="80" class="form-control form-control-sm pvs-size-input"
-                                   v-model.number="type.size">
-                        </div>
-                    </template>
-                    <template v-else>
-                        <div class="pvs-field">
-                            <label>Min size</label>
-                            <input type="number" min="4" max="80" class="form-control form-control-sm pvs-size-input"
-                                   v-model.number="type.size_min">
-                        </div>
-                        <div class="pvs-field">
-                            <label>Max size</label>
-                            <input type="number" min="4" max="80" class="form-control form-control-sm pvs-size-input"
-                                   v-model.number="type.size_max">
-                        </div>
-                        <template v-if="key === 'tactic'">
-                            <div class="pvs-field">
-                                <label>Palette (14 tactics, comma-separated hex)</label>
-                                <input type="text" class="form-control form-control-sm pvs-palette-input"
-                                       :value="paletteText(type, 'palette')"
-                                       @change="setPaletteText(type, 'palette', $event.target.value)">
-                            </div>
-                            <div class="pvs-field">
-                                <label>Dark palette</label>
-                                <input type="text" class="form-control form-control-sm pvs-palette-input"
-                                       :value="paletteText(type, 'palette_dark')"
-                                       @change="setPaletteText(type, 'palette_dark', $event.target.value)">
-                            </div>
-                        </template>
-                    </template>
-
-                    <button type="button" class="pvs-row-remove" title="Remove" @click="removeNodeType(section, key)">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </div>
-                <div class="pvs-add-row">
-                    <input type="text" class="form-control form-control-sm" placeholder="type name (e.g. hunt)"
-                           v-model="section.newNodeTypeName" @keyup.enter="addNodeType(section)">
-                    <button type="button" class="btn btn-sm btn-outline-primary" @click="addNodeType(section)">
-                        <i class="fa-solid fa-plus me-1"></i>Add node type
-                    </button>
-                </div>
-
-                <div class="pvs-subhead">Default relation</div>
-                <div class="pvs-row">
-                    <span class="pvs-row-name">default</span>
-                    <div class="pvs-field">
-                        <label>Color</label>
-                        <input type="color" v-model="section.config.edges.default.color">
-                    </div>
-                    <div class="pvs-field">
-                        <label>Dark color</label>
-                        <input type="color" v-model="section.config.edges.default.dark_color">
-                    </div>
-                    <div class="pvs-field">
-                        <label>Width</label>
-                        <input type="number" min="1" max="10" class="form-control form-control-sm pvs-size-input"
-                               v-model.number="section.config.edges.default.width">
-                    </div>
-                    <div class="form-check pvs-field">
-                        <label>Dashed</label>
-                        <input type="checkbox" class="form-check-input" v-model="section.config.edges.default.dashed">
-                    </div>
-                </div>
-
-                <div class="pvs-subhead">Relation types</div>
-                <div v-for="(type, key) in section.config.edges.types" :key="key" class="pvs-row">
-                    <span class="pvs-row-name">[[ key ]]</span>
-                    <div class="pvs-field">
-                        <label>Color</label>
-                        <input type="color" v-model="type.color">
-                    </div>
-                    <div class="pvs-field">
-                        <label>Dark color</label>
-                        <input type="color" v-model="type.dark_color">
-                    </div>
-                    <div class="pvs-field">
-                        <label>Width</label>
-                        <input type="number" min="1" max="10" class="form-control form-control-sm pvs-size-input"
-                               v-model.number="type.width">
-                    </div>
-                    <div class="form-check pvs-field">
-                        <label>Dashed</label>
-                        <input type="checkbox" class="form-check-input" v-model="type.dashed">
-                    </div>
-                    <button type="button" class="pvs-row-remove" title="Remove" @click="removeEdgeType(section, key)">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </div>
-                <div class="pvs-add-row">
-                    <input type="text" class="form-control form-control-sm" placeholder="relation name (e.g. related-to)"
-                           v-model="section.newEdgeTypeName" @keyup.enter="addEdgeType(section)">
-                    <button type="button" class="btn btn-sm btn-outline-primary" @click="addEdgeType(section)">
-                        <i class="fa-solid fa-plus me-1"></i>Add relation type
-                    </button>
-                </div>
-
-            </template>
-
-            <!-- ── Raw JSON mode ─────────────────────────────────────── -->
-            <template v-else>
-                <smart-editor
-                    v-model="section.jsonText"
-                    mode="code"
-                    language="json"
-                    min-height="360px"
-                    max-height="70vh">
-                </smart-editor>
-                <div v-if="section.jsonError" class="pvs-status pvs-status--error mt-2">
-                    <i class="fa-solid fa-circle-exclamation me-1"></i>[[ section.jsonError ]]
-                </div>
-            </template>
-
-            <div class="pvs-footer">
-                <button type="button" class="btn btn-primary" :disabled="section.saving" @click="save(section)">
-                    <i class="fa-solid fa-floppy-disk me-1"></i>Save
-                </button>
-                <button type="button" class="btn btn-outline-secondary" :disabled="section.saving" @click="reset(section)">
-                    <i class="fa-solid fa-rotate-left me-1"></i>Reset
-                </button>
-                <span v-if="section.savedAt" class="pvs-status pvs-status--ok ms-auto">
-                    <i class="fa-solid fa-check me-1"></i>Saved at [[ section.savedAt ]]
-                </span>
-            </div>
-
         </div>
     </div>
 
@@ -341,11 +79,9 @@
 <script type="module">
     import { createPivotickAdminApp } from '/static/js/pivotick/adminStyleConfig.js'
 
-    const configs   = {{ configs | tojson }}
-    const defaults  = {{ defaults | tojson }}
     const enabled   = {{ enabled | tojson }}
     const renderers = {{ renderers | tojson }}
 
-    createPivotickAdminApp(configs, defaults, enabled, renderers).mount('#pivotick-admin-app')
+    createPivotickAdminApp(enabled, renderers).mount('#pivotick-admin-app')
 </script>
 {% endblock %}

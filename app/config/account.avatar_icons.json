@@ -3,6 +3,7 @@
   "category": "Accounts",
   "description": "Font Awesome icon names users can pick for their avatar.",
   "public": false,
+  "form": {"": {"icons": true}},
   "value": [
     "shield-halved",
     "user-shield",

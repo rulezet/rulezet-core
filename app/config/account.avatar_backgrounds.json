@@ -3,6 +3,7 @@
   "category": "Accounts",
   "description": "Name -> [label, top colour, bottom colour].",
   "public": false,
+  "form": {"": {"key_label": "Name"}, "*": {"labels": ["Label", "Top colour", "Bottom colour"]}},
   "value": {
     "blue": [
       "Blue",

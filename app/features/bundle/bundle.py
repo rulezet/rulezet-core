@@ -2563,7 +2563,7 @@ def toggle_favorite_bundle(bundle_id):
         return jsonify({"success": False, "message": "Access denied"}), 403
     is_fav = BundleModel.toggle_bundle_favorite(current_user.id, bundle.id)
     # bundle.favorite is public by default (like rule.favorite, see
-    # log_action_defaults.PUBLIC_ACTIONS, admin-overridable) — but never for
+    # setting logs.actions, editable on Configuration) — but never for
     # a private bundle: the explicit False wins over any override, so a
     # private bundle's name never shows up in a public activity feed.
     log_activity("bundle.favorite" if is_fav else "bundle.unfavorite",

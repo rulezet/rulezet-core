@@ -1,0 +1,535 @@
+{
+  "label": "Activity log actions",
+  "category": "Activity logs",
+  "description": "How each kind of activity-log entry is written: its title, its icon (Font Awesome) and whether it shows in the public activity feeds (public = true) or only to admins. An action missing here gets a title and icon made from its name and stays private. Read when an entry is written: a change applies to new entries, not to the ones already logged. A single entry can still be made public or private from the Activity logs page.",
+  "public": false,
+  "form": {
+    "": {
+      "key_label": "Action (e.g. rule.create)"
+    },
+    "*.public": {
+      "label": "Public",
+      "help": "shown in the public activity feeds"
+    },
+    "*.icon": {
+      "widget": "icon"
+    }
+  },
+  "value": {
+    "admin.bulk_parse_fields": {
+      "title": "Bulk Field Parse Triggered",
+      "icon": "fa-solid fa-wand-magic-sparkles",
+      "public": false
+    },
+    "admin.bulk_transfer_ownership": {
+      "title": "Bulk Ownership Transfer",
+      "icon": "fa-solid fa-right-left",
+      "public": false
+    },
+    "admin.cache_clear": {
+      "title": "Caches Cleared",
+      "public": false
+    },
+    "admin.delete_reports": {
+      "title": "Reports Bulk Deleted",
+      "public": false
+    },
+    "admin.delete_user": {
+      "title": "User Deleted",
+      "icon": "fa-solid fa-user-slash",
+      "public": false
+    },
+    "admin.demote_user": {
+      "title": "Admin Rights Removed",
+      "icon": "fa-solid fa-user",
+      "public": false
+    },
+    "admin.email_toggle": {
+      "title": "Email Features Toggled",
+      "icon": "fa-solid fa-envelope",
+      "public": false
+    },
+    "admin.identity_verification": {
+      "title": "Identity Verification",
+      "public": false
+    },
+    "admin.import_tag_families": {
+      "title": "Tag Families Imported",
+      "public": false
+    },
+    "admin.instance_init": {
+      "title": "Instance Config Refreshed",
+      "public": false
+    },
+    "admin.logs_bulk_delete": {
+      "title": "Logs Bulk Delete Queued",
+      "icon": "fa-solid fa-trash",
+      "public": false
+    },
+    "admin.organisation": {
+      "title": "Organisation Changed",
+      "public": false
+    },
+    "admin.owner_request": {
+      "title": "Ownership Request Submitted",
+      "public": false
+    },
+    "admin.promote_user": {
+      "title": "User Promoted to Admin",
+      "icon": "fa-solid fa-user-shield",
+      "public": false
+    },
+    "admin.replace_format": {
+      "title": "Rule Format Replaced",
+      "public": false
+    },
+    "admin.request_approved": {
+      "title": "Ownership Request Approved",
+      "icon": "fa-solid fa-check-circle",
+      "public": false
+    },
+    "admin.request_rejected": {
+      "title": "Ownership Request Rejected",
+      "icon": "fa-solid fa-times-circle",
+      "public": false
+    },
+    "admin.settings_changed": {
+      "title": "Admin Settings Changed",
+      "public": false
+    },
+    "admin.submodule_update": {
+      "title": "Submodules Updated",
+      "public": false
+    },
+    "admin.test_email_sent": {
+      "title": "Test Email Sent",
+      "public": false
+    },
+    "admin.update_misp": {
+      "title": "MISP Data Updated",
+      "icon": "fa-solid fa-rotate",
+      "public": false
+    },
+    "alert.create": {
+      "title": "Alert Created",
+      "icon": "fa-solid fa-bell",
+      "public": false
+    },
+    "alert.delete": {
+      "title": "Alert Deleted",
+      "icon": "fa-solid fa-bell-slash",
+      "public": false
+    },
+    "alert.email_failed": {
+      "title": "Alert Email Failed",
+      "icon": "fa-solid fa-envelope-circle-check",
+      "public": false
+    },
+    "alert.email_sent": {
+      "title": "Alert Email Sent",
+      "icon": "fa-solid fa-envelope",
+      "public": false
+    },
+    "alert.email_unsubscribe": {
+      "title": "Alert Emails Stopped (email link)",
+      "icon": "fa-solid fa-envelope-open",
+      "public": false
+    },
+    "alert.sweep": {
+      "title": "Alert Pass",
+      "icon": "fa-solid fa-satellite-dish",
+      "public": false
+    },
+    "alert.toggle": {
+      "title": "Alert Paused / Resumed",
+      "icon": "fa-solid fa-toggle-on",
+      "public": false
+    },
+    "alert.triggered": {
+      "title": "Alert Triggered",
+      "icon": "fa-solid fa-bolt",
+      "public": false
+    },
+    "alert.update": {
+      "title": "Alert Updated",
+      "icon": "fa-solid fa-pen",
+      "public": false
+    },
+    "api.request": {
+      "title": "API Request",
+      "public": false
+    },
+    "blog.create": {
+      "title": "Blog Post Published",
+      "icon": "fa-solid fa-newspaper",
+      "public": true
+    },
+    "blog.create_from_cve": {
+      "title": "Blog Post Generated from CVE",
+      "icon": "fa-solid fa-newspaper",
+      "public": false
+    },
+    "blog.delete": {
+      "title": "Blog Post Deleted",
+      "icon": "fa-solid fa-trash",
+      "public": false
+    },
+    "blog.download_md": {
+      "title": "Blog Post Downloaded (Markdown)",
+      "public": false
+    },
+    "blog.download_pdf": {
+      "title": "Blog Post Downloaded (PDF)",
+      "public": false
+    },
+    "blog.edit": {
+      "title": "Blog Post Edited",
+      "icon": "fa-solid fa-pen-fancy",
+      "public": false
+    },
+    "blog.export": {
+      "title": "Blog Post Exported",
+      "public": false
+    },
+    "blog.toggle_access": {
+      "title": "Blog Post Access Toggled",
+      "public": false
+    },
+    "blog.toggle_draft": {
+      "title": "Blog Post Draft Toggled",
+      "public": false
+    },
+    "blog.view": {
+      "title": "Blog Post Viewed",
+      "public": false
+    },
+    "bundle.ai_analysis_download": {
+      "title": "Bundle AI Analysis Downloaded",
+      "icon": "fa-solid fa-download",
+      "public": false
+    },
+    "bundle.create": {
+      "title": "Bundle Created",
+      "icon": "fa-solid fa-box",
+      "public": true
+    },
+    "bundle.delete": {
+      "title": "Bundle Deleted",
+      "icon": "fa-solid fa-box-open",
+      "public": false
+    },
+    "bundle.download": {
+      "title": "Bundle Downloaded",
+      "icon": "fa-solid fa-download",
+      "public": false
+    },
+    "bundle.edit": {
+      "title": "Bundle Edited",
+      "icon": "fa-solid fa-pen-to-square",
+      "public": true
+    },
+    "bundle.favorite": {
+      "title": "Bundle Favorited",
+      "icon": "fa-solid fa-star",
+      "public": true
+    },
+    "bundle.rule_added": {
+      "title": "Rule Added to Bundle",
+      "public": false
+    },
+    "bundle.tags_updated": {
+      "title": "Bundle Tags Updated",
+      "public": false
+    },
+    "bundle.unfavorite": {
+      "title": "Bundle Unfavorited",
+      "icon": "fa-regular fa-star",
+      "public": false
+    },
+    "bundle_comment.add": {
+      "title": "Bundle Comment Added",
+      "icon": "fa-solid fa-comment",
+      "public": false
+    },
+    "bundle_comment.delete": {
+      "title": "Bundle Comment Deleted",
+      "public": false
+    },
+    "chatbot.conversation": {
+      "title": "Chatbot Conversation Started",
+      "icon": "fa-solid fa-robot",
+      "public": false
+    },
+    "comment.add": {
+      "title": "Comment Added",
+      "icon": "fa-solid fa-comment",
+      "public": true
+    },
+    "comment.delete": {
+      "title": "Comment Deleted",
+      "icon": "fa-solid fa-comment-slash",
+      "public": false
+    },
+    "connector.create": {
+      "title": "Connector Created",
+      "icon": "fa-solid fa-plug",
+      "public": false
+    },
+    "connector.delete": {
+      "title": "Connector Deleted",
+      "icon": "fa-solid fa-plug-circle-xmark",
+      "public": false
+    },
+    "connector.pull_done": {
+      "title": "Connector Pull Completed",
+      "icon": "fa-solid fa-cloud-arrow-down",
+      "public": false
+    },
+    "connector.pull_triggered": {
+      "title": "Connector Pull Triggered",
+      "icon": "fa-solid fa-cloud-arrow-down",
+      "public": false
+    },
+    "connector.test_ok": {
+      "title": "Connector Test Passed",
+      "icon": "fa-solid fa-circle-check",
+      "public": false
+    },
+    "connector.update": {
+      "title": "Connector Updated",
+      "icon": "fa-solid fa-plug-circle-check",
+      "public": false
+    },
+    "github.import_started": {
+      "title": "Git Import Started",
+      "icon": "fa-brands fa-git-alt",
+      "public": true
+    },
+    "github.source_deleted": {
+      "title": "Git Source Deleted",
+      "icon": "fa-brands fa-git-alt",
+      "public": false
+    },
+    "github.update_started": {
+      "title": "Git Update Started",
+      "icon": "fa-solid fa-rotate",
+      "public": false
+    },
+    "job.cancel": {
+      "title": "Job Cancelled",
+      "icon": "fa-solid fa-ban",
+      "public": false
+    },
+    "job.create": {
+      "title": "Job Created",
+      "icon": "fa-solid fa-gears",
+      "public": false
+    },
+    "job.delete": {
+      "title": "Job Deleted",
+      "icon": "fa-solid fa-trash",
+      "public": false
+    },
+    "job.pause": {
+      "title": "Job Paused",
+      "icon": "fa-solid fa-pause",
+      "public": false
+    },
+    "job.resume": {
+      "title": "Job Resumed",
+      "icon": "fa-solid fa-play",
+      "public": false
+    },
+    "proposal.message_edited": {
+      "title": "Proposal Justification Edited",
+      "icon": "fa-solid fa-pen",
+      "public": false
+    },
+    "proposal.revised": {
+      "title": "Proposal Revised",
+      "icon": "fa-solid fa-code-branch",
+      "public": false
+    },
+    "rule.ai_analysis_download": {
+      "title": "AI Analysis Downloaded",
+      "icon": "fa-solid fa-download",
+      "public": false
+    },
+    "rule.bad_rule_deleted": {
+      "title": "Invalid Rule Deleted",
+      "public": false
+    },
+    "rule.bad_rule_edited": {
+      "title": "Invalid Rule Fixed",
+      "public": false
+    },
+    "rule.bulk_delete": {
+      "title": "Rules Bulk Deleted",
+      "icon": "fa-solid fa-trash",
+      "public": false
+    },
+    "rule.conflict_resolved": {
+      "title": "Trash Conflict Resolved",
+      "public": false
+    },
+    "rule.create": {
+      "title": "Rule Created",
+      "icon": "fa-solid fa-file-shield",
+      "public": true
+    },
+    "rule.delete": {
+      "title": "Rule Deleted",
+      "icon": "fa-solid fa-trash",
+      "public": false
+    },
+    "rule.download": {
+      "title": "Rule Downloaded",
+      "icon": "fa-solid fa-download",
+      "public": true
+    },
+    "rule.edit": {
+      "title": "Rule Edited",
+      "icon": "fa-solid fa-pen-to-square",
+      "public": true
+    },
+    "rule.export": {
+      "title": "Rules Exported",
+      "icon": "fa-solid fa-file-zipper",
+      "public": false
+    },
+    "rule.favorite": {
+      "title": "Rule Favorited",
+      "icon": "fa-solid fa-heart",
+      "public": true
+    },
+    "rule.permanent_delete": {
+      "title": "Rule Permanently Deleted",
+      "icon": "fa-solid fa-trash-can",
+      "public": false
+    },
+    "rule.permanent_delete_bulk": {
+      "title": "Rules Permanently Deleted",
+      "icon": "fa-solid fa-trash-can",
+      "public": false
+    },
+    "rule.proposal_approved": {
+      "title": "Edit Proposal Approved",
+      "public": false
+    },
+    "rule.proposal_rejected": {
+      "title": "Edit Proposal Rejected",
+      "public": false
+    },
+    "rule.propose_edit": {
+      "title": "Edit Proposal Submitted",
+      "public": false
+    },
+    "rule.report": {
+      "title": "Rule Reported",
+      "public": false
+    },
+    "rule.restore": {
+      "title": "Rule Restored",
+      "icon": "fa-solid fa-trash-arrow-up",
+      "public": false
+    },
+    "rule.restore_bulk": {
+      "title": "Rules Bulk Restored",
+      "icon": "fa-solid fa-trash-arrow-up",
+      "public": false
+    },
+    "rule.scope_add": {
+      "title": "Environment Scope Added",
+      "public": false
+    },
+    "rule.scope_delete": {
+      "title": "Environment Scope Removed",
+      "public": false
+    },
+    "rule.scope_update": {
+      "title": "Environment Scope Updated",
+      "public": false
+    },
+    "rule.unfavorite": {
+      "title": "Rule Unfavorited",
+      "icon": "fa-regular fa-heart",
+      "public": false
+    },
+    "rule.vote_down": {
+      "title": "Rule Downvoted",
+      "icon": "fa-solid fa-thumbs-down",
+      "public": true
+    },
+    "rule.vote_up": {
+      "title": "Rule Upvoted",
+      "icon": "fa-solid fa-thumbs-up",
+      "public": true
+    },
+    "tag.bulk_delete": {
+      "title": "Tags Bulk Deleted",
+      "public": false
+    },
+    "tag.create": {
+      "title": "Tag Created",
+      "icon": "fa-solid fa-tag",
+      "public": true
+    },
+    "tag.delete": {
+      "title": "Tag Deleted",
+      "icon": "fa-solid fa-tag",
+      "public": false
+    },
+    "tag.edit": {
+      "title": "Tag Edited",
+      "icon": "fa-solid fa-tag",
+      "public": false
+    },
+    "tag.family_delete": {
+      "title": "Tag Family Deleted",
+      "public": false
+    },
+    "tag.toggle_status": {
+      "title": "Tag Status Toggled",
+      "icon": "fa-solid fa-toggle-on",
+      "public": false
+    },
+    "tag.toggle_visibility": {
+      "title": "Tag Visibility Toggled",
+      "icon": "fa-solid fa-eye",
+      "public": false
+    },
+    "user.edit_profile": {
+      "title": "Profile Updated",
+      "icon": "fa-solid fa-user-pen",
+      "public": false
+    },
+    "user.login": {
+      "title": "User Logged In",
+      "icon": "fa-solid fa-right-to-bracket",
+      "public": false
+    },
+    "user.logout": {
+      "title": "User Logged Out",
+      "icon": "fa-solid fa-right-from-bracket",
+      "public": false
+    },
+    "user.owner_request": {
+      "title": "Ownership Request Submitted",
+      "public": false
+    },
+    "user.purge_unverified": {
+      "title": "Unverified Accounts Deleted",
+      "icon": "fa-solid fa-user-xmark",
+      "public": false
+    },
+    "user.register": {
+      "title": "User Registered",
+      "icon": "fa-solid fa-user-plus",
+      "public": true
+    },
+    "user.verified": {
+      "title": "Account Verified",
+      "public": false
+    }
+  }
+}

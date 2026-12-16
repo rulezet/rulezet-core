@@ -88,70 +88,11 @@ def get_default_style(graph_type):
     return copy.deepcopy(default) if default is not None else None
 
 
-def _deep_merge(base, override):
-    """Merge `override` onto `base`, recursing into nested dicts.
-
-    Lets a newly-introduced default node/edge type still show up even if an
-    admin's stored config predates it, while any type/field the admin did set
-    always wins.
-    """
-    if not isinstance(override, dict):
-        return override if override is not None else base
-    result = dict(base) if isinstance(base, dict) else {}
-    for key, value in override.items():
-        if isinstance(value, dict) and isinstance(result.get(key), dict):
-            result[key] = _deep_merge(result[key], value)
-        else:
-            result[key] = value
-    return result
-
-
 def get_style_config(graph_type):
-    """Effective config for a graph type: built-in default deep-merged with
-    whatever the admin has customized (or just the default if untouched)."""
-    default = get_default_style(graph_type)
-    if default is None:
-        return None
-    row = PivotickGraphStyle.query.filter_by(graph_type=graph_type).first()
-    if not row or not row.config:
-        return default
-    return _deep_merge(default, row.config)
+    """The node / relation style of a graph type: always Rulezet's built-in one. Editing it by hand was removed
+    (2026-12) — a style an admin saved before (PivotickGraphStyle.config) is no longer read."""
+    return get_default_style(graph_type)
 
-
-def save_style_config(graph_type, data, user_id):
-    if graph_type not in GRAPH_TYPES:
-        return None, 'Unknown graph type'
-    if not isinstance(data, dict) or not isinstance(data.get('nodes'), dict) or not isinstance(data.get('edges'), dict):
-        return None, 'Config must be a JSON object with "nodes" and "edges" keys'
-    try:
-        row = PivotickGraphStyle.query.filter_by(graph_type=graph_type).first()
-        if not row:
-            row = PivotickGraphStyle(graph_type=graph_type)
-            db.session.add(row)
-        row.config = data
-        row.updated_by = user_id
-        db.session.commit()
-        return get_style_config(graph_type), 'Style saved'
-    except Exception as e:
-        db.session.rollback()
-        return None, f'Error saving style: {e}'
-
-
-def reset_style_config(graph_type):
-    if graph_type not in GRAPH_TYPES:
-        return None, 'Unknown graph type'
-    try:
-        row = PivotickGraphStyle.query.filter_by(graph_type=graph_type).first()
-        if row:
-            row.config = None
-            db.session.commit()
-        return get_default_style(graph_type), 'Style reset to default'
-    except Exception as e:
-        db.session.rollback()
-        return None, f'Error resetting style: {e}'
-
-
-# ── On/off switch per graph (admin) ───────────────────────────────────────────
 
 def is_graph_enabled(graph_type):
     """True unless an admin switched this graph off. Never raises: a DB that

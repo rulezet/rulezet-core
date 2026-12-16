@@ -70,7 +70,7 @@ def _definitions():
                 doc = json.load(f)
         except (OSError, ValueError) as e:
             definitions[key] = {'key': key, 'error': f'{name}: {e}', 'value': None, 'label': key,
-                                'category': 'Invalid files', 'description': '', 'public': False, 'python_type': None}
+                                'category': 'Invalid files', 'description': '', 'public': False, 'python_type': None, 'form': {}}
             continue
         definitions[key] = {
             'key': key,
@@ -79,6 +79,8 @@ def _definitions():
             'description': doc.get('description') or '',
             'public': bool(doc.get('public')),
             'python_type': doc.get('python_type'),
+            # optional hints for the v2 Configuration form (labels, choices, which widget), never part of the value
+            'form': doc.get('form') if isinstance(doc.get('form'), dict) else {},
             'value': doc.get('value'),
             'error': None if 'value' in doc else f'{name}: no "value" field',
         }
@@ -325,6 +327,7 @@ def list_settings():
             'category': d['category'],
             'description': d['description'],
             'public': d['public'],
+            'form': d.get('form') or {},
             'kind': type(d['value']).__name__ if d['value'] is not None else None,
             'default': d['value'],
             'value': current_json_value(key) if not d['error'] else None,

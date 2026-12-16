@@ -51,8 +51,8 @@ They are listed on the page as *Read-only*.
 
 ## Next candidates
 
-- `chatbot._ROUTES` / `_NAVIGATE_KEYWORDS`, `log_action_defaults.ICONS` / `TITLES` (partly already overridable via
-  Log definitions), `attack._TACTIC_LABELS_GLOBAL`, `bundle_history.FIELD_LABELS`, `ai_core._INJECTION_MARKERS`,
+- `chatbot._ROUTES` / `_NAVIGATE_KEYWORDS` (log actions' titles / icons / visibility are done: setting
+  `logs.actions`), `attack._TACTIC_LABELS_GLOBAL`, `bundle_history.FIELD_LABELS`, `ai_core._INJECTION_MARKERS`,
   `format_graph.OUTPUT_URLS`, `badges.BADGES`, `config_core` built-in themes.
 - `licenses.txt` → served from the SPDX list (`rule_licence.py` already fetches it) instead of a file.
 - Front-end copies of server lists (`multiSourceFilter.js`, `alertForm.js`…) → read from the API.

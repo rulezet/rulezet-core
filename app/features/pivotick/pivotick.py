@@ -3,8 +3,7 @@ from flask_login import login_required, current_user
 
 from ...core.utils.activity_log import log_activity
 from .pivotick_core import (
-    GRAPH_TYPES, get_default_style, get_style_config,
-    save_style_config, reset_style_config,
+    GRAPH_TYPES, get_style_config,
     is_graph_enabled, graphs_enabled, set_graph_enabled,
     get_graph_renderer, graph_renderers, set_graph_renderer, RENDERERS,
 )
@@ -39,10 +38,8 @@ def pivotick_style_get(graph_type):
 def pivotick_admin_page():
     if not current_user.is_admin():
         return jsonify({'message': 'Admin only'}), 403
-    configs = {gt: get_style_config(gt) for gt in GRAPH_TYPES}
-    defaults = {gt: get_default_style(gt) for gt in GRAPH_TYPES}
-    return render_template('pivotick/admin_style.html', configs=configs, defaults=defaults,
-                           enabled=graphs_enabled(), renderers=graph_renderers())
+    from app.features.ui.ui_core import render_ui
+    return render_ui('pivotick/admin_style.html', enabled=graphs_enabled(), renderers=graph_renderers())
 
 
 @pivotick_blueprint.route('/admin/pivotick/<graph_type>/enabled', methods=['POST'])
@@ -59,31 +56,6 @@ def pivotick_graph_enabled_set(graph_type):
     log_activity('admin.pivotick_graph_toggle',
                  f'{graph_type} graph {"enabled" if data["enabled"] else "disabled"}', is_public=False)
     return jsonify({'success': True, 'message': msg, 'enabled': data['enabled']})
-
-
-@pivotick_blueprint.route('/admin/pivotick/style/<graph_type>', methods=['POST'])
-@login_required
-def pivotick_style_save(graph_type):
-    if not current_user.is_admin():
-        return jsonify({'success': False, 'message': 'Admin only'}), 403
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({'success': False, 'message': 'No data provided'}), 400
-    config, msg = save_style_config(graph_type, data, current_user.id)
-    if not config:
-        return jsonify({'success': False, 'message': msg}), 400
-    return jsonify({'success': True, 'message': msg, 'config': config})
-
-
-@pivotick_blueprint.route('/admin/pivotick/style/<graph_type>/reset', methods=['POST'])
-@login_required
-def pivotick_style_reset(graph_type):
-    if not current_user.is_admin():
-        return jsonify({'success': False, 'message': 'Admin only'}), 403
-    config, msg = reset_style_config(graph_type)
-    if not config:
-        return jsonify({'success': False, 'message': msg}), 400
-    return jsonify({'success': True, 'message': msg, 'config': config})
 
 
 @pivotick_blueprint.route('/admin/pivotick/<graph_type>/renderer', methods=['POST'])

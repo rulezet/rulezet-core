@@ -3,6 +3,7 @@
   "category": "AI",
   "description": "Used to estimate the cost of each AI call. Keys are model name prefixes.",
   "public": false,
+  "form": {"": {"key_label": "Model"}, "*": {"labels": ["Input — USD per million tokens", "Output — USD per million tokens"]}},
   "value": {
     "claude-fable-5-1": [
       10.0,
