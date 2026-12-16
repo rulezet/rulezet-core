@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Blog (/blog/), shown instead of blog/list_blog.html in v2 mode (features/ui). Same list route as the
+   classic page (/blog/api/posts, with the v2 filters author / period / kind), plus /blog/api/facet (each filter menu
+   offers only what exists, with its count) and /blog/api/sidebar (topics, most read, archive).
+   Script: js/v2/blog/blogListPage.js. CSS: css/v2/blog/blog_list.css (+ git_sources.css for the toolbar, filter-menu.css). #}
+{% block title %}Blog — Rulezet{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/filter-menu.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/git_sources.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/blog/blog_list.css') }}">
+<link rel="alternate" type="application/rss+xml" title="Rulezet blog" href="{{ url_for('blog.rss_feed') }}">
+{% endblock %}
+
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-blog" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-newspaper"></i></span>
+        <div class="imp-head">
+            <h1 class="v2-ph-title">Blog</h1>
+            <p class="v2-ph-desc">Threat analyses, detection write-ups and Rulezet news — every post with the rules, CVE and ATT&amp;CK techniques it talks about.</p>
+        </div>
+        <div class="imp-head-actions">
+            <a href="{{ url_for('blog.rss_feed') }}" class="imp-btn" title="The blog's RSS feed, for your feed reader"><i class="fa-solid fa-rss"></i>RSS</a>
+            {% if current_user.is_authenticated and current_user.is_admin() %}
+            <a href="/blog/admin/" class="imp-btn"><i class="fa-solid fa-list-check"></i>Manage posts</a>
+            <a href="/blog/admin/create" class="imp-btn imp-btn--main"><i class="fa-solid fa-pen-nib"></i>Write a post</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="bl2-layout">
+<main class="bl2-main" data-tour="blog-filters">
+    <!-- the latest post, large, while nothing narrows the list -->
+    <article v-if="featured" class="bl2-feat" @click="open($event, featured)">
+        <a :href="postUrl(featured)" class="bl2-feat-cover" tabindex="-1" aria-hidden="true">
+            <img v-if="featured.cover_image_url && !broken[featured.uuid]" :src="featured.cover_image_url" alt="" @error="broken[featured.uuid] = true">
+            <span v-else class="bl2-cover-ph"><i class="fa-solid fa-newspaper"></i></span>
+        </a>
+        <div class="bl2-feat-body">
+            <div class="bl2-flags"><span class="bl2-latest">Latest post</span>
+                <span v-for="k in kindsOf(featured)" :key="k" class="bl2-kind" :class="'is-' + k"><i :class="KINDS[k].icon"></i>[[ KINDS[k].label ]]</span>
+                <span v-if="isAdmin && featured.is_draft" class="bl2-kind is-draft"><i class="fa-solid fa-file-pen"></i>Draft</span>
+                <span v-if="isAdmin && !featured.is_public && !featured.is_draft" class="bl2-kind is-private"><i class="fa-solid fa-lock"></i>Private</span></div>
+            <h2 class="bl2-feat-title"><a :href="postUrl(featured)">[[ featured.title ]]</a></h2>
+            <p class="bl2-feat-excerpt">[[ excerptOf(featured, 320) ]]</p>
+            <div class="bl2-tags" v-if="shownTags(featured).length">
+                <button v-for="t in shownTags(featured)" :key="t" type="button" class="bl2-tag" :class="{ 'is-on': f.tags.includes(t) }" @click="toggleTag(t)">[[ t ]]</button></div>
+            <div class="bl2-meta">
+                <user-chip v-if="featured.author_id" :user-id="featured.author_id" :username="featured.author_name" :avatar="featured.author_avatar" size="xs"></user-chip>
+                <span><i class="fa-regular fa-calendar"></i>[[ dateOf(featured) ]]</span>
+                <span><i class="fa-regular fa-clock"></i>[[ readingTime(featured) ]] min read</span>
+                <span v-if="featured.view_count"><i class="fa-regular fa-eye"></i>[[ featured.view_count ]]</span>
+                <a :href="postUrl(featured)" class="bl2-read">Read the post<i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+        </div>
+    </article>
+
+    <!-- search + view, then the count, the filter menus and the active filters -->
+    <div class="grl-toolbar">
+        <div class="grl-search">
+            <i class="fas fa-search"></i>
+            <input v-model="q" type="text" placeholder="Search a post, a subject…" @input="onSearch" @keydown.esc="q && clearSearch()" aria-label="Search the posts">
+            <button v-if="q" type="button" @click="clearSearch" aria-label="Clear the search"><i class="fas fa-xmark"></i></button>
+        </div>
+        <div class="grl-view" role="group" aria-label="View">
+            <button type="button" :class="{ 'is-on': view === 'grid' }" @click="view = 'grid'" title="Cards"><i class="fas fa-table-cells-large"></i></button>
+            <button type="button" :class="{ 'is-on': view === 'list' }" @click="view = 'list'" title="List"><i class="fas fa-list"></i></button>
+        </div>
+    </div>
+    <div class="grl-head bl2-head">
+        <span v-if="loading" class="grl-count bl2-count-sk"><span class="bl2-sk"></span></span>
+        <span v-else class="grl-count"><b>[[ total ]]</b> post[[ total === 1 ? '' : 's' ]]</span>
+        <div class="lt-menus">
+            <filter-menu v-for="(m, i) in menus" :key="m.key" :label="m.label" :title="m.title || ''" :model-value="menuValue(m.key)"
+                @update:model-value="v => setFilter(m.key, v)" @picked="o => picked[m.key + ':' + o.value] = o.label"
+                :options="m.options || null" :load="m.load || null" :searchable="!!m.searchable" :no-search="!m.searchable" :placeholder="m.placeholder || 'Filter…'"
+                skeleton :align="i === 0 ? 'start' : 'end'"></filter-menu>
+            <filter-menu :label="'Sort: ' + sortLabel" title="Sort by" :model-value="sort" @update:model-value="v => v && setSort(v)" :options="SORTS"></filter-menu>
+        </div>
+        <div v-if="chips.length" class="lt-chips grl-chips bl2-chips">
+            <span v-for="c in chips" :key="c.key + c.value" class="lt-chip"><span class="lt-chip-key">[[ c.label ]]:</span>[[ c.text ]]
+                <button type="button" @click="removeChip(c)" :aria-label="'Remove ' + c.label"><i class="fas fa-xmark"></i></button></span>
+            <button type="button" class="lt-chips-clear" @click="clearFilters"><i class="fas fa-xmark me-1"></i>Clear filters</button>
+        </div>
+    </div>
+
+    <!-- skeletons shaped like the posts -->
+    <div v-if="loading" :class="view === 'grid' ? 'bl2-grid' : 'bl2-list'" aria-busy="true" aria-label="Loading">
+        <div v-for="n in (view === 'grid' ? 6 : 8)" :key="n" :class="view === 'grid' ? 'bl2-card bl2-card--sk' : 'bl2-row bl2-row--sk'">
+            <span v-if="view === 'grid'" class="bl2-sk bl2-sk--cover"></span>
+            <div class="bl2-card-body"><span class="bl2-sk bl2-sk--s"></span><span class="bl2-sk bl2-sk--t"></span><span class="bl2-sk"></span><span class="bl2-sk bl2-sk--m"></span></div>
+        </div>
+    </div>
+
+    <div v-else-if="!posts.length" class="bl2-empty">
+        <i class="fa-solid fa-newspaper"></i>
+        <template v-if="chips.length || f.q">No post matches these filters. <button type="button" class="bl2-link" @click="clearFilters">Clear the filters</button></template>
+        <template v-else>No post yet.</template>
+    </div>
+
+    <!-- cards -->
+    <div v-else-if="view === 'grid'" class="bl2-grid">
+        <article v-for="p in listed" :key="p.uuid" class="bl2-card" @click="open($event, p)">
+            <a :href="postUrl(p)" class="bl2-cover" tabindex="-1" aria-hidden="true">
+                <img v-if="p.cover_image_url && !broken[p.uuid]" :src="p.cover_image_url" alt="" loading="lazy" @error="broken[p.uuid] = true">
+                <span v-else class="bl2-cover-ph"><i class="fa-solid fa-newspaper"></i></span>
+            </a>
+            <div class="bl2-card-body">
+                <div class="bl2-flags" v-if="kindsOf(p).length || (isAdmin && (p.is_draft || !p.is_public))">
+                    <span v-for="k in kindsOf(p)" :key="k" class="bl2-kind" :class="'is-' + k"><i :class="KINDS[k].icon"></i>[[ KINDS[k].label ]]</span>
+                    <span v-if="isAdmin && p.is_draft" class="bl2-kind is-draft"><i class="fa-solid fa-file-pen"></i>Draft</span>
+                    <span v-if="isAdmin && !p.is_public && !p.is_draft" class="bl2-kind is-private"><i class="fa-solid fa-lock"></i>Private</span></div>
+                <h3 class="bl2-title"><a :href="postUrl(p)">[[ p.title ]]</a></h3>
+                <p class="bl2-excerpt">[[ excerptOf(p, 220) ]]</p>
+                <div class="bl2-tags" v-if="shownTags(p).length">
+                    <button v-for="t in shownTags(p)" :key="t" type="button" class="bl2-tag" :class="{ 'is-on': f.tags.includes(t) }" @click="toggleTag(t)">[[ t ]]</button></div>
+                <div class="bl2-meta">
+                    <user-chip v-if="p.author_id" :user-id="p.author_id" :username="p.author_name" :avatar="p.author_avatar" size="xs"></user-chip>
+                    <span><i class="fa-regular fa-calendar"></i>[[ dateOf(p) ]]</span>
+                    <span><i class="fa-regular fa-clock"></i>[[ readingTime(p) ]] min</span>
+                    <span v-if="p.view_count"><i class="fa-regular fa-eye"></i>[[ p.view_count ]]</span>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <!-- compact list -->
+    <div v-else class="bl2-list">
+        <article v-for="p in listed" :key="p.uuid" class="bl2-row" @click="open($event, p)">
+            <div class="bl2-row-date"><b>[[ dayOf(p) ]]</b><span>[[ monthOf(p) ]]</span></div>
+            <div class="bl2-row-main">
+                <h3 class="bl2-title"><a :href="postUrl(p)">[[ p.title ]]</a>
+                    <span v-for="k in kindsOf(p)" :key="k" class="bl2-kind" :class="'is-' + k"><i :class="KINDS[k].icon"></i>[[ KINDS[k].label ]]</span>
+                    <span v-if="isAdmin && p.is_draft" class="bl2-kind is-draft"><i class="fa-solid fa-file-pen"></i>Draft</span>
+                    <span v-if="isAdmin && !p.is_public && !p.is_draft" class="bl2-kind is-private"><i class="fa-solid fa-lock"></i>Private</span></h3>
+                <p class="bl2-excerpt bl2-excerpt--one">[[ excerptOf(p, 180) ]]</p>
+                <div class="bl2-meta">
+                    <user-chip v-if="p.author_id" :user-id="p.author_id" :username="p.author_name" :avatar="p.author_avatar" size="xs"></user-chip>
+                    <span><i class="fa-regular fa-clock"></i>[[ readingTime(p) ]] min</span>
+                    <span v-if="p.view_count"><i class="fa-regular fa-eye"></i>[[ p.view_count ]]</span>
+                    <span class="bl2-tags bl2-tags--inline"><button v-for="t in shownTags(p).slice(0, 4)" :key="t" type="button" class="bl2-tag" :class="{ 'is-on': f.tags.includes(t) }" @click="toggleTag(t)">[[ t ]]</button></span>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <pagination-component v-if="totalPages > 1" :current-page="page" :total-pages="totalPages" @change-page="goToPage"></pagination-component>
+</main>
+
+<!-- side column: subjects, most read, archive, feeds -->
+<aside class="bl2-side" aria-label="Browse the blog">
+    <section class="bl2-box">
+        <h2 class="bl2-box-title">Topics</h2>
+        <div v-if="!side" class="bl2-cloud"><span v-for="n in 8" :key="n" class="bl2-sk bl2-sk--chip"></span></div>
+        <div v-else-if="side.topics.length" class="bl2-cloud">
+            <button v-for="t in side.topics" :key="t.name" type="button" class="bl2-topic" :class="{ 'is-on': f.tags.includes(t.name) }" @click="toggleTag(t.name)">
+                [[ t.name ]]<span>[[ t.count ]]</span></button>
+        </div>
+        <p v-else class="bl2-none">No topic yet.</p>
+    </section>
+
+    <section v-if="!side || side.most_read.length" class="bl2-box">
+        <h2 class="bl2-box-title">Most read</h2>
+        <ol v-if="side" class="bl2-top">
+            <li v-for="(m, i) in side.most_read" :key="m.uuid"><span class="bl2-top-n">[[ i + 1 ]]</span>
+                <span class="bl2-top-main"><a :href="'/blog/post/' + m.uuid">[[ m.title ]]</a><small><i class="fa-regular fa-eye"></i>[[ m.views ]] · [[ m.date ]]</small></span></li>
+        </ol>
+        <div v-else><span v-for="n in 4" :key="n" class="bl2-sk bl2-sk--line"></span></div>
+    </section>
+
+    <section class="bl2-box">
+        <h2 class="bl2-box-title">Archive</h2>
+        <div v-if="!side"><span v-for="n in 3" :key="n" class="bl2-sk bl2-sk--line"></span></div>
+        <div v-else class="bl2-archive">
+            <details v-for="(y, i) in side.archive" :key="y.year" :open="i === 0 || f.period.startsWith(String(y.year))">
+                <summary><span>[[ y.year ]]</span><button type="button" class="bl2-arch-all" :class="{ 'is-on': f.period === String(y.year) }" @click.prevent="setFilter('period', f.period === String(y.year) ? '' : String(y.year))">[[ y.count ]] post[[ y.count === 1 ? '' : 's' ]]</button></summary>
+                <button v-for="m in y.months" :key="m.value" type="button" class="bl2-month" :class="{ 'is-on': f.period === m.value }" @click="setFilter('period', f.period === m.value ? '' : m.value)">
+                    [[ m.label ]]<span>[[ m.count ]]</span></button>
+            </details>
+        </div>
+    </section>
+
+    <section class="bl2-box bl2-box--feed">
+        <h2 class="bl2-box-title"><i class="fa-solid fa-rss"></i>Never miss a post</h2>
+        <p>Add the blog's RSS feed to your feed reader: every new post shows up there.</p>
+        <div class="bl2-feed-url"><code>[[ rssUrl ]]</code>
+            <button type="button" class="bl2-copy" @click="copyRss" :title="copied ? 'Copied' : 'Copy the address'"><i :class="copied ? 'fa-solid fa-check' : 'fa-regular fa-copy'"></i></button></div>
+        <a href="{{ url_for('blog.rss_feed') }}" class="imp-btn"><i class="fa-solid fa-rss"></i>Open the feed</a>
+    </section>
+</aside>
+</div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+    import { mountBlogList } from '/static/js/v2/blog/blogListPage.js'
+    mountBlogList('#main-container', { isAdmin: {{ (current_user.is_authenticated and current_user.is_admin()) | tojson }} })
+</script>
+{% endblock %}

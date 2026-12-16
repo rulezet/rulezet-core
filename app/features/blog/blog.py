@@ -1,8 +1,10 @@
+import datetime
 import json
 import os
 import uuid as _uuid_mod
 
 import requests
+from app.features.ui.ui_core import render_ui
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
@@ -67,7 +69,7 @@ def _admin_required():
 
 @blog_blueprint.route('/')
 def list_posts():
-    return render_template('blog/list_blog.html')
+    return render_ui('blog/list_blog.html')
 
 
 def _share_card(post):
@@ -358,10 +360,13 @@ def api_posts():
     status   = request.args.get('status', type=str) or None
     sort     = request.args.get('sort', type=str) or None
     sort_dir = request.args.get('dir', type=str) or None
+    author   = request.args.get('author', type=int) or None      # v2 filters (the classic page sends none of them)
+    period   = request.args.get('period', type=str) or None
+    kind     = request.args.get('kind', type=str) or None
 
     is_admin = current_user.is_authenticated and current_user.is_admin()
     pagination = BlogModel.get_posts_paginated(
-        page, per_page, search, tag_names, is_admin, status, sort, sort_dir
+        page, per_page, search, tag_names, is_admin, status, sort, sort_dir, author, period, kind
     )
 
     return jsonify({
@@ -370,6 +375,59 @@ def api_posts():
         'total_pages': pagination.pages,
         'page':        page,
     })
+
+
+@blog_blueprint.route('/api/facet')
+def api_facet():
+    """One filter's values with their count (tag, author, period, kind, status), among the posts matching the
+    v2 list's other filters — its filter menus only offer what exists."""
+    is_admin = current_user.is_authenticated and current_user.is_admin()
+    tags_raw = request.args.get('tags', type=str) or ''
+    filters = {
+        'search': request.args.get('search', type=str) or None,
+        'tags':   [t.strip() for t in tags_raw.split(',') if t.strip()],
+        'status': request.args.get('status', type=str) or None,
+        'author': request.args.get('author', type=int) or None,
+        'period': request.args.get('period', type=str) or None,
+        'kind':   request.args.get('kind', type=str) or None,
+    }
+    return jsonify({'items': BlogModel.blog_facet(request.args.get('field', 'tag', type=str), filters, is_admin)})
+
+
+@blog_blueprint.route('/feed.xml')
+def rss_feed():
+    """RSS 2.0 feed of the blog: the 30 latest published public posts (never a draft or a private post),
+    for any feed reader. Linked from the v2 blog list (button, side column, <link rel="alternate">)."""
+    from email.utils import format_datetime
+    from xml.sax.saxutils import escape
+    from flask import Response
+    base = (current_app.config.get('INSTANCE_PUBLIC_URL') or request.url_root).rstrip('/')
+    items = []
+    for p in BlogModel.latest_public_posts(30):
+        url = f"{base}/blog/post/{p.uuid}"
+        date = p.published_at or p.created_at
+        cats = ''.join(f"<category>{escape(a.tag.name)}</category>" for a in p.tags
+                       if a.tag and not (a.tag.name or '').lower().startswith(('tlp:', 'pap:')))
+        author = ((p.author.first_name or '') + ' ' + (p.author.last_name or '')).strip() if p.author else ''
+        items.append(
+            f"<item><title>{escape(p.title or '')}</title><link>{escape(url)}</link>"
+            f"<guid isPermaLink=\"true\">{escape(url)}</guid>"
+            + (f"<pubDate>{format_datetime(date.replace(tzinfo=datetime.timezone.utc))}</pubDate>" if date else '')
+            + (f"<dc:creator>{escape(author)}</dc:creator>" if author else '')
+            + f"<description>{escape(p.excerpt or '')}</description>{cats}</item>")
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+           '<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom"><channel>'
+           f'<title>Rulezet blog</title><link>{escape(base)}/blog/</link>'
+           '<description>Threat analyses, detection write-ups and Rulezet news.</description><language>en</language>'
+           f'<atom:link href="{escape(base)}/blog/feed.xml" rel="self" type="application/rss+xml"/>'
+           + ''.join(items) + '</channel></rss>')
+    return Response(xml, mimetype='application/rss+xml')
+
+
+@blog_blueprint.route('/api/sidebar')
+def api_sidebar():
+    """The v2 blog list's side column: main topics, most read, archive by month."""
+    return jsonify(BlogModel.blog_sidebar(current_user.is_authenticated and current_user.is_admin()))
 
 
 # ── Post downloads (public posts only) ────────────────────────────────────────

@@ -3,7 +3,7 @@ import re
 import secrets
 import uuid as uuid_module
 
-from sqlalchemy import or_
+from sqlalchemy import cast, func, or_
 
 from ... import db
 from app.core.db_class.blog import (
@@ -328,13 +328,32 @@ _SORTABLE_COLUMNS = {
     'title':      BlogPost.title,
     'view_count': BlogPost.view_count,
     'created_at': BlogPost.created_at,
+    'published_at': func.coalesce(BlogPost.published_at, BlogPost.created_at),
 }
 
+_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-def get_posts_paginated(page: int, per_page: int, search: str = None,
-                        tag_names: list = None, is_admin: bool = False,
-                        status: str = None, sort: str = None, sort_dir: str = None):
-    """Return a SQLAlchemy Pagination for the blog list."""
+
+def _period_range(period: str):
+    """'2026' or '2026-03' → (start, end) datetimes, or None when it is not one."""
+    m = re.fullmatch(r'(\d{4})(?:-(\d{2}))?', period or '')
+    if not m:
+        return None
+    year, month = int(m.group(1)), int(m.group(2) or 0)
+    if month:
+        if not 1 <= month <= 12:
+            return None
+        start = datetime.datetime(year, month, 1)
+        end = datetime.datetime(year + (month == 12), month % 12 + 1, 1)
+    else:
+        start, end = datetime.datetime(year, 1, 1), datetime.datetime(year + 1, 1, 1)
+    return start, end
+
+
+def _posts_query(is_admin: bool = False, search: str = None, tag_names: list = None, status: str = None,
+                 author: int = None, period: str = None, kind: str = None):
+    """Blog posts the viewer may see, narrowed by the list's filters (all optional). author = user id,
+    period 'YYYY' | 'YYYY-MM' (publication date), kind 'release' | 'cve' (about vulnerabilities) | 'graph'."""
     q = BlogPost.query
 
     if not is_admin:
@@ -359,9 +378,116 @@ def get_posts_paginated(page: int, per_page: int, search: str = None,
                 )
             )
 
+    if author:
+        q = q.filter(BlogPost.user_id == author)
+    rng = _period_range(period)
+    if rng:
+        date = func.coalesce(BlogPost.published_at, BlogPost.created_at)
+        q = q.filter(date >= rng[0], date < rng[1])
+    if kind == 'release':
+        q = q.filter(BlogPost.tags.any(BlogPostTagAssociation.tag.has(func.lower(Tag.name) == 'release')))
+    elif kind == 'cve':
+        q = q.filter(BlogPost.cve_ids.isnot(None), cast(BlogPost.cve_ids, db.Text).notin_(['[]', 'null']))
+    elif kind == 'graph':
+        q = q.filter(BlogPost.graph.isnot(None))
+    return q
+
+
+def get_posts_paginated(page: int, per_page: int, search: str = None,
+                        tag_names: list = None, is_admin: bool = False,
+                        status: str = None, sort: str = None, sort_dir: str = None,
+                        author: int = None, period: str = None, kind: str = None):
+    """Return a SQLAlchemy Pagination for the blog list."""
+    q = _posts_query(is_admin, search, tag_names, status, author, period, kind)
     sort_col = _SORTABLE_COLUMNS.get(sort, BlogPost.created_at)
     q = q.order_by(sort_col.asc() if sort_dir == 'asc' else sort_col.desc())
     return q.paginate(page=page, per_page=per_page, error_out=False)
+
+
+def _post_kinds(p) -> list:
+    kinds = []
+    if any(a.tag and (a.tag.name or '').lower() == 'release' for a in p.tags):
+        kinds.append('release')
+    if p.cve_ids:
+        kinds.append('cve')
+    if p.graph is not None:
+        kinds.append('graph')
+    return kinds
+
+
+def blog_facet(field: str, filters: dict, is_admin: bool) -> list:
+    """Values of one filter of the v2 blog list with their count, among the posts matching every OTHER filter
+    (a menu only offers what the list would show). field 'tag' | 'author' | 'period' | 'kind' | 'status'.
+    The blog holds few posts: counted here over the matching posts."""
+    f = dict(filters or {})
+    if field == 'tag':
+        f['tags'] = []
+    else:
+        f[field] = None
+    posts = _posts_query(is_admin, f.get('search'), f.get('tags'), f.get('status'),
+                         f.get('author'), f.get('period'), f.get('kind')).all()
+    counts, extra = {}, {}
+    for p in posts:
+        if field == 'tag':
+            values = [a.tag.name for a in p.tags if a.tag]
+        elif field == 'author':
+            values = [str(p.user_id)] if p.user_id else []
+            if p.user_id and p.author:
+                extra[str(p.user_id)] = {"label": ((p.author.first_name or '') + ' ' + (p.author.last_name or '')).strip() or p.author.get_username(),
+                                         "user_id": p.user_id, "avatar": p.author.get_avatar_url()}
+        elif field == 'period':
+            d = p.published_at or p.created_at
+            values = [d.strftime('%Y-%m')] if d else []
+        elif field == 'kind':
+            values = _post_kinds(p)
+        elif field == 'status' and is_admin:
+            values = ['draft' if p.is_draft else ('public' if p.is_public else 'private')]
+        else:
+            return []
+        for v in values:
+            counts[v] = counts.get(v, 0) + 1
+    out = [{"value": v, "count": n, **extra.get(v, {})} for v, n in counts.items()]
+    if field == 'period':
+        for r in out:
+            y, m = r["value"].split('-')
+            r["label"] = f"{_MONTHS[int(m) - 1]} {y}"
+        out.sort(key=lambda r: r["value"], reverse=True)
+    else:
+        out.sort(key=lambda r: (-r["count"], str(r.get("label") or r["value"]).lower()))
+    return out
+
+
+def latest_public_posts(limit: int = 30) -> list:
+    """The latest published public posts (newest first) — the blog's RSS feed. Never a draft or a private post."""
+    date = func.coalesce(BlogPost.published_at, BlogPost.created_at)
+    return _posts_query(is_admin=False).order_by(date.desc()).limit(limit).all()
+
+
+def blog_sidebar(is_admin: bool) -> dict:
+    """The v2 blog list's side column: main topics, most read posts, the archive by year and month."""
+    posts = _posts_query(is_admin).all()
+    topics = {}
+    for p in posts:
+        for a in p.tags:
+            if a.tag and not re.match(r'(?i)^(tlp|pap):', a.tag.name or ''):   # the default sharing tags are on every post
+                topics[a.tag.name] = topics.get(a.tag.name, 0) + 1
+    most_read = sorted(posts, key=lambda p: -(p.view_count or 0))[:5]
+    archive = {}
+    for p in posts:
+        d = p.published_at or p.created_at
+        if d:
+            archive.setdefault(d.year, {}).setdefault(d.month, 0)
+            archive[d.year][d.month] += 1
+    return {
+        "total": len(posts),
+        "topics": [{"name": n, "count": c} for n, c in sorted(topics.items(), key=lambda kv: (-kv[1], kv[0].lower()))[:24]],
+        "most_read": [{"uuid": p.uuid, "title": p.title, "views": p.view_count or 0,
+                       "date": (p.published_at or p.created_at).strftime('%Y-%m-%d') if (p.published_at or p.created_at) else None}
+                      for p in most_read if (p.view_count or 0) > 0],
+        "archive": [{"year": y, "count": sum(ms.values()),
+                     "months": [{"value": f"{y}-{m:02d}", "label": _MONTHS[m - 1], "count": n} for m, n in sorted(ms.items(), reverse=True)]}
+                    for y, ms in sorted(archive.items(), reverse=True)],
+    }
 
 
 def add_view(post: BlogPost) -> None:
