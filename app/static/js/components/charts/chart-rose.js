@@ -17,10 +17,11 @@ export function build_option(data, theme) {
         itemStyle: { color: theme.palette[i % theme.palette.length] },
     }));
 
+    const bare = !!data.bare;   // the page lists the slices itself: no legend, no labels, centred
     return {
         ...mk_title(data, theme),
         ...mk_tooltip_item(theme),
-        legend: {
+        legend: bare ? { show: false } : {
             data:      cats,
             textStyle: { color: theme.text_muted, fontSize: 11 },
             top:       data.title ? 36 : 8,
@@ -34,15 +35,15 @@ export function build_option(data, theme) {
             name:     s.name || 'Value',
             type:     'pie',
             radius:   ['12%', '70%'],
-            center:   ['50%', '58%'],
+            center: bare ? ['50%', '50%'] : ['50%', '58%'],
             roseType: 'area',
             data:     items,
-            label: {
+            label: bare ? { show: false } : {
                 color:     theme.text_muted,
                 fontSize:  11,
                 formatter: '{b}\n{d}%',
             },
-            labelLine: { lineStyle: { color: theme.border } },
+            labelLine: bare ? { show: false } : { lineStyle: { color: theme.border } },
             itemStyle: {
                 borderRadius: 6,
                 borderColor:  theme.bg_surface,

@@ -2,7 +2,7 @@
   chart-viewer.js — Universal ECharts viewer component (Vue 3).
 
   Props:
-    data    Object   Universal JSON: { title, subtitle, categories, series, meta }
+    data    Object   Universal JSON: { title, subtitle, categories, series, meta, colors, bare } (bare: donut / rose without legend or slice labels)
     views   Array|String  One or more chart types, e.g. ['line','bar','pie'] or 'line'
     detail  Boolean  If true, enables click-to-detail and adds 'table' tab
     height  String   CSS height (default '420px')

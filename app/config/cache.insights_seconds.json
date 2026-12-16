@@ -1,0 +1,7 @@
+{
+  "label": "Insights page (seconds)",
+  "category": "Cache",
+  "description": "How long the figures of the Insights page (/platform/insights) are kept before they are computed again. They are the same for every visitor and scan every rule, so they are computed once and served from the cache; admins can refresh them from the page.",
+  "public": false,
+  "value": 21600
+}

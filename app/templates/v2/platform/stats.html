@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Insights (/platform/insights, menu Community), shown instead of platform/stats.html in v2 mode
+   (features/ui). Figures from /platform/insights_summary (features/insights/insights_core.py): public content only,
+   the same for every visitor, kept in the shared cache (setting cache.insights_seconds); admins can refresh them.
+   Script js/v2/platform/insightsPage.js, CSS css/v2/platform/insights.css. #}
+{% block title %}Insights — Rulezet{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/imports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/vuln-id.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/platform/insights.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-insights" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-chart-simple"></i></span>
+        <div class="imp-head">
+            <h1 class="v2-ph-title">Insights</h1>
+            <p class="v2-ph-desc">What Rulezet holds and how it moves: formats, sources, people, CVE and ATT&amp;CK coverage. Public content only.</p>
+        </div>
+        <div class="imp-head-actions">
+            <span v-if="data" class="ins-fresh" :title="'Computed ' + fullDate(data.generated_at)"><i class="fa-regular fa-clock"></i>Updated [[ ago(data.generated_at) ]]</span>
+            {% if current_user.is_authenticated and current_user.is_admin() %}
+            <button type="button" class="imp-btn" @click="refresh" :disabled="refreshing" title="Compute the figures again now (they are kept in the cache)">
+                <i class="fa-solid fa-rotate" :class="{ 'fa-spin': refreshing }"></i>Refresh</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ── skeleton ── -->
+<div v-if="!data && !failed" aria-busy="true" aria-label="Loading">
+    <div class="ins-figs"><div v-for="n in 8" :key="n" class="ins-fig"><span class="ins-sk ins-sk--n"></span><span class="ins-sk"></span></div></div>
+    <section class="ins-sec"><header class="v2-sec"><h2><span class="ins-sk ins-sk--t"></span></h2></header>
+        <div class="ins-recent"><div v-for="n in 6" :key="n" class="ins-rc"><span class="ins-sk"></span><span class="ins-sk ins-sk--n"></span></div></div></section>
+    <section class="ins-sec"><header class="v2-sec"><h2><span class="ins-sk ins-sk--t"></span></h2></header><div class="ins-chart ins-sk ins-sk--chart"></div></section>
+    <div class="ins-grid"><div v-for="n in 4" :key="n" class="ins-panel"><header class="v2-sec"><h2><span class="ins-sk ins-sk--t"></span></h2></header>
+        <div v-for="m in 6" :key="m" class="ins-row"><span class="ins-sk ins-sk--l"></span><span class="ins-sk ins-sk--s"></span></div></div></div>
+</div>
+
+<div v-else-if="failed" class="ins-empty"><i class="fa-solid fa-triangle-exclamation"></i>The figures could not be loaded. <button type="button" class="ins-link" @click="load">Try again</button></div>
+
+<template v-else>
+<!-- ── at a glance ── -->
+<div class="ins-figs">
+    <a class="ins-fig" href="/rule/rules_list"><b>[[ n(data.totals.rules) ]]</b><span>rules</span></a>
+    <a class="ins-fig" href="/rule/formats"><b>[[ n(data.totals.formats) ]]</b><span>formats</span></a>
+    <a class="ins-fig" href="/bundle/list"><b>[[ n(data.totals.bundles) ]]</b><span>public bundles</span></a>
+    <a class="ins-fig" href="/account/contributor"><b>[[ n(data.totals.contributors) ]]</b><span>contributors</span></a>
+    <a class="ins-fig" href="/rule/github/list_github_url"><b>[[ n(data.totals.sources) ]]</b><span>git sources</span></a>
+    <a class="ins-fig" href="/vulnerability"><b>[[ n(data.totals.cves) ]]</b><span>CVEs covered</span></a>
+    <a class="ins-fig" href="/attack"><b>[[ n(data.totals.techniques_covered) ]]<small v-if="data.totals.techniques_total">/[[ n(data.totals.techniques_total) ]]</small></b><span>ATT&amp;CK techniques</span></a>
+    <a class="ins-fig" href="/coverage/platforms"><b>[[ n(data.totals.platforms) ]]<small> · [[ n(data.totals.malware) ]]</small></b><span>platforms · malware</span></a>
+</div>
+
+<!-- ── last 30 days ── -->
+<section class="ins-sec">
+    <header class="v2-sec"><h2>Last [[ data.recent.days ]] days</h2><span class="v2-sec__note">against the [[ data.recent.days ]] days before</span></header>
+    <div class="ins-recent">
+        <a v-for="r in recentRows" :key="r.key" class="ins-rc" :href="r.href">
+            <span class="ins-rc-label"><i :class="r.icon"></i>[[ r.label ]]</span>
+            <b>[[ n(r.now) ]]</b>
+            <span class="ins-delta" :class="deltaClass(r)" :title="n(r.before) + ' the ' + data.recent.days + ' days before'">[[ deltaText(r) ]]</span>
+        </a>
+    </div>
+        <a class="ins-all" href="/rule/rules_list?sort=creation_date&dir=desc">Latest rules<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+<!-- ── growth ── -->
+<section class="ins-sec">
+    <header class="v2-sec"><h2>Growth</h2><span class="v2-sec__note">last 24 months</span>
+        <div class="ins-seg" role="tablist">
+            <button v-for="g in GROWTH" :key="g.key" type="button" role="tab" :aria-selected="growthView === g.key" :class="{ 'is-on': growthView === g.key }" @click="growthView = g.key">[[ g.label ]]</button>
+        </div>
+    </header>
+    <div class="ins-chart"><ins-chart :option="growthChart" height="290px" @pick="pickGrowth"></ins-chart></div>
+    <div v-if="growthLegend.length" class="ins-glegend">
+        <a v-for="g in growthLegend" :key="g.name" :href="g.name === 'other' ? '/rule/formats' : '/rule/rules_list?rule_type=' + encodeURIComponent(g.name)"><img v-if="g.name !== 'other' && look(g.name).logo" :src="look(g.name).logo" alt=""><i v-else class="ins-dot" :style="{ background: g.name === 'other' ? '#b7c0ce' : look(g.name).color }"></i>[[ g.name === 'other' ? 'Other formats' : look(g.name).title ]]</a>
+    </div>
+        <a class="ins-all" href="/rule/rules_list">All rules<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+<!-- ── ranked lists, a chart every other panel ── -->
+<section class="ins-panel ins-panel--wide">
+    <header class="v2-sec"><h2>Formats</h2><span class="v2-sec__note">rules · new in [[ data.recent.days ]] days</span></header>
+    <div class="ins-split">
+        <div class="ins-chart ins-chart--flat"><ins-chart :option="formatsChart" height="360px" @pick="pickFormat"></ins-chart></div>
+        <div>
+            <a v-for="f in data.formats.slice(0, showAll.formats ? 99 : 8)" :key="f.name" class="ins-row" :href="'/rule/rules_list?rule_type=' + encodeURIComponent(f.name)">
+                <span class="ins-name"><span class="ins-ico ins-ico--logo"><img v-if="look(f.name).logo" :src="look(f.name).logo" alt=""><i v-else class="ins-dot" :style="{ background: look(f.name).color }"></i></span>[[ look(f.name).title ]]</span>
+                <span class="ins-bar"><i :style="{ width: pct(f.count, data.formats[0].count) + '%', background: look(f.name).color }"></i></span>
+                <span class="ins-num">[[ n(f.count) ]]</span>
+                <span class="ins-new" :class="{ 'is-zero': !f.recent }">+[[ n(f.recent) ]]</span>
+            </a>
+            <button v-if="data.formats.length > 8" type="button" class="ins-more" @click="showAll.formats = !showAll.formats">[[ showAll.formats ? 'Show less' : 'Show the ' + data.formats.length + ' formats here' ]]</button>
+        </div>
+    </div>
+        <a class="ins-all" href="/rule/formats">All formats<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+<div class="ins-grid">
+    <section class="ins-panel">
+        <header class="v2-sec"><h2>ATT&amp;CK coverage</h2><span class="v2-sec__note">techniques covered, per tactic</span></header>
+        <p v-if="!tactics.length" class="ins-none">No ATT&amp;CK data on this instance yet.</p>
+        <div v-else class="ins-tactics">
+            <a v-for="t in tactics" :key="t.key" class="ins-tac" :style="tileStyle(t.pct)" href="/attack" :title="t.covered + ' of ' + t.total + ' techniques covered · ' + n(t.rule_count) + ' rule mappings'">
+                <span class="ins-tac-name">[[ t.label ]]</span>
+                <b>[[ Math.round(t.pct) ]]<small>%</small></b>
+                <span class="ins-tac-bar"><i :style="{ width: t.pct + '%' }"></i></span>
+                <span class="ins-tac-sub">[[ t.covered ]] / [[ t.total ]] techniques</span>
+            </a>
+        </div>
+            <a class="ins-all" href="/attack">Open the ATT&amp;CK matrix<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+    <section class="ins-panel">
+        <header class="v2-sec"><h2>Top techniques</h2><span class="v2-sec__note">rules per ATT&amp;CK technique</span></header>
+        <p v-if="!data.techniques.length" class="ins-none">No rule is mapped to ATT&amp;CK yet.</p>
+        <a v-for="t in data.techniques" :key="t.id" class="ins-row" :href="'/attack/technique/' + encodeURIComponent(t.id)">
+            <span class="ins-name"><span class="ins-tid">[[ t.id ]]</span><span class="ins-ell">[[ t.name ]]</span></span>
+            <span class="ins-bar"><i :style="{ width: pct(t.count, data.techniques[0].count) + '%' }"></i></span>
+            <span class="ins-num">[[ n(t.count) ]]</span>
+        </a>
+            <a class="ins-all" href="/attack">All techniques<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+    <section class="ins-panel">
+        <header class="v2-sec"><h2>Top contributors</h2><span class="v2-sec__note">rules shared · new in [[ data.recent.days ]] days</span></header>
+        <p v-if="!data.contributors.length" class="ins-none">Nobody has shared a rule yet.</p>
+        <div v-else class="ins-podium">
+            <a v-for="c in podium" :key="c.id" class="ins-step" :class="'ins-step--' + c.place" :href="'/account/detail_user/' + c.id">
+                <span class="ins-step-ava"><img v-if="c.avatar" :src="c.avatar" alt=""><b v-else>[[ initials(c.name) ]]</b><i class="ins-medal">[[ c.place ]]</i></span>
+                <span class="ins-step-name">[[ c.name ]]</span>
+                <span class="ins-step-n">[[ n(c.rules) ]] <small>rules</small></span>
+                <span class="ins-step-block"><span>[[ c.place ]]</span><small v-if="c.recent">+[[ n(c.recent) ]] in [[ data.recent.days ]] d</small></span>
+            </a>
+        </div>
+        <a v-for="(c, i) in data.contributors.slice(3)" :key="c.id" class="ins-row" :href="'/account/detail_user/' + c.id">
+            <span class="ins-name"><span class="ins-rank">[[ i + 4 ]]</span><span class="ins-ava"><img v-if="c.avatar" :src="c.avatar" alt=""><b v-else>[[ initials(c.name) ]]</b></span><span class="ins-ell">[[ c.name ]]</span></span>
+            <span class="ins-bar"><i :style="{ width: pct(c.rules, data.contributors[0].rules) + '%' }"></i></span>
+            <span class="ins-num">[[ n(c.rules) ]]</span>
+            <span class="ins-new" :class="{ 'is-zero': !c.recent }">+[[ n(c.recent) ]]</span>
+        </a>
+            <a class="ins-all" href="/account/contributor">All contributors<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+    <section class="ins-panel">
+        <header class="v2-sec"><h2>Git sources</h2><span class="v2-sec__note">public repositories, by rules · quality</span></header>
+        <p v-if="!data.sources.length" class="ins-none">No rule imported from a git repository yet.</p>
+        <a v-for="s in data.sources" :key="s.id" class="ins-row" :href="'/rule/rules_list?sources=' + encodeURIComponent(s.url)" :title="s.url">
+            <span class="ins-name"><span class="ins-ava ins-ava--sq"><img v-if="s.avatar" :src="s.avatar" alt=""><i v-else :class="providerIcon(s.provider)"></i></span><span class="ins-ell">[[ repoName(s.label) ]]</span></span>
+            <span class="ins-bar"><i :style="{ width: pct(s.rules, data.sources[0].rules) + '%' }"></i></span>
+            <span class="ins-num">[[ n(s.rules) ]]</span>
+            <span class="ins-new is-plain">[[ s.quality != null ? Math.round(s.quality) + '/100' : '' ]]</span>
+        </a>
+            <a class="ins-all" href="/rule/github/list_github_url">All git sources<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+    <section class="ins-panel">
+        <header class="v2-sec"><h2>Most covered CVEs</h2><span class="v2-sec__note">rules per vulnerability</span></header>
+        <p v-if="!data.cves.length" class="ins-none">No rule references a CVE yet.</p>
+        <div v-for="c in data.cves" :key="c.id" class="ins-row" @click="go('/vulnerability/', c.id)">
+            <span class="ins-name"><vuln-id :id="c.id" :href="'/vulnerability/' + c.id"></vuln-id></span>
+            <span class="ins-bar"><i :style="{ width: pct(c.rules, data.cves[0].rules) + '%', background: '#ef6c6c' }"></i></span>
+            <span class="ins-num">[[ n(c.rules) ]]</span>
+        </div>
+            <a class="ins-all" href="/vulnerability">All vulnerabilities<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+    <section class="ins-panel">
+        <header class="v2-sec"><h2>Licenses</h2><span class="v2-sec__note">of the rules</span></header>
+        <p v-if="!data.licenses.length" class="ins-none">No license recorded.</p>
+        <div v-else class="ins-split ins-split--small">
+            <div class="ins-chart ins-chart--flat"><ins-chart :option="licensesChart" height="240px" @pick="e => go('/rule/rules_list?licenses=', e.name)"></ins-chart></div>
+            <div>
+                <a v-for="(l, i) in data.licenses" :key="l.name" class="ins-row ins-row--rule" :href="'/rule/rules_list?licenses=' + encodeURIComponent(l.name)" :title="l.name">
+                    <span class="ins-name"><i class="ins-dot" :style="{ background: licColor(i) }"></i><span class="ins-ell">[[ shortLicense(l.name) ]]</span></span>
+                    <span class="ins-num">[[ n(l.count) ]]</span>
+                </a>
+            </div>
+        </div>
+            <a class="ins-all" href="/rule/rules_list">All rules<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+    <section class="ins-panel">
+        <header class="v2-sec"><h2>Platforms</h2><span class="v2-sec__note">rules per platform</span></header>
+        <p v-if="!data.platforms.length" class="ins-none">No platform set on the rules yet.</p>
+        <a v-for="p in data.platforms" :key="p.name" class="ins-row" :href="'/coverage/platforms/' + encodeURIComponent(p.name)">
+            <span class="ins-name"><span class="ins-ico" :style="{ color: p.color, background: tint(p.color) }"><i :class="p.icon || 'fa-solid fa-desktop'"></i></span>[[ p.name ]]</span>
+            <span class="ins-bar"><i :style="{ width: pct(p.count, data.platforms[0].count) + '%', background: p.color || null }"></i></span>
+            <span class="ins-num">[[ n(p.count) ]]</span>
+        </a>
+            <a class="ins-all" href="/coverage/platforms">All platforms<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+    <section class="ins-panel">
+        <header class="v2-sec"><h2>Malware &amp; tools</h2><span class="v2-sec__note">rules per kind</span></header>
+        <p v-if="!data.malware.length" class="ins-none">No malware family set on the rules yet.</p>
+        <template v-else>
+            <div class="ins-chart ins-chart--flat"><ins-chart :option="malwareChart" height="270px" @pick="e => go('/coverage/malware/', e.name)"></ins-chart></div>
+            <div class="ins-legend">
+                <a v-for="m in data.malware" :key="m.name" :href="'/coverage/malware/' + encodeURIComponent(m.name)"><i :class="m.icon || 'fa-solid fa-virus'" :style="{ color: m.color }"></i>[[ m.name ]] <b>[[ n(m.count) ]]</b></a>
+            </div>
+        </template>
+            <a class="ins-all" href="/coverage/malware">All malware &amp; tools<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+</div>
+
+<section class="ins-panel ins-panel--wide ins-panel--last">
+    <header class="v2-sec"><h2>Most liked rules</h2><span class="v2-sec__note">by votes</span></header>
+    <p v-if="!data.top_rules.length" class="ins-none">No vote yet.</p>
+    <div class="ins-cols">
+        <a v-for="r in data.top_rules" :key="r.id" class="ins-row ins-row--rule" :href="'/rule/detail_rule/' + r.id">
+            <span class="ins-name"><span class="ins-ico ins-ico--logo" :title="look(r.format).title"><img v-if="look(r.format).logo" :src="look(r.format).logo" alt=""><i v-else class="ins-dot" :style="{ background: look(r.format).color }"></i></span><span class="ins-ell">[[ r.title ]]</span></span>
+            <span class="ins-num"><i class="fa-solid fa-thumbs-up"></i> [[ n(r.up) ]]</span>
+        </a>
+    </div>
+        <a class="ins-all" href="/rule/rules_list?sort=vote_up&dir=desc">All rules by votes<i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+<p class="ins-foot"><i class="fa-solid fa-circle-info"></i>Public content only: active rules, public bundles and public git sources. The figures are computed once and kept for [[ cacheText ]], then computed again.</p>
+</template>
+</div>
+{% endblock %}
+
+{% block script %}
+<script type="module">
+    import { mountInsights } from '/static/js/v2/platform/insightsPage.js'
+    mountInsights('#main-container', { csrf: '{{ csrf_token() }}', cacheSeconds: {{ cache_seconds | int }} })
+</script>
+{% endblock %}

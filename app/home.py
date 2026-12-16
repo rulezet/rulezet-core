@@ -1901,7 +1901,29 @@ def admin_settings_chatbot_toggle():
 def platform_insights():
     # Not cached: the page renders the logged-in user (navbar) — only its
     # data endpoint below is, being the same for every visitor.
-    return render_template('platform/stats.html')
+    from app.core.utils.page_cache import seconds
+    from app.features.ui.ui_core import render_ui
+    return render_ui('platform/stats.html', cache_seconds=seconds('cache.insights_seconds', 21600))
+
+
+@home_blueprint.route('/platform/insights_summary')
+def platform_insights_summary():
+    """The v2 Insights page's figures (insights_core.py): public content only, the same for every
+    visitor, kept in the shared cache (setting cache.insights_seconds)."""
+    from app.features.insights.insights_core import insights
+    return jsonify(insights())
+
+
+@home_blueprint.route('/platform/insights_summary/refresh', methods=['POST'])
+@login_required
+def platform_insights_refresh():
+    """Admins: compute the Insights figures again now instead of waiting for the cache to expire."""
+    if not current_user.is_admin():
+        return jsonify({'error': 'Unauthorized'}), 403
+    from app.features.insights.insights_core import refresh
+    data = refresh()
+    log_activity('cache.insights_refresh', 'Refreshed the Insights page figures')
+    return jsonify(data)
 
 
 @home_blueprint.route('/platform/insights_data')

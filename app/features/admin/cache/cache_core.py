@@ -5,7 +5,7 @@ from flask import current_app
 from app.core.utils import cache_versions, page_cache
 
 SETTINGS = ('cache.enabled', 'cache.rule_page_seconds', 'cache.rule_parts_seconds', 'cache.api_seconds',
-            'cache.user_activity_seconds')
+            'cache.user_activity_seconds', 'cache.insights_seconds')
 
 
 def backend():

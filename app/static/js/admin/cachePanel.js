@@ -114,6 +114,7 @@ export default {
                         <tr><td>Rule page, shared parts</td><td class="text-end fw-semibold">[[ duration(status.settings['cache.rule_parts_seconds']) ]]</td></tr>
                         <tr><td>Public API answers</td><td class="text-end fw-semibold">[[ duration(status.settings['cache.api_seconds']) ]]</td></tr>
                         <tr><td>User page, activity data</td><td class="text-end fw-semibold">[[ duration(status.settings['cache.user_activity_seconds']) ]]</td></tr>
+                        <tr><td>Insights page figures</td><td class="text-end fw-semibold">[[ duration(status.settings['cache.insights_seconds']) ]]</td></tr>
                         <tr><td>nginx micro-cache (anonymous)</td><td class="text-end fw-semibold">60 s <span class="text-muted fw-normal">(deploy/nginx)</span></td></tr>
                     </tbody></table>
                     <a href="/admin/configuration?q=cache." class="btn btn-sm btn-outline-primary rounded-pill"><i class="fa-solid fa-sliders me-1"></i>Change the settings</a>
