@@ -96,7 +96,7 @@ def list_tags():
     if not current_user.is_admin() and not current_user.has_permission('rule.tag_any'):
         flash('You need to be admin to access this page.', 'danger')
         return render_template("access_denied.html"), 403
-    return render_template('tags/list.html', tag_manager_view=not current_user.is_admin())
+    return render_ui('tags/list.html', tag_manager_view=not current_user.is_admin())
 
 
 @tags_blueprint.route('/my_tags', methods=['GET'])
@@ -119,6 +119,28 @@ def get_tags():
         "total_pages": pagination.pages,
         "total_tags": pagination.total,
     }, 200
+
+
+@tags_blueprint.route('/facet', methods=['GET'])
+@login_required
+def tags_facet():
+    """v2 tag list: the values of one filter menu with their count."""
+    err = _admin_only()
+    if err: return err
+    items = tags_core.tags_facet(request.args.get('field', ''), request.args)
+    if items is None:
+        return {"status": "error", "message": "Unknown field."}, 400
+    return {"items": items}, 200
+
+
+@tags_blueprint.route('/misp_library', methods=['GET'])
+@login_required
+def misp_library():
+    """v2 "Add from MISP": the taxonomies and galaxies not imported yet, in one list."""
+    err = _admin_only()
+    if err: return err
+    from app.features.tags import misp_library as library
+    return library.browse(request.args), 200
 
 
 @tags_blueprint.route('/get_tags_bundle', methods=['GET'])

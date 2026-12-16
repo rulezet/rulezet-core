@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Rule base › Tags (/tags/admin/list), instead of tags/list.html: the tags, and "Add from MISP" (taxonomies,
+   galaxies and their update in one compact section). For admins and tag managers (rule.tag_any).
+   Scripts: js/v2/rulebase/tagsPage.js, TagList.js, MispLibrary.js. CSS: css/v2/list.css, css/v2/rulebase/rulebase.css. #}
+{% block title %}Tags — Rulezet{% endblock %}
+{% block head %}{% include 'v2/admin/_rulebase_head.html' %}{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-rulebase" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid" :class="tab === 'add' ? 'fa-puzzle-piece' : 'fa-tags'"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">[[ tab === 'add' ? 'Add from MISP' : 'Tags' ]]</h1>
+            <p class="v2-ph-desc">[[ tab === 'add' ? 'Taxonomies (tlp, pap, kill-chain…) and galaxies (threat actors, malware, tools…).' : 'The tags people can put on rules and bundles.' ]]</p></div>
+        <div class="imp-head-actions"><button v-if="tab === 'add'" type="button" class="imp-btn" @click="go('list')"><i class="fa-solid fa-arrow-left"></i>All the tags</button>
+            <template v-else><button type="button" class="imp-btn" @click="go('add')"><i class="fa-solid fa-puzzle-piece"></i>Add from MISP</button>
+            <button type="button" class="imp-btn imp-btn--main" @click="create"><i class="fa-solid fa-plus"></i>New tag</button></template></div>
+    </div>
+</div>
+
+<tag-list v-if="tab === 'list'" :is-admin="isAdmin" :user-id="userId" :reload="reload" @edit="edit"></tag-list>
+<misp-library v-else></misp-library>
+
+<v2-dialog v-if="tag" :title="tag.id ? 'Edit the tag' : 'New tag'" :sub="tag.id ? 'It changes on every rule and bundle that has it.' : 'Anyone can put it on a rule once it is public.'" icon="fa-solid fa-tag" @close="tag = null">
+    <tag-fields v-model:tag="tag"></tag-fields>
+    <label v-if="!tag.id" class="rb-check"><input type="checkbox" :checked="tag.visibility === 'public'" @change="tag.visibility = $event.target.checked ? 'public' : 'private'">Public: everyone can use it</label>
+    <template #actions><button type="button" class="imp-btn" @click="tag = null">Cancel</button><button type="button" class="imp-btn imp-btn--main" :disabled="busy || !(tag.name || '').trim()" @click="save">[[ tag.id ? 'Save' : 'Create the tag' ]]</button></template>
+</v2-dialog>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountTags } from '/static/js/v2/rulebase/tagsPage.js'
+    mountTags('#main-container', { isAdmin: {{ current_user.is_admin() | tojson }}, userId: {{ current_user.id }} })
+</script>
+{% endblock %}

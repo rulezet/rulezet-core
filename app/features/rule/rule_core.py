@@ -2650,9 +2650,9 @@ def parse_facet_filters(args, exclude=()) -> dict:
     return filters
 
 
-def filter_rules(search=None, search_field="all", author=None, sort_by=None, rule_type=None, vulnerabilities: list[str] | None = None, source=None, user_id=None, license=None, tags: list[str] | None = None, exact_match=False, editor_names: list[str] | None = None, bundle_id=None, attacks: list[str] | None = None, status=None, workspace_uuid=None, exclude_workspace_uuid=None, ids: list[int] | None = None, branch: str | None = None, platforms: list[str] | None = None, malware: list[str] | None = None) -> Rule:
-    """Filter the rules with specific field targeting"""
-    query = _active()
+def filter_rules(search=None, search_field="all", author=None, sort_by=None, rule_type=None, vulnerabilities: list[str] | None = None, source=None, user_id=None, license=None, tags: list[str] | None = None, exact_match=False, editor_names: list[str] | None = None, bundle_id=None, attacks: list[str] | None = None, status=None, workspace_uuid=None, exclude_workspace_uuid=None, ids: list[int] | None = None, branch: str | None = None, platforms: list[str] | None = None, malware: list[str] | None = None, deleted: bool = False) -> Rule:
+    """Filter the rules with specific field targeting (deleted=True: the ones in the trash instead)"""
+    query = Rule.query.filter(Rule.is_deleted.is_(True)) if deleted else _active()
 
     # Platform ("Windows") or one of its details ("Windows:Sysmon"), from Rule.platforms "|Windows|Windows:Sysmon|"
     if platforms:
@@ -4379,7 +4379,7 @@ def build_rules_data_table_query(search=None, sort=None,
                          ids=None, has_cve=False, quality_score_min=None, quality_score_max=None,
                          has_ai_analysis=False, has_relations=False, branch=None,
                          has_tags=False, has_license=False, has_attack=False, platforms=None, malware=None,
-                         org_badge=False):
+                         org_badge=False, deleted=False):
     """Unpaginated query behind get_rules_data_table — also used wherever the
     exact RuleList filter set must be applied server-side (e.g. bundle from
     filters), so both always agree on which rules "match"."""
@@ -4405,6 +4405,7 @@ def build_rules_data_table_query(search=None, sort=None,
         ids=ids,
         platforms=platforms,
         malware=malware,
+        deleted=deleted,
     )
 
     if ids:

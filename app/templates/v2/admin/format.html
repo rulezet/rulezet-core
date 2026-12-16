@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Rule base › Formats (/rule/admin/manage_format_rule), instead of admin/format.html: the cards of
+   Explore › Formats with a ⋮ menu each, and the Suricata checks closed under "Maintenance".
+   Script: js/v2/rulebase/formatsPage.js. CSS: css/v2/rule/formats.css, css/v2/rulebase/rulebase.css. #}
+{% block title %}Formats — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/formats.css') }}">
+{% include 'v2/admin/_rulebase_head.html' %}
+{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-formats v2-rulebase" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-layer-group"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Formats</h1><p class="v2-ph-desc">The rule formats of this instance. Move the rules of one to another, or remove it.</p></div>
+        <div class="imp-head-actions"><button type="button" class="imp-btn imp-btn--main" @click="ask('new')"><i class="fa-solid fa-plus"></i>New format</button></div>
+    </div>
+</div>
+
+<div class="vf-toolbar">
+    <div class="vf-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="fmt-search-input" placeholder="Search a format, a category, a maintainer, an extension…" autocomplete="off"></div>
+    <span class="vf-count"><b>{{ formats|length }}</b> formats</span>
+</div>
+<div class="vf-list" id="fmt-grid">
+    {% for f in formats %}{% with manage = f.id is not none, rank = loop.index %}{% include 'v2/rule/_format_card.html' %}{% endwith %}{% endfor %}
+</div>
+<p id="fmt-empty" class="vf-empty d-none">No format matches your search.</p>
+
+<details class="rb-maint" @toggle="$event.target.open && (maintenance = true)">
+    <summary><i class="fa-solid fa-screwdriver-wrench"></i><b>Maintenance</b><span>Checks on the Suricata and Sagan rules, run by hand</span><i class="fa-solid fa-chevron-down"></i></summary>
+    <format-maintenance v-if="maintenance" :deep="{{ deep_validation | tojson }}"></format-maintenance>
+</details>
+
+<v2-dialog v-if="dialog === 'new'" title="New format" sub="A name the rules can carry. Rulezet only checks their syntax if it has a validator for it." icon="fa-solid fa-plus" @close="dialog = ''">
+    <form id="rb-form" class="pp-form" @submit.prevent="create"><label>Name<input v-model="form.name" type="text" placeholder="snort" maxlength="60" required autofocus></label>
+        <label class="rb-check"><input v-model="form.runs" type="checkbox">Its rules can be tested on sample files</label></form>
+    <template #actions><button type="button" class="imp-btn" @click="dialog = ''">Cancel</button><button type="submit" form="rb-form" class="imp-btn imp-btn--main" :disabled="busy || !form.name.trim()">Create the format</button></template>
+</v2-dialog>
+<v2-dialog v-if="dialog === 'move'" :title="'Move the ' + target.title + ' rules'" :sub="num(target.rules) + ' rules change format. Their text does not change.'" icon="fa-solid fa-right-left" @close="dialog = ''">
+    <form id="rb-form" class="pp-form" @submit.prevent="move"><label>To the format<select v-model="form.to" required><option value="" disabled>Choose…</option><option v-for="k in others" :key="k" :value="k">[[ k ]]</option></select></label></form>
+    <template #actions><button type="button" class="imp-btn" @click="dialog = ''">Cancel</button><button type="submit" form="rb-form" class="imp-btn imp-btn--main" :disabled="busy || !form.to">[[ busy ? 'Moving…' : 'Move the rules' ]]</button></template>
+</v2-dialog>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountFormats } from '/static/js/v2/rulebase/formatsPage.js'
+    mountFormats('#main-container', { keys: {{ formats | map(attribute='key') | list | tojson }} })
+</script>
+{% endblock %}

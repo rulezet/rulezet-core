@@ -976,3 +976,7 @@ html[data-bs-theme="dark"] .v2-rules .rl-picked-chip, html[data-bs-theme="dark"]
 .v2-rules .rl-bulk-pop__more, .v2-rules .rl-bulk-pop__all { padding: .35rem .45rem; font-size: .76rem; color: var(--subtle-text-color); }
 .v2-rules .rl-bulk-pop__all { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
 .v2-rules .rl-bulk-pop__f { padding: .1rem .45rem; border-radius: 6px; border: 1px solid var(--border-color); color: var(--text-color); }
+
+/* a list of rules that cannot be opened (prop inert: the trash): the page's actions where the ⋮ would be */
+@media (min-width: 641px) { .v2-rules .rl-rule-card .rl-card-inert-actions { position: absolute; top: .8rem; right: .8rem; } }
+.v2-rules .rl-rule-card .rl-card-inert-actions .btn { width: 28px !important; height: 28px !important; }

@@ -4403,6 +4403,13 @@ def manage_format_rule() -> render_template:
     from app.features.rule.rule_format.deep_validate import is_deep_validation_configured
     suricata_deep_validation_configured = is_deep_validation_configured()
 
+    from app.features.ui.ui_core import current_ui
+    if current_ui() == 'v2':
+        from app.core.db_class.rule import FormatRule
+        ids = {(f.name or '').strip().lower(): f.id for f in FormatRule.query.all()}
+        formats = [{**f, 'id': ids.get(f['key'])} for f in RuleModel.get_formats_overview()]
+        return render_template("v2/admin/format.html", formats=formats, deep_validation=suricata_deep_validation_configured)
+
     form = CreateFormatRuleForm()
 
     if form.validate_on_submit():
@@ -4439,7 +4446,7 @@ def get_rules_formats_pages() -> dict:
     return {"message": "No formats"}, 404
 
 
-@rule_blueprint.route('/delete_format_rule', methods=['GET'])
+@rule_blueprint.route('/delete_format_rule', methods=['GET', 'POST'])
 @login_required
 def delete_format_rule():
     id = request.args.get('id', type=int)
@@ -7398,7 +7405,31 @@ def scope_delete(rule_id, scope_id):
 def trash():
     if not current_user.is_admin():
         return render_template('access_denied.html'), 403
-    return render_template('rule/trash.html')
+    return render_ui('rule/trash.html')
+
+
+@rule_blueprint.route('/trash/data_table', methods=['GET'])
+@login_required
+def trash_data_table():
+    """v2 page: RuleList's feed on the deleted rules (trash_core)."""
+    if not current_user.is_admin():
+        return jsonify({'success': False}), 403
+    from app.features.rule import trash_core
+    return jsonify(trash_core.page(_data_table_filter_kwargs(request.args), request.args, request.args.get('page', 1, type=int),
+                                   request.args.get('per_page', 12, type=int), current_user))
+
+
+@rule_blueprint.route('/trash/facet', methods=['GET'])
+@login_required
+def trash_facet():
+    """v2 page: the values of one filter menu (fmt, src, when, by, batch) with their count."""
+    if not current_user.is_admin():
+        return jsonify({'success': False}), 403
+    from app.features.rule import trash_core
+    items = trash_core.facet(request.args.get('field', ''), _data_table_filter_kwargs(request.args), request.args)
+    if items is None:
+        return jsonify({'message': 'Unknown field'}), 400
+    return jsonify({'items': items})
 
 
 @rule_blueprint.route('/get_trash_rules', methods=['GET'])
@@ -7462,7 +7493,7 @@ def get_trash_rules():
 def restore_rule_route(rule_id):
     if not current_user.is_admin():
         return jsonify({'success': False}), 403
-    rule = RuleModel.get_rule(rule_id)
+    rule = RuleModel.get_rule(rule_id, include_deleted=True)
     result = RuleModel.restore_rule(rule_id)
 
     if result is True:
@@ -7539,9 +7570,25 @@ def _create_trash_job(job_type: str, label: str, payload: dict):
 
 def _trash_selection(data, all_flag):
     """What a bulk trash action targets: (ids, all, batch_uuid, error).
-    Exactly one explicit choice is required — a list of ids, a batch uuid,
-    or `<all_flag>: true` — so an empty or unreadable body never means
-    "the whole trash"."""
+    Exactly one explicit choice is required — a list of ids, a batch uuid, a
+    filter, or `<all_flag>: true` — so an empty or unreadable body never means
+    "the whole trash". A filter comes as {matching: "<query string of the list>",
+    expected: <the number of rules shown>}: if it now matches another number,
+    nothing is done — what was confirmed is not what would be touched."""
+    if 'matching' in data:
+        matching, expected = data.get('matching'), data.get('expected')
+        if not isinstance(matching, str) or not isinstance(expected, int) or isinstance(expected, bool):
+            return [], False, None, 'matching (a query string) and expected (a number) are required'
+        from urllib.parse import parse_qsl
+        from werkzeug.datastructures import MultiDict
+        from app.features.rule import trash_core
+        args = MultiDict(parse_qsl(matching))
+        ids = trash_core.ids(_data_table_filter_kwargs(args), args)
+        if not ids:
+            return [], False, None, 'No rule of the trash matches these filters.'
+        if len(ids) != expected:
+            return [], False, None, f'The trash changed: {len(ids)} rules match now, not {expected}. Check the list and try again.'
+        return ids, False, None, None
     raw_ids = data.get('ids')
     if raw_ids:
         ids = [as_db_id(i) for i in raw_ids] if isinstance(raw_ids, list) else [None]
@@ -7613,12 +7660,13 @@ def restore_batch(batch_uuid):
 def permanent_delete_rule(rule_id):
     if not current_user.is_admin():
         return jsonify({'success': False}), 403
-    rule = RuleModel.get_rule(rule_id)
+    rule = RuleModel.get_rule(rule_id, include_deleted=True)
+    title, uuid = (rule.title, rule.uuid) if rule else (rule_id, None)     # read before the row goes
     ok   = RuleModel.permanent_delete_rule(rule_id)
     if ok:
         log_activity('rule.permanent_delete',
-                     f"Permanently deleted rule '{rule.title if rule else rule_id}' (id={rule_id})",
-                     target_type='rule', target_id=rule_id, target_uuid=rule.uuid if rule else None)
+                     f"Permanently deleted rule '{title}' (id={rule_id})",
+                     target_type='rule', target_id=rule_id, target_uuid=uuid)
     return jsonify({'success': ok}), 200 if ok else 404
 
 

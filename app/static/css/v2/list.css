@@ -107,3 +107,13 @@ html[data-bs-theme="dark"] :is(.v2-pill.is-wait) { --c: #fbbf24; } html[data-bs-
 .v2-seg { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--border-color); border-radius: 10px; }
 .v2-seg button { height: 30px; padding: 0 .8rem; border: 0; border-radius: 7px; background: none; color: var(--subtle-text-color); font-size: .8rem; font-weight: 600; }
 .v2-seg button.is-on { color: var(--v2-link); background: color-mix(in srgb, var(--v2-link) 10%, transparent); }
+
+/* a background job on one line (js/v2/components/JobLine.js) */
+.v2-job { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; padding: .7rem 1rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg-color); font-size: .85rem; color: var(--subtle-text-color); }
+.v2-job > i { color: var(--v2-link); }
+.v2-job b { font-weight: 600; color: var(--text-color); }
+.v2-job-bar { flex: 1 1 120px; height: 5px; border-radius: 3px; background: var(--light-bg-color); overflow: hidden; }
+.v2-job-bar span { display: block; height: 100%; border-radius: 3px; background: #1d4ed8; transition: width .3s; }
+.v2-job a { font-weight: 600; color: var(--v2-link); text-decoration: none; }
+.v2-job.is-done > i { color: #15803d; } .v2-job.is-done .v2-job-bar span { background: #15803d; }
+.v2-job:is(.is-failed, .is-cancelled) > i { color: #dc2626; } .v2-job:is(.is-failed, .is-cancelled) .v2-job-bar span { background: #dc2626; }

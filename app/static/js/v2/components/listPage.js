@@ -8,6 +8,7 @@
  *       url: '/report/admin/data',
  *       filters: [{ key: 'status', label: 'Status', facet: '/report/admin/facet', initial: 'pending' },   // counts asked to the server
  *                 { key: 'kind', label: 'Kind', options: [{ value, label }] }],                           // or a fixed list
+ *                 { key: 'src', label: 'Source', facet: '…', search: true },                              // many values: a search box (?term=)
  *                 { key: 'view', facet: '…', quick: true, options: [{ value, label }] }],                // as buttons, one click
  *       sorts: [{ value: 'created_at:desc', label: 'Newest' }, …],       // first = default; none = no sort menu
  *       searchParam: 'search', perPage: 20, extra: () => ({ … }),        // more parameters, not in the address
@@ -91,8 +92,9 @@ export function useList({ url, filters = [], sorts = [], searchParam = 'search',
     const again = () => { list.page = 1; return list.load() }
     list.menus = menus.map(x => ({
         key: x.key, label: x.label, options: x.options || null,
-        load: x.facet ? async () => {
-            const r = await fetch(x.facet + '?' + params({ field: x.key }))
+        search: !!x.search,
+        load: x.facet ? async (term = '') => {
+            const r = await fetch(x.facet + '?' + params({ field: x.key, ...(x.search && term ? { term } : {}) }))
             const items = r.ok ? (await r.json()).items : []
             for (const i of items) labels[x.key + ':' + i.value] = i.label
             return { has_more: false, items }
@@ -145,7 +147,7 @@ export const V2ListBar = {
             <template v-for="k in list.quick" :key="k.key"><button v-for="o in k.options" :key="o.value" type="button" class="v2-quick" :class="{ 'is-on': list.f[k.key] === o.value }" :aria-pressed="list.f[k.key] === o.value"
                 @click="list.setFilter(k.key, list.f[k.key] === o.value ? '' : o.value)">{{ o.label }}<b v-if="o.count !== null">{{ num(o.count) }}</b></button></template><span v-if="list.quick.length" class="v2-quick-sep"></span>
             <filter-menu v-for="(m, i) in list.menus" :key="m.key" :label="m.label" :model-value="list.f[m.key]" @update:model-value="v => list.setFilter(m.key, v)"
-                :options="m.options" :load="m.load" no-search skeleton :align="i === 0 ? 'start' : 'end'"></filter-menu>
+                :options="m.options" :load="m.load" :no-search="!m.search" :placeholder="m.search ? 'Search…' : ''" skeleton :align="i === 0 ? 'start' : 'end'"></filter-menu>
             <filter-menu v-if="list.sorts.length" :label="'Sort: ' + list.sortLabel" title="Sort by" :model-value="list.sort" @update:model-value="v => v && list.setSort(v)" :options="list.sorts"></filter-menu>
         </div>
         <div v-if="list.chips.length" class="lt-chips grl-chips v2-chips">
@@ -188,7 +190,7 @@ export const V2Rows = {
             <td v-for="c in columns" :key="c.key" :class="c.cls"><slot :name="'cell-' + c.key" :item="item"></slot></td>
             <td v-if="$slots.actions" class="is-actions"><div class="v2-cell-actions"><slot name="actions" :item="item"></slot></div></td>
             <td v-if="opens" class="is-fold"><button type="button" :aria-expanded="open === id(item)" aria-label="Details" @click="$emit('open', item)"><i class="fa-solid fa-chevron-down"></i></button></td></tr>
-        <tr v-if="opens && open === id(item)" class="is-under"><td :colspan="span($slots)"><div class="v2-under"><slot name="expand" :item="item"></slot></div></td></tr></template></tbody>
+        <tr v-if="open !== null && open === id(item)" class="is-under"><td :colspan="span($slots)"><div class="v2-under"><slot name="expand" :item="item"></slot></div></td></tr></template></tbody>
 </table></div>
 
 <div v-else class="v2-cards">
@@ -198,7 +200,7 @@ export const V2Rows = {
             <button v-if="opens" type="button" class="v2-fold" :aria-expanded="open === id(item)" aria-label="Details" @click="$emit('open', item)"><i class="fa-solid fa-chevron-down"></i></button></div>
         <dl class="v2-card-facts"><div v-for="c in others" :key="c.key"><dt>{{ c.label }}</dt><dd><slot :name="'cell-' + c.key" :item="item"></slot></dd></div></dl>
         <div v-if="$slots.actions" class="v2-cell-actions"><slot name="actions" :item="item"></slot></div>
-        <div v-if="opens && open === id(item)" class="v2-under"><slot name="expand" :item="item"></slot></div>
+        <div v-if="open !== null && open === id(item)" class="v2-under"><slot name="expand" :item="item"></slot></div>
     </article>
 </div>`,
 }

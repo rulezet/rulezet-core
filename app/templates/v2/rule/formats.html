@@ -30,43 +30,7 @@
 </div>
 
 <div class="vf-list" id="fmt-grid" data-tour="formats-grid">
-    {% for f in formats %}
-    <article class="vf-card fmt-col" id="{{ f.key|replace(' ', '-') }}"
-             data-search="{{ (f.key ~ ' ' ~ f.title ~ ' ' ~ f.category ~ ' ' ~ (f.maintainer or '') ~ ' ' ~ f.extensions|join(' '))|lower }}">
-        <div class="vf-rail">
-            <div class="vf-logo">
-                {% if f.logo %}<img src="{{ url_for('static', filename='images/formats/' ~ f.logo) }}" alt="" loading="lazy">
-                {% else %}<i class="{{ f.icon_style or 'fa-solid' }} {{ f.icon }}"></i>{% endif %}
-            </div>
-            <a class="vf-num" href="/rule/rules_list?rule_type={{ f.key|urlencode }}" title="See the {{ f.title }} rules">
-                <b>{{ "{:,}".format(f.rule_count) }}</b><span>rule{{ '' if f.rule_count == 1 else 's' }}</span>
-            </a>
-            {% if f.key != 'no format' %}<span class="vf-rank{% if loop.index <= 3 %} vf-rank--top{% endif %}" title="#{{ loop.index }} by number of rules">#{{ loop.index }}</span>{% endif %}
-        </div>
-        <div class="vf-body">
-            <div class="vf-head">
-                <h2 class="vf-title"><a href="/rule/rules_list?rule_type={{ f.key|urlencode }}">{{ f.title }}</a></h2>
-                <div class="vf-meta">
-                    <span class="vf-key">{{ f.key }}</span>
-                    <span>{{ f.category }}</span>
-                    {% if f.maintainer %}<span class="vf-sep">|</span><span>{{ f.maintainer }}</span>{% endif %}
-                    {% if f.can_be_execute %}<span class="vf-test" title="Rules of this format can be tested on sample files on Rulezet"><i class="fa-solid fa-flask"></i> Testable</span>{% endif %}
-                </div>
-            </div>
-            <p class="vf-desc">{{ f.description }}</p>
-            <div class="vf-foot">
-                {% if f.extensions %}
-                <div class="vf-block"><span class="vf-label">Files</span>{% for ext in f.extensions %}<code>{{ ext }}</code>{% endfor %}</div>
-                {% endif %}
-                <div class="vf-links">
-                    <a href="/rule/rules_list?rule_type={{ f.key|urlencode }}" class="vf-btn vf-btn--primary"><i class="fa-solid fa-list"></i> Rules</a>
-                    {% if f.official_url %}<a href="{{ f.official_url }}" target="_blank" rel="noopener noreferrer" class="vf-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> Official site</a>{% endif %}
-                    {% if f.docs_url %}<a href="{{ f.docs_url }}" target="_blank" rel="noopener noreferrer" class="vf-btn"><i class="fa-solid fa-book"></i> Docs</a>{% endif %}
-                </div>
-            </div>
-        </div>
-    </article>
-    {% endfor %}
+    {% for f in formats %}{% with rank = loop.index %}{% include 'v2/rule/_format_card.html' %}{% endwith %}{% endfor %}
 </div>
 <p id="fmt-empty" class="vf-empty d-none">No format matches your search.</p>
 </div>

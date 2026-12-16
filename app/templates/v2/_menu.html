@@ -95,7 +95,7 @@
 
     {# Admin: grouped pages share one entry and show the group's tabs (v2/admin/_groups.html) #}
     {% if authed and (admin or current_user.has_permission('rule.tag_any') or current_user.has_permission('ai.manage')) %}
-    {% set in_rulebase = p == '/rule/admin/manage_format_rule' or p.startswith('/tags/admin/list') or p.startswith('/attack/admin') or p == '/rule/trash' %}
+    {% set in_rulebase = p == '/rule/admin/manage_format_rule' or p.startswith('/tags/admin/list') or p == '/rule/trash' %}
     {% call menu('Admin', '/admin' in p or p == '/rule/trash' or p == '/requests' and admin or p.startswith('/connector') or p.startswith('/velociraptor') or p.startswith('/misp/list'), admin) %}
         <div class="v2m-col">
             {% if admin %}
@@ -104,7 +104,7 @@
             {{ parent('/report/admin', 'shield-halved', 'Moderation', 'Reports, ownership requests, messages, media', p.startswith('/report/admin') or p == '/requests' or p.startswith('/admin/messages') or p.startswith('/admin/media'), gd.kids['Moderation']) }}
             {% endif %}
             {% if admin or current_user.has_permission('rule.tag_any') %}
-            {{ parent('/rule/admin/manage_format_rule' if admin else '/tags/admin/list', 'database', 'Rule base', 'Formats, tags, ATT&CK, trash' if admin else 'Tags', in_rulebase, gd.kids['Rule base']) }}
+            {{ parent('/rule/admin/manage_format_rule' if admin else '/tags/admin/list', 'database', 'Rule base', 'Formats, tags, trash' if admin else 'Tags', in_rulebase, gd.kids['Rule base']) }}
             {% endif %}
         </div>
         <div class="v2m-col">

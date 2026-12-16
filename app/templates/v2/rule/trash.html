@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Rule base › Trash (/rule/trash), instead of rule/trash.html: the shared rules list (RuleList, manage
+   mode) on the deleted rules, with the filters of the trash beside its own search. Restore or delete: the ticked rules,
+   every rule matching the filters ("Select all"), or the whole trash. features/rule/trash_core.py.
+   Script: js/v2/rulebase/trashPage.js. CSS: the rules list's + css/v2/rulebase/rulebase.css. #}
+{% block title %}Trash — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+{% include 'v2/admin/_rulebase_head.html' %}
+{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-rules v2-rulebase rb-trash" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-trash-can-arrow-up"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Trash</h1><p class="v2-ph-desc">Deleted rules, hidden from everyone. Restore them, or delete them for good.</p></div>
+        <div class="imp-head-actions"><button type="button" class="imp-btn" :disabled="busy || !whole" @click="act('restore', 'everything')"><i class="fa-solid fa-rotate-left"></i>Restore everything</button>
+            <button type="button" class="imp-btn pp-del" :disabled="busy || !whole" @click="act('purge', 'everything')"><i class="fa-solid fa-fire"></i>Empty the trash</button></div>
+    </div>
+</div>
+
+<job-line v-for="j in jobs" :key="j" :uuid="j" class="rb-job" @done="refresh" @failed="refresh"></job-line>
+
+<div v-if="chips.length" class="lt-chips grl-chips v2-chips rb-chips"><span v-for="c in chips" :key="c.key" class="lt-chip"><span class="lt-chip-key">[[ c.label ]]:</span>[[ c.text ]]<button type="button" :aria-label="'Remove ' + c.label" @click="setFilter(c.key, '')"><i class="fas fa-xmark"></i></button></span>
+    <button type="button" class="lt-chips-clear" @click="clearFilters"><i class="fas fa-xmark me-1"></i>Clear filters</button></div>
+
+<rule-list ref="list" mode="manage" default-view="table" :fetch-url="feed" :show-filters="false" :show-export="false" :show-alert-button="false" :show-related-count="false"
+    :row-note="{ key: 'deleted_note', title: 'Deleted', icon: 'fa-solid fa-trash-can' }" :hidden-columns="['votes', 'quality']" :default-hidden-columns="['description', 'editor', 'created', 'cves', 'attacks', 'tags', 'platforms', 'malware']"
+    :bulk-actions="BULK" :extra-row-actions="ROW" inert :card-chips-max="999" :table-chips-max="6" :markdown-descriptions="true" :csrf-token="csrf" @bulk-action="onBulk" @row-action="onRow">
+    <template #filters><div class="lt-menus rb-menus"><filter-menu v-for="m in menus" :key="m.key" :label="m.label" :model-value="f[m.key]" @update:model-value="v => setFilter(m.key, v)" :load="m.load" :no-search="!m.search" skeleton align="end"></filter-menu></div></template>
+</rule-list>
+
+<v2-dialog v-if="conflict" title="The same rule is already here" sub="An active rule has exactly the same content. Keep one of the two: the other is deleted for good." icon="fa-solid fa-code-compare" @close="conflict = null">
+    <div class="rb-two"><button type="button" :disabled="busy" @click="resolve('keep_active')"><small>On Rulezet</small><b>[[ conflict.active_title ]]</b><span>Created [[ conflict.active_created ]]</span><em>Keep this one</em></button>
+        <button type="button" :disabled="busy" @click="resolve('keep_trash')"><small>In the trash</small><b>[[ conflict.trash_title ]]</b><span>Comes back with its own history</span><em>Keep this one</em></button></div>
+    <template #actions><button type="button" class="imp-btn" @click="conflict = null">Leave both as they are</button></template>
+</v2-dialog>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountTrash } from '/static/js/v2/rulebase/trashPage.js'
+    mountTrash('#main-container', { csrf: '{{ csrf_token() }}' })
+</script>
+{% endblock %}

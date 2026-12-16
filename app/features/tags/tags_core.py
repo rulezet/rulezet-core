@@ -102,24 +102,47 @@ def _inject_usage_counts(tags):
     return tags
 
 
+def _filter_tags(query, args, skip=''):
+    """The filters of the admin tag list. `skip`: leave one out (a menu counts its own values)."""
+    get = lambda k: '' if k == skip or args.get(k) in (None, 'all') else args.get(k)
+    if get('search'):
+        query = query.filter(Tag.name.ilike(f"%{get('search')}%"))
+    if get('source'):
+        query = query.filter(Tag.source == get('source'))
+    if get('visibility'):
+        query = query.filter(Tag.visibility == get('visibility'))
+    if get('is_active'):
+        query = query.filter(Tag.is_active.is_(get('is_active') == 'active'))
+    if get('namespace'):
+        query = query.filter(Tag.namespace == get('namespace'))
+    return query
+
+
+def tags_facet(field, args):
+    """[{value, label, count}] of one filter menu of the v2 tag list, or None."""
+    cols = {'source': Tag.source, 'visibility': Tag.visibility, 'is_active': Tag.is_active, 'namespace': Tag.namespace}
+    if field not in cols:
+        return None
+    count = db.func.count(Tag.id)
+    q = _filter_tags(db.session.query(cols[field], count), args, skip=field).group_by(cols[field]).order_by(count.desc())
+    if field == 'namespace':
+        term = (args.get('term') or '').strip()[:100]
+        q = q.filter(Tag.namespace != '')
+        if term:
+            q = q.filter(Tag.namespace.ilike(f'%{_like_literal(term)}%', escape='\\'))
+        q = q.limit(60)
+    rows = q.all()
+    if field == 'is_active':
+        return [{'value': 'active' if v else 'inactive', 'label': 'Active' if v else 'Inactive', 'count': n} for v, n in rows]
+    return [{'value': v, 'label': v.capitalize() if field == 'visibility' else v, 'count': n} for v, n in rows if v]
+
+
 def get_tags(args):
     """Admin tag listing with full filter support."""
     # Tag.to_json() reads self.user.first_name — without eager loading that's
     # one extra lazy-loaded query PER TAG (up to 500/page here). joinedload
     # folds it into the single main query instead.
-    query = Tag.query.options(joinedload(Tag.user))
-
-    if args.get('search'):
-        query = query.filter(Tag.name.ilike(f"%{args['search']}%"))
-
-    if args.get('source') and args['source'] != 'all':
-        query = query.filter_by(source=args['source'])
-
-    if args.get('visibility') and args['visibility'] != 'all':
-        query = query.filter_by(visibility=args['visibility'])
-
-    if args.get('is_active') and args['is_active'] != 'all':
-        query = query.filter_by(is_active=args['is_active'] == 'active')
+    query = _filter_tags(Tag.query.options(joinedload(Tag.user)), args)
 
     # rule_count/bundle_count are annotated after pagination (see
     # _inject_usage_counts below) via two grouped COUNT queries scoped to the

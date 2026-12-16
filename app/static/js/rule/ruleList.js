@@ -41,7 +41,7 @@
  *   delete(rule)
  *   vote({ ruleId, type })           — voted; local state updated automatically
  *   favorite({ ruleId, isFavorited}) — toggled; local state updated automatically
- *   bulk-action({ action, ids, count })
+ *   bulk-action({ action, ids, count, query })   — ids 'ALL' = every rule matching `query` (the filters as a query string)
  *   send(ids)
  *
  * Exposed:
@@ -218,6 +218,12 @@ export default {
         // detail_rule_linked_rules.html) since this component has no
         // notion of rule-to-rule relations itself.
         relationLabels:     { type: Object,             default: () => ({}) },
+        // Opt-in: one more fact on every row, read from the feed — { key: 'deleted_note', title: 'Deleted', icon: 'fa-solid fa-trash' }
+        // (the trash: when and by whom). A badge on the cards, a column in the table.
+        rowNote:            { type: Object,             default: null },
+        // rules that cannot be opened (the trash: they are deleted): no link to their page, no ⋮ menu, no chevron; a click
+        // on a row opens its content under it, and the page's own actions (extraRowActions) are the only buttons
+        inert:              { type: Boolean,            default: false },
         // Shows a "N linked" badge (card view: top-right badge row; table
         // view: its own column) on any row whose rule.linked_rules_count is
         // > 0 — that field is always present on every /rule/data_table row
@@ -387,6 +393,8 @@ export default {
             </div>
 
             <div class="rl-toolbar-right">
+                <!-- the page's own filters (slot "filters"), on the count's line as on the other v2 lists -->
+                <slot name="filters"></slot>
                 <!-- Sort dropdown (card mode) -->
                 <select data-tour="rl-sort" v-if="viewMode === 'card'" v-model="cardSort" class="rl-sort-select"
                         @change="onCardSortChange" aria-label="Sort rules">
@@ -811,6 +819,7 @@ export default {
                           style="background:rgba(13,110,253,.12); color:#0d6efd; border:1px solid rgba(13,110,253,.25);">
                         <i class="fa-solid fa-diagram-project me-1"></i>{{ relationLabels[rule.id] }}
                     </span>
+                    <span v-if="rowNote && rule[rowNote.key]" class="rl-row-note" :title="rowNote.title"><i :class="rowNote.icon"></i>{{ rule[rowNote.key] }}</span>
                     <a v-if="linkedShown && rule.linked_rules_count > 0"
                        :href="'/rule/detail_rule/' + rule.id + '/linked_rules'" @click.stop
                        class="badge rounded-pill shadow-sm pt-1 text-decoration-none"
@@ -850,7 +859,7 @@ export default {
                     <!-- Title + editor + date -->
                     <div data-tour="rl-card-title" class="mb-3 pe-5">
                         <h5 class="fw-bold mb-1">
-                            <a :href="ruleHref(rule)"
+                            <a :href="inert ? null : ruleHref(rule)"
                                class="fw-bold h5 border-start border-primary border-4 ps-3 custom-rule-link text-decoration-none d-block"
                                v-html="highlight(rule.title)">
                             </a>
@@ -955,7 +964,7 @@ export default {
                             <button type="button" class="rl-card-preview__toggle" title="Show only the first lines again" @click="toggleExpand(rule)">
                                 <i class="fa-solid fa-chevron-up me-1"></i>Hide the rule
                             </button>
-                            <a :href="ruleHref(rule)" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold"
+                            <a v-if="!inert" :href="ruleHref(rule)" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold"
                                title="Open the page of this rule: its content, history, comments, quality, tests">
                                 <i class="fas fa-eye me-1"></i>View details<i class="fas fa-arrow-right ms-1"></i>
                             </a>
@@ -1184,8 +1193,13 @@ export default {
                                 <i class="fa-star" :class="rule.is_favorited ? 'fas text-warning' : 'far'"></i>
                             </button>
 
+                            <!-- inert: the page's own actions as buttons, no ⋮ -->
+                            <div v-if="inert" class="d-flex gap-2 rl-card-inert-actions">
+                                <button v-for="act in extraRowActions" :key="act.key" type="button" class="btn btn-sm rounded-circle shadow-sm p-0 d-flex align-items-center justify-content-center home-btn rl-extra-action"
+                                        style="width:32px;height:32px;border:1px solid #eee;" :title="act.label" @click="$emit('row-action', { action: act.key, rule })"><i :class="act.icon"></i></button>
+                            </div>
                             <!-- More dropdown -->
-                            <div data-tour="rl-card-more" class="dropup">
+                            <div v-else data-tour="rl-card-more" class="dropup">
                                 <button class="btn btn-sm rounded-circle shadow-sm p-0 d-flex align-items-center justify-content-center home-btn"
                                         style="width:32px;height:32px;border:1px solid #eee;"
                                         data-bs-toggle="dropdown" aria-expanded="false">
@@ -1283,6 +1297,7 @@ export default {
                             </div>
                         </th>
                         <th v-if="showTestResults" class="dt-th" style="width:150px;">Result</th>
+                        <th v-if="rowNote" class="dt-th" style="width:170px;">{{ rowNote.title }}</th>
                         <th v-if="showRelationType" class="dt-th" style="width:170px;">Relation</th>
                         <th v-if="linkedShown" class="dt-th" style="width:90px;">Linked</th>
                         <th v-if="showValidationRisk" class="dt-th" style="width:130px;">Risk</th>
@@ -1346,7 +1361,9 @@ export default {
                             }"
                             :draggable="draggable"
                             @dragstart="draggable && $emit('rule-drag-start', rule)"
-                            @dragend="draggable && $emit('rule-drag-end', rule)">
+                            @dragend="draggable && $emit('rule-drag-end', rule)"
+                            @click="inert && !$event.target.closest('a[href], button, input, label') && toggleExpand(rule)"
+                            :style="inert ? 'cursor:pointer' : null">
 
                             <td v-if="draggable" class="dt-td dt-td--drag">
                                 <span class="drag-handle" title="Drag to workspace">
@@ -1384,7 +1401,7 @@ export default {
                             </td>
 
                             <td class="dt-td" style="min-width:190px;max-width:260px;word-break:break-word;">
-                                <a :href="ruleHref(rule)" class="dt-rule-title"
+                                <a :href="inert ? null : ruleHref(rule)" class="dt-rule-title"
                                    v-html="highlight(rule.title)">
                                 </a>
                             </td>
@@ -1406,6 +1423,7 @@ export default {
                                 </div>
                             </td>
 
+                            <td v-if="rowNote" class="dt-td rl-row-note-cell">{{ rule[rowNote.key] || '—' }}</td>
                             <td v-if="showRelationType" class="dt-td">
                                 <span v-if="relationLabels[rule.id]" class="badge rounded-pill"
                                       style="background:rgba(13,110,253,.12); color:#0d6efd; border:1px solid rgba(13,110,253,.25); font-size:.68rem;">
@@ -1639,7 +1657,7 @@ export default {
                                     </button>
 
                                     <!-- Dropdown secondaire -->
-                                    <div class="rl-action-dropdown" @click.stop>
+                                    <div v-if="!inert" class="rl-action-dropdown" @click.stop>
                                         <button class="dt-action-btn rl-action-dropdown-toggle" title="More actions">
                                             <i class="fas fa-ellipsis-v" style="font-size:.7rem;"></i>
                                         </button>
@@ -1686,7 +1704,7 @@ export default {
                                     </div>
 
                                     <!-- Expand : toujours en dernier -->
-                                    <button class="dt-action-btn dt-action-btn--expand"
+                                    <button v-if="!inert" class="dt-action-btn dt-action-btn--expand"
                                             :class="{ 'is-expanded': expandedIds.has(rule.id) }"
                                             :title="expandedIds.has(rule.id) ? 'Hide the content' : 'Show the content of the rule'" @click="toggleExpand(rule)">
                                         <i class="fas fa-chevron-down dt-expand-chevron"
@@ -1705,7 +1723,7 @@ export default {
                                     <!-- the way to the rule's own page, impossible to miss -->
                                     <div class="rl-expand-head">
                                         <span class="rl-expand-head__title text-truncate">{{ rule.title }}</span>
-                                        <a :href="ruleHref(rule)" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-shrink-0"
+                                        <a v-if="!inert" :href="ruleHref(rule)" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-shrink-0"
                                            title="Open the page of this rule: its content, history, comments, quality, tests">
                                             <i class="fas fa-eye me-1"></i>View details<i class="fas fa-arrow-right ms-1"></i>
                                         </a>
@@ -3185,7 +3203,8 @@ export default {
             } else if (action === 'bundle' || action === 'export') {
                 _openExportModal(action === 'bundle' ? 'bundle' : 'main')
             } else {
-                emit('bulk-action', { action, ids, count })
+                // query: the list's own filters, to apply "every rule matching" on the server
+                emit('bulk-action', { action, ids, count, query: buildFilterParams().toString() })
                 clearSelection()
             }
         }
@@ -3226,6 +3245,7 @@ export default {
             if (props.showStatus) n++
             if (props.showTestResults) n++
             if (props.showRelationType) n++
+            if (props.rowNote) n++
             if (linkedShown.value) n++
             for (const col of TOGGLEABLE_COLS) if (colVisible[col.key]) n++
             return n

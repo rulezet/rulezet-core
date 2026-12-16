@@ -1,0 +1,92 @@
+/* Rulezet v2 — Rule base: formats, tags, trash (js/v2/rulebase/). The shared list: css/v2/list.css; windows: dialog.css. */
+.rb-job { margin-bottom: .9rem; }
+.rb-check { display: flex !important; align-items: center; gap: .55rem; margin-top: .9rem; font: 400 .88rem var(--bs-body-font-family, sans-serif); }
+.rb-check input { width: 17px; height: 17px; margin: 0; accent-color: #1d4ed8; }
+.rb-line { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.rb-line label { margin: 0; font: 400 .86rem var(--bs-body-font-family, sans-serif); }
+.rb-line input { height: 38px; padding: 0 .75rem; border: 1px solid var(--border-color); border-radius: 9px; background: var(--card-bg-color); color: var(--text-color); font-size: .87rem; }
+.rb-line input[type="number"] { width: 100px; } .rb-line input[type="text"] { flex: 1; min-width: 160px; }
+.pp-form select { display: block; width: 100%; height: 40px; margin-top: .35rem; padding: 0 .75rem; border: 1px solid var(--border-color); border-radius: 9px; background: var(--card-bg-color); color: var(--text-color); font-size: .88rem; }
+
+/* ── formats ── */
+.v2-rulebase .vf-card { position: relative; }
+.vf-manage { position: absolute; top: .8rem; right: .8rem; }
+.v2-rulebase .vf-head { padding-right: 2.4rem; }
+.rb-maint { margin-top: 2rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); }
+:is(.rb-maint, .rb-tool) > summary { display: flex; align-items: center; gap: .75rem; padding: .85rem 1.1rem; cursor: pointer; list-style: none; }
+:is(.rb-maint, .rb-tool) > summary::-webkit-details-marker { display: none; }
+:is(.rb-maint, .rb-tool) > summary > i:first-child { color: var(--v2-link); }
+:is(.rb-maint, .rb-tool) > summary > .fa-chevron-down { margin-left: auto; font-size: .7rem; color: var(--subtle-text-color); transition: transform .15s; }
+:is(.rb-maint, .rb-tool)[open] > summary > .fa-chevron-down { transform: rotate(180deg); }
+:is(.rb-maint, .rb-tool) > summary span { font-size: .84rem; color: var(--subtle-text-color); }
+.rb-tool { border-top: 1px solid var(--border-color); }
+.rb-tool > summary { padding-left: 2.8rem; }
+.rb-tool > summary b { font-weight: 600; font-size: .9rem; }
+.rb-tool > div { padding: 0 1.2rem 1.3rem 2.8rem; }
+.rb-tool .pp-note { margin: 0 0 .8rem; max-width: 70ch; }
+.rb-result { margin-top: .9rem; font-size: .88rem; }
+.rb-result p { display: flex; align-items: center; gap: .5rem; min-height: 34px; margin: 0; }
+.rb-result b { min-width: 34px; font: 700 .95rem 'Space Mono', ui-monospace, monospace; }
+.rb-result ul { margin: .5rem 0 0; padding-left: 1.1rem; font-size: .82rem; color: var(--subtle-text-color); }
+.rb-sids { max-height: 420px; margin: .9rem 0; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 10px; }
+.rb-sids details + details { border-top: 1px solid var(--border-color); }
+.rb-sids summary { padding: .5rem .9rem; font-size: .85rem; cursor: pointer; } .rb-sids summary code { margin-right: .6rem; color: var(--text-color); font-weight: 700; }
+.rb-sids label { display: flex; align-items: center; gap: .6rem; margin: 0; padding: .3rem .9rem .3rem 1.6rem; font: 400 .83rem var(--bs-body-font-family, sans-serif); }
+.rb-sids label a { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--v2-link); text-decoration: none; } .rb-sids small { color: var(--subtle-text-color); white-space: nowrap; }
+
+/* ── tags ── */
+.rb-tag { min-width: 0; flex: 1; } .v2-table .rb-tag { min-width: 260px; }
+.rb-tag .tag-split { max-width: 100%; box-shadow: none !important; }
+.rb-tag .tag-right { white-space: normal; overflow-wrap: anywhere; }
+.rb-tag > small { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; margin-top: .25rem; font-size: .78rem; color: var(--subtle-text-color); }
+.rb-src { display: inline-flex; align-items: center; gap: .4rem; font-size: .84rem; white-space: nowrap; } .rb-src i { color: var(--c); font-size: .78rem; }
+.rb-nslink { display: block; max-width: 170px; padding: 0; border: 0; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; color: var(--v2-link); text-align: left; }
+.rb-nslink:hover, .rb-used:hover { text-decoration: underline; }
+.rb-used { display: block; white-space: nowrap; font-size: .83rem; color: var(--v2-link); text-decoration: none; }
+.rb-ns { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin: 0 0 .8rem .2rem; font-size: .85rem; color: var(--subtle-text-color); }
+.rb-ns b { color: var(--text-color); } .rb-ns i { color: var(--v2-link); }
+.rb-ns button { margin-left: auto; padding: 0; border: 0; background: none; font-weight: 600; color: #dc2626; }
+.rb-detail > p:first-child { max-width: 85ch; margin: 0 0 .9rem; font-size: .9rem; line-height: 1.6; }
+.rb-detail code { color: var(--text-color); overflow-wrap: anywhere; } .rb-detail .v2-cell-actions { margin-top: .9rem; }
+.rb-misp { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .9rem; }
+.rb-misp p { flex: 1 1 260px; margin: 0; font-size: .88rem; color: var(--subtle-text-color); }
+.rb-set { display: block; font: 700 .92rem 'Space Mono', ui-monospace, monospace; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.rb-set-desc { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: .8rem; color: var(--subtle-text-color); }
+.rb-entries ul { max-height: 380px; margin: .8rem 0 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg-color); }
+.rb-entries li + li { border-top: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent); }
+.rb-entries label { display: flex; align-items: center; gap: .7rem; margin: 0; padding: .45rem .9rem; cursor: pointer; font: 400 .85rem var(--bs-body-font-family, sans-serif); }
+.rb-entries label b { flex: none; max-width: 45%; font-weight: 600; overflow-wrap: anywhere; } .rb-entries label small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--subtle-text-color); }
+
+/* ── trash ── */
+.rb-menus { margin: 0 .3rem 0 0; flex-wrap: wrap; }
+.rb-chips { margin: 0 0 .7rem; }
+.rb-trash .dt-rule-title:not([href]), .rb-trash .custom-rule-link:not([href]) { cursor: pointer; text-decoration: none; }
+.rl-row-note { display: inline-flex; align-items: center; gap: .35rem; font-size: .76rem; color: var(--subtle-text-color); }
+.rl-row-note-cell { font-size: .8rem; color: var(--subtle-text-color); }
+.rb-two { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.rb-two button { display: flex; flex-direction: column; gap: .3rem; padding: 1rem; border: 1px solid var(--border-color); border-radius: 11px; background: none; color: var(--text-color); text-align: left; }
+.rb-two button:hover { border-color: #1d4ed8; } .rb-two small, .rb-two span { font-size: .8rem; color: var(--subtle-text-color); }
+.rb-two b { font: 700 .92rem 'Space Mono', ui-monospace, monospace; overflow-wrap: anywhere; } .rb-two em { margin-top: auto; padding-top: .5rem; font-style: normal; font-weight: 600; color: var(--v2-link); }
+@media (max-width: 640px) {
+    .rb-two { grid-template-columns: 1fr; }
+    :is(.rb-maint, .rb-tool) > summary { flex-wrap: wrap; } :is(.rb-maint, .rb-tool) > summary span { flex: 1 0 100%; order: 3; }
+    .rb-tool > summary, .rb-tool > div { padding-left: 1.1rem; }
+    .rb-entries label { flex-wrap: wrap; } .rb-entries label b { max-width: 80%; } .rb-entries label small { flex: 1 0 100%; }
+}
+
+/* Tags, cards: one card per family (namespace), its tags inside */
+.rb-families { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .9rem; align-items: start; }
+.rb-family { display: flex; flex-direction: column; gap: .6rem; padding: .9rem 1rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); min-width: 0; }
+.rb-family header { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .5rem; }
+.rb-family header small { flex: 1 0 100%; font-size: .76rem; color: var(--subtle-text-color); }
+.rb-family-name { padding: 0; border: 0; background: none; font: 700 .95rem 'Space Mono', monospace; color: var(--v2-title, #1f6feb); overflow-wrap: anywhere; text-align: left; }
+button.rb-family-name:hover { text-decoration: underline; }
+.rb-family-tags { display: flex; flex-wrap: wrap; gap: .35rem; }
+.rb-family-tag { display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.rb-family-tag.is-off { opacity: .45; }
+.rb-family-n { font-size: .7rem; color: var(--subtle-text-color); font-variant-numeric: tabular-nums; }
+/* "Choose…": short descriptions, on as many lines as they need, never wider than the page */
+.rb-entries label small { white-space: normal; flex: 1; }
+.v2-under .rb-entries { max-width: 100%; overflow: hidden; }
+.rb-family-tag .tag-split { max-width: 100%; min-width: 0; }
+.rb-family-tag .tag-right { max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

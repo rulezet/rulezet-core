@@ -43,7 +43,7 @@
       { label: 'Admin: Formats', url: '/rule/admin/manage_format_rule', icon: 'fa-file-code', keywords: ['formats'] },
       { label: 'Admin: Tags', url: '/tags/admin/list', icon: 'fa-tag', keywords: ['admin tags'] },
       { label: 'Admin: Rule Validation', url: '/rule-actions/?module=validation', icon: 'fa-shield-virus', keywords: ['rule validation', 'quarantine', 'false positive'] },
-      { label: 'Admin: ATT&CK', url: '/attack/admin/list', icon: 'fa-crosshairs', keywords: ['admin attack'] },
+      {% if ui_mode != 'v2' %}{ label: 'Admin: ATT&CK', url: '/attack/admin/list', icon: 'fa-crosshairs', keywords: ['admin attack'] },{% endif %}
       { label: 'Admin: Roles & Permissions', url: '/admin/roles/list', icon: 'fa-user-shield', keywords: ['roles', 'permissions', 'tagger'] },
       { label: 'Trash', url: '/rule/trash', icon: 'fa-trash-can-arrow-up', keywords: ['trash', 'deleted rules'] },
       { label: 'Integrations', url: '/admin/integrations', icon: 'fa-plug', keywords: ['integrations', 'velociraptor', 'misp', 'mirror'] },

@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, request, render_template, abort
+from flask import Blueprint, jsonify, redirect, request, render_template, abort
 from flask_login import login_required, current_user
 from app import cache, memory_cache
 from app.core.utils.utils import as_db_id, json_object
@@ -379,6 +379,11 @@ def admin_gaps():
 def admin_list():
     if not current_user.is_admin():
         abort(403)
+    from app.features.ui.ui_core import current_ui
+    if current_ui() == 'v2':
+        # v2 has no ATT&CK admin page: the techniques are on the public one, the MITRE update and the parsing of the
+        # rules are tasks of Admin › Workflows (attack_update_data, attack_parser)
+        return redirect('/attack/heatmap')
     return render_template('admin/attack_list.html')
 
 
