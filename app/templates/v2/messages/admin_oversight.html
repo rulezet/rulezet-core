@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Moderation › Messages (/admin/messages), shown instead of messages/admin_oversight.html in v2 mode.
+   Script: js/v2/moderation/messagesPage.js. CSS: css/v2/list.css, css/v2/moderation/moderation.css, chat.css (a revealed message). #}
+{% block title %}Messages oversight — Rulezet{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/components/chat.css') }}">{% include 'v2/admin/_moderation_head.html' %}{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-moderation" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-comments"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Messages</h1>
+            <p class="v2-ph-desc">Who writes where, and when. Never what: reading a message has to be asked for, and is logged with your name.</p></div>
+    </div>
+</div>
+
+<v2-list-bar :list="list" noun="conversation" placeholder="Search a channel, a member, an email…"></v2-list-bar>
+<v2-list-empty v-if="!list.loading && !list.items.length" :list="list" icon="fa-regular fa-comments" noun="conversation">Nobody has written yet.</v2-list-empty>
+<v2-rows v-else :list="list" :columns="columns" id-key="uuid" :open="current ? current.uuid : null" opens @open="open">
+    <template #cell-name="{ item: c }"><div class="v2-cell"><span class="v2-row-tile" :style="{ '--c': look(c).color }"><i :class="look(c).icon"></i></span>
+        <div><button type="button" class="v2-row-title" @click="open(c)">[[ title(c) ]]</button><div class="v2-row-sub">[[ look(c).label ]]<span v-if="c.is_archived" class="v2-pill is-off">Archived</span></div></div></div></template>
+    <template #cell-members="{ item: c }"><people-faces :people="c.members.slice(0, 5).map(person)" :total="c.member_count"></people-faces></template>
+    <template #cell-messages="{ item: c }">[[ num(c.messages) ]]</template>
+    <template #cell-last="{ item: c }">[[ when(c.last_message_at) ]]</template>
+    <template #expand="{ item: c }"><div class="mo-two is-activity">
+        <section><header class="v2-sec"><h2>Activity</h2><span class="v2-sec__note">newest first</span></header>
+        <p class="pp-note mo-hidden"><i class="fa-regular fa-eye-slash"></i> The texts are hidden.</p>
+        <template v-if="!messages"><div v-for="n in 4" :key="n" class="mo-msg"><span class="pp-sk pp-sk--ava" style="--s:28px"></span><div style="flex:1"><span class="v2-sk" style="width:45%"></span><span class="v2-sk" style="width:70%"></span></div></div></template>
+        <p v-else-if="!messages.length" class="pp-note">No message.</p>
+        <div v-for="m in messages || []" :key="m.id" class="mo-msg"><person-avatar v-if="m.author && m.author.id" :person="person(m.author)" :size="28"></person-avatar><span v-else class="mo-bot"><i class="fa-solid fa-robot"></i></span>
+            <div><p><b>[[ m.author ? m.author.name : 'Deleted user' ]]</b> [[ when(m.created_at) ]]</p>
+                <div v-if="shown[m.id] !== undefined" class="mo-shown"><message-text :text="shown[m.id]" :previews="false"></message-text></div>
+                <p v-else><span class="mo-veil" aria-hidden="true" :style="{ width: Math.min(92, 18 + m.length / 3) + '%' }"></span><span class="visually-hidden">Hidden text</span></p>
+                <p class="mo-marks">[[ num(m.length) ]] character[[ m.length === 1 ? '' : 's' ]]<template v-for="x in marks(m)"> · [[ x ]]</template></p></div>
+            <button v-if="shown[m.id] === undefined" type="button" class="imp-btn pp-btn-s" @click="reveal(m)">Reveal</button></div>
+        <button v-if="more" type="button" class="imp-btn mo-older" :disabled="loading" @click="older">[[ loading ? 'Loading…' : 'Older messages' ]]</button></section>
+        <section><header class="v2-sec"><h2>Members</h2><span class="v2-sec__note">[[ num(c.member_count) ]]</span></header>
+            <div class="mo-members"><a v-for="u in c.members" :key="u.id" :href="'/account/admin/all_users?user=' + u.id"><person-avatar :person="person(u)" :size="26"></person-avatar>[[ u.name ]]<small v-if="u.role && u.role !== 'member'">[[ u.role ]]</small></a>
+                <p v-if="c.member_count > c.members.length" class="pp-note">and [[ num(c.member_count - c.members.length) ]] more</p></div></section></div></template>
+</v2-rows>
+<pagination-component v-if="list.pages > 1" :current-page="list.page" :total-pages="list.pages" @change-page="list.goTo"></pagination-component>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountMessages } from '/static/js/v2/moderation/messagesPage.js'
+    mountMessages('#main-container')
+</script>
+{% endblock %}

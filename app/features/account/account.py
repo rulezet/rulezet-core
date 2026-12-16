@@ -11,6 +11,7 @@ from app.core.utils.official_instance import is_official_instance
 from .form import LoginForm, EditUserForm, AddNewUserForm, ForgotPasswordForm, ResetPasswordForm
 from ..rule import rule_core as RuleModel
 from . import account_core as AccountModel
+from . import people_core as PeopleModel
 from . import oidc_core as OIDCModel
 from ..bundle import bundle_core as BundleModel
 from ...core.utils.utils import as_db_id, form_to_dict, generate_api_key, json_object, safe_referrer
@@ -186,7 +187,20 @@ def user_list() -> render_template:
     """Redirect to the user section"""
     if not current_user.is_admin():
         return render_template("access_denied.html"), 403
-    return render_template("admin/user_list.html")
+    from app.features.ui.ui_core import render_ui
+    return render_ui("admin/user_list.html")
+
+
+@account_blueprint.route("/admin/organisations")
+@login_required
+def organisations_page() -> render_template:
+    """Admin: the organisations (v2 page; the classic interface manages them from its user list)."""
+    if not current_user.is_admin():
+        return render_template("access_denied.html"), 403
+    from app.features.ui.ui_core import current_ui
+    if current_ui() != 'v2':
+        return redirect(url_for('account.user_list'))
+    return render_template("v2/admin/organisations.html")
 
 @account_blueprint.route("/detail_user/<int:user_id>")
 @login_required
@@ -458,10 +472,49 @@ def list_organisations():
     from app.core.db_class.user import Organisation, user_organisation
     counts = dict(db.session.query(user_organisation.c.organisation_id, func.count(user_organisation.c.user_id))
                   .group_by(user_organisation.c.organisation_id).all())
+    people = PeopleModel.people_by_organisation() if request.args.get('people') == '1' else None   # v2 page: a few faces each
     return jsonify({"success": True, "organisations": [
-        {**o.to_json(), "members": counts.get(o.id, 0)}
+        {**o.to_json(), "members": counts.get(o.id, 0), **({"people": people.get(o.id, [])} if people is not None else {})}
         for o in Organisation.query.order_by(func.lower(Organisation.name)).all()
     ]})
+
+
+@account_blueprint.route("/organisations/<int:org_id>/members", methods=['GET', 'POST'])
+@login_required
+def organisation_members(org_id):
+    """Admin: who is in an organisation; POST {userId, member: true | false} adds or removes one person
+    (organisation_assign sets every organisation of a user at once)."""
+    if not current_user.is_admin():
+        return jsonify({"success": False, "message": "Forbidden"}), 403
+    from app.core.db_class.user import Organisation
+    org = Organisation.query.get(org_id)
+    if not org:
+        return jsonify({"success": False, "message": "Organisation not found"}), 404
+    if request.method == 'POST':
+        data = json_object()
+        user = AccountModel.get_user(as_db_id(data.get('userId')))
+        member = data.get('member')
+        if not user:
+            return jsonify({"success": False, "message": "User not found"}), 404
+        if member not in (True, False):
+            return jsonify({"success": False, "message": "member (true / false) required"}), 400
+        if PeopleModel.set_member(org, user, member):
+            log_activity("admin.organisation", f"{'Added' if member else 'Removed'} user id={user.id} {'to' if member else 'from'} {org.name}",
+                         target_type="organisation", target_id=org.id)
+    return jsonify({"success": True, "members": PeopleModel.organisation_people(org.id)})
+
+
+@account_blueprint.route("/users_facet")
+@login_required
+def users_facet():
+    """Admin: the values of one filter of the v2 user list, with how many users have each among those the
+    other filters keep (?field=role|org|verified|identity|provider|seen + the list's own filters)."""
+    if not current_user.is_admin():
+        return jsonify({"error": "Unauthorized"}), 403
+    items = PeopleModel.facet(request.args.get('field', ''), request.args)
+    if items is None:
+        return jsonify({"error": "Unknown field"}), 400
+    return jsonify({"items": items})
 
 
 @account_blueprint.route("/organisations", methods=['POST'])
@@ -568,50 +621,25 @@ def users_data_table():
     if not current_user.is_admin():
         return jsonify({"error": "Unauthorized"}), 403
 
-    from sqlalchemy import asc, desc, or_
+    from sqlalchemy import asc, desc
     from app.core.db_class.rule import Rule
 
     page     = request.args.get('page',     1,        type=int)
     per_page = min(request.args.get('per_page', 20,   type=int), 100)
-    search   = (request.args.get('search',  '')  or '').strip()[:MAX_SEARCH_LENGTH]
-    f_admin  = request.args.get('admin',    '')
-    f_conn   = request.args.get('connected','')
-    f_verif  = request.args.get('verified', '')
-    f_ident  = request.args.get('identity', '')
-    f_org    = request.args.get('org',      '')
     sort_by  = request.args.get('sort',     'created_at')
     sort_dir = request.args.get('dir',      'desc')
 
-    query = User.query
-
-    if search:
-        like = f'%{search}%'
-        query = query.filter(or_(
-            User.first_name.ilike(like), User.last_name.ilike(like),
-            User.email.ilike(like),      User.username.ilike(like),
-        ))
-
-    if f_admin == 'true':    query = query.filter(User.admin.is_(True))
-    elif f_admin == 'false': query = query.filter(User.admin.is_(False))
-
-    if f_conn == 'true':    query = query.filter(User.is_connected.is_(True))
-    elif f_conn == 'false': query = query.filter(User.is_connected.is_(False))
-
-    if f_verif == 'true':    query = query.filter(User.is_verified.is_(True))
-    elif f_verif == 'false': query = query.filter(User.is_verified.is_(False))
-
-    if f_ident == 'true':    query = query.filter(User.identity_verified.is_(True))
-    elif f_ident == 'false': query = query.filter(User.identity_verified.is_(False))
-
-    if f_org == 'none':      query = query.filter(~User.organisations.any())
-    elif f_org.isdigit():    query = query.filter(User.organisations.any(id=int(f_org)))
+    query = PeopleModel.filter_users(User.query, request.args)
 
     _sort_map = {
         'created_at': User.created_at, 'last_seen': User.last_seen,
         'first_name': User.first_name,  'id': User.id,
     }
-    sort_col = _sort_map.get(sort_by, User.created_at)
-    query = query.order_by(desc(sort_col) if sort_dir == 'desc' else asc(sort_col))
+    if sort_by in PeopleModel.SORTS:      # v2 list: rules owned, last activity with "never" at the end
+        query = PeopleModel.sort_users(query, sort_by, sort_dir)
+    else:
+        sort_col = _sort_map.get(sort_by, User.created_at)
+        query = query.order_by(desc(sort_col) if sort_dir == 'desc' else asc(sort_col))
 
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
 

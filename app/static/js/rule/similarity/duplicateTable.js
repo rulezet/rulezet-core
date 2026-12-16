@@ -1,3 +1,4 @@
+import { startView } from '/static/js/components/phoneView.js'
 import SimilarRuleCard from '/static/js/rule/similarity/similarRulesCard.js';
 import DiffViewer from '/static/js/components/diff-viewer.js';
 import DeleteRuleModal from '/static/js/rule/deleteRule.js';
@@ -34,7 +35,7 @@ const DuplicateTable = {
     },
     emits: ['refresh', 'bulk-delete', 'update:per-page', 'search'],
     setup(props, { emit }) {
-        const viewMode = ref(props.defaultView);
+        const viewMode = ref(startView(props.defaultView));
         const search = ref('');
         let searchDebounce = null;
 

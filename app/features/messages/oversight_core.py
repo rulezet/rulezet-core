@@ -23,6 +23,8 @@ def conversations(q=None, kind=None, page=1):
     query = Channel.query
     if kind in ('channel', 'direct'):
         query = query.filter(Channel.kind == kind)
+    elif kind in ('public', 'private'):          # v2 filter: channels only
+        query = query.filter(Channel.kind == 'channel', Channel.is_private.is_(kind == 'private'))
     if q:
         like = f'%{q.strip()[:80]}%'
         member_ids = db.session.query(ChannelMember.channel_id).join(User, User.id == ChannelMember.user_id).filter(

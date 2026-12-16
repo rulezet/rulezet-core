@@ -61,6 +61,7 @@ html[data-bs-theme="dark"] .lt-chip { color: #79b8ff; border-color: rgba(121, 18
 @media (max-width: 640px) {
     .lt-menus { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
     .lt-menu { position: static; }
+    :has(> .lt-menus) { position: relative; }   /* the popup opens under the bar holding the menus, at its full width */
     .lt-menu-pop { left: 8px !important; right: 8px !important; width: auto; }
 }
 

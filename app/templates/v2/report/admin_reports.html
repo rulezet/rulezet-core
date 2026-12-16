@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Moderation › Reports (/report/admin), shown instead of report/admin_reports.html in v2 mode.
+   Script: js/v2/moderation/reportsPage.js. CSS: css/v2/list.css, css/v2/moderation/moderation.css. #}
+{% block title %}Reports — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/chat.css') }}">
+{% include 'v2/admin/_moderation_head.html' %}
+{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-moderation" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-flag"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Reports</h1>
+            <p class="v2-ph-desc">What people flagged on rules, bundles and comments. Open one to read the content and decide.</p></div>
+    </div>
+</div>
+
+<v2-list-bar :list="list" noun="report" placeholder="Search a reason, a message, a reporter…"></v2-list-bar>
+<template v-if="!list.loading && !list.items.length">
+    <div v-if="list.chips.length === 1 && list.f.status === 'pending' && !list.search && !list.failed" class="v2-empty"><i class="fa-solid fa-mug-hot"></i>Nothing to review. <button type="button" @click="list.clear">See all the reports</button></div>
+    <v2-list-empty v-else :list="list" icon="fa-solid fa-flag" noun="report">No report yet.</v2-list-empty>
+</template>
+<v2-rows v-else :list="list" :columns="columns" :open="current ? current.id : null" opens selectable @open="open">
+    <template #cell-about="{ item: r }"><div class="v2-cell"><span class="v2-row-tile" :style="{ '--c': (TYPES[r.object_type] || TYPES.rule).color }"><i :class="(TYPES[r.object_type] || TYPES.rule).icon"></i></span>
+        <div><button type="button" class="v2-row-title" @click="open(r)">[[ r.object_label ]]</button><div class="v2-row-sub">[[ (TYPES[r.object_type] || TYPES.rule).label ]]</div></div></div></template>
+    <template #cell-reason="{ item: r }"><b class="mo-reason">[[ r.reason ]]</b><span v-if="r.message" class="v2-row-quote">[[ r.message ]]</span></template>
+    <template #cell-by="{ item: r }"><span class="v2-cell-person"><person-avatar :person="person(r)" :size="24"></person-avatar>[[ r.reporter_name ]]</span></template>
+    <template #cell-date="{ item: r }"><span :title="r.created_at">[[ ago(r.created_at) ]]</span></template>
+    <template #cell-status="{ item: r }"><span class="v2-pill" :class="STATUS[r.status].cls"><i :class="STATUS[r.status].icon"></i>[[ STATUS[r.status].label ]]</span></template>
+
+    <template #expand="{ item: r }">
+        <div class="mo-two">
+            <section><header class="v2-sec"><h2>The [[ r.object_type ]]</h2><a v-if="about && about.object.exists && about.object.link" class="v2-sec__note pp-link" :href="about.object.link" target="_blank" rel="noopener">[[ r.object_type === 'comment' ? 'See it in its thread' : 'Open its page' ]]<i class="fa-solid fa-arrow-up-right-from-square"></i></a></header>
+                <template v-if="!about"><span class="v2-sk" style="width:40%"></span><span class="v2-sk" style="width:100%;height:180px;border-radius:10px"></span></template>
+                <p v-else-if="!about.object.exists" class="pp-note"><i class="fa-solid fa-trash"></i> It does not exist any more.</p>
+                <reported-content v-else :object="about.object"></reported-content></section>
+            <section><header class="v2-sec"><h2>The report</h2></header>
+                <div class="mo-report"><person-avatar :person="person(r)" :size="34"></person-avatar>
+                    <div><p><a :href="'/account/admin/all_users?user=' + r.user_id">[[ r.reporter_name ]]</a> [[ ago(r.created_at) ]]</p><b>[[ r.reason ]]</b><q v-if="r.message">[[ r.message ]]</q></div></div>
+                <p v-if="r.checked_by_name" class="pp-note">[[ STATUS[r.status].label ]] by [[ r.checked_by_name ]], [[ (r.checked_at || '').slice(0, 10) ]].</p>
+                <template v-if="about && about.others.length"><h3 class="mo-h3">[[ about.others.length ]] other report[[ about.others.length === 1 ? '' : 's' ]] on it</h3>
+                    <div v-for="o in about.others" :key="o.id" class="mo-report is-small"><person-avatar v-if="o.by" :person="o.by" :size="26"></person-avatar>
+                        <div><p>[[ o.by ? o.by.username : 'Deleted user' ]], [[ o.created_at ]], [[ (STATUS[o.status] || STATUS.pending).label.toLowerCase() ]]</p><b>[[ o.reason ]]</b><q v-if="o.message">[[ o.message ]]</q></div></div></template></section>
+        </div>
+        <footer class="mo-foot">
+            <template v-if="!r.is_legacy">
+                <template v-if="r.status === 'pending' || r.status === 'checked'">
+                    <button type="button" class="imp-btn imp-btn--main" :disabled="busy" title="It was dealt with" @click="decide('resolve')"><i class="fa-solid fa-check"></i>Resolve</button>
+                    <button type="button" class="imp-btn" :disabled="busy" title="There is nothing wrong" @click="decide('dismiss')"><i class="fa-solid fa-ban"></i>Dismiss</button>
+                    <button type="button" class="imp-btn" :disabled="busy" @click="decide(r.status === 'pending' ? 'check' : 'uncheck')"><i class="fa-regular" :class="r.status === 'pending' ? 'fa-eye' : 'fa-eye-slash'"></i>[[ r.status === 'pending' ? 'Mark as seen' : 'Not seen' ]]</button></template>
+                <button v-else type="button" class="imp-btn" :disabled="busy" @click="decide('uncheck')"><i class="fa-solid fa-rotate-left"></i>Review it again</button></template>
+            <span class="mo-foot-gap"></span>
+            <button v-if="about && about.object.exists" type="button" class="imp-btn pp-del" :disabled="busy" :title="about.object.deletion" @click="deleteTarget"><i class="fa-solid fa-trash"></i>Delete the [[ r.object_type ]]</button>
+            <button type="button" class="imp-btn pp-del" :disabled="busy" @click="deleteReport">Delete the report only</button>
+        </footer>
+    </template>
+</v2-rows>
+<pagination-component v-if="list.pages > 1" :current-page="list.page" :total-pages="list.pages" @change-page="list.goTo"></pagination-component>
+
+<div v-if="list.ticked.size" class="v2-bulk" role="status"><span>[[ list.ticked.size ]] selected</span>
+    <button type="button" class="imp-btn imp-btn--main" :disabled="busy" @click="bulk('resolve')"><i class="fa-solid fa-check"></i>Resolve</button>
+    <button type="button" class="imp-btn" :disabled="busy" @click="bulk('dismiss')"><i class="fa-solid fa-ban"></i>Dismiss</button>
+    <button type="button" class="imp-btn" :disabled="busy" @click="bulk('check')"><i class="fa-regular fa-eye"></i>Seen</button>
+    <button type="button" class="imp-btn pp-del" :disabled="busy" @click="bulk('delete')">Delete the reports</button>
+    <button type="button" class="imp-btn pp-del" :disabled="busy" @click="bulk('delete_target')">Delete the content</button>
+    <button type="button" class="v2-dialog-x" aria-label="Clear the selection" @click="list.ticked.clear()"><i class="fa-solid fa-xmark"></i></button></div>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountReports } from '/static/js/v2/moderation/reportsPage.js'
+    mountReports('#main-container')
+</script>
+{% endblock %}

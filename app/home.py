@@ -447,14 +447,46 @@ def admin_requests() -> render_template:
     gated separately (admin-only) inside the template/data endpoints.
     Deliberately not under /admin/ — this is a shared page, not an
     admin-exclusive one."""
-    return render_template("admin/request.html")
+    from app.features.ui.ui_core import render_ui
+    return render_ui("admin/request.html")
+
+
+@home_blueprint.route("/requests/data", methods=["GET"])
+@login_required
+def requests_data() -> json:
+    """v2 list: ?view=pending|decided|mine, search, kind, status, dir, page — what this user may see (ownership_core)."""
+    from app.features.account import ownership_core
+    return jsonify(ownership_core.page(current_user, request.args))
+
+
+@home_blueprint.route("/requests/facet", methods=["GET"])
+@login_required
+def requests_facet() -> json:
+    """v2 list: the values of one filter menu (view, kind, status) with their count, among what this user may see."""
+    from app.features.account import ownership_core
+    items = ownership_core.facet(current_user, request.args.get('field', ''), request.args)
+    if items is None:
+        return jsonify({"message": "Unknown field"}), 400
+    return jsonify({"items": items})
+
+
+@home_blueprint.route("/requests/data/<int:request_id>", methods=["GET"])
+@login_required
+def request_data(request_id) -> json:
+    """v2 page of one request; 404 for one the user may not see."""
+    from app.features.account import ownership_core
+    found = ownership_core.one(current_user, request_id)
+    if not found:
+        return jsonify({"success": False, "message": "This request does not exist, or is not yours to see."}), 404
+    return jsonify({"success": True, "request": found})
 
 
 @home_blueprint.route("/requests/<int:id>", methods=[ "GET"])
 @login_required
 def requests(id) -> render_template:
     """Redirect to request section"""
-    return render_template("account/request_detail.html" , request_id=id)
+    from app.features.ui.ui_core import render_ui
+    return render_ui("account/request_detail.html" , request_id=id)
 
 
 @home_blueprint.route("/get_requests_page", methods=['GET'])

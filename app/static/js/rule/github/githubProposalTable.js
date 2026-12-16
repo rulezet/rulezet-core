@@ -1,3 +1,4 @@
+import { startView } from '/static/js/components/phoneView.js'
 import UserChip from '/static/js/components/UserChip.js';
 import { gitProviderIcon } from '/static/js/components/git-links.js';
 
@@ -29,7 +30,7 @@ const GithubProposalTable = {
     },
     emits: ['refresh', 'bulk-decision', 'delete', 'bulk-delete', 'update:per-page', 'search'],
     setup(props, { emit }) {
-        const viewMode = ref(props.defaultView);
+        const viewMode = ref(startView(props.defaultView));
         const search = ref('');
         let searchDebounce = null;
 

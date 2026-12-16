@@ -39,10 +39,10 @@
 @media (max-width: 640px) { .v2-page--wide { padding-left: .75rem; padding-right: .75rem; } }
 
 /* a v2 page sets its own width: the classic page container steps aside */
-body:has(.v2-page) { overflow-x: clip; }
+body:has(> .v2-top) { overflow-x: clip; }
 /* on a phone the clip must sit on <html>: the body one does not reach the viewport, and the full-width band of .v2-ph
    (100vw) made mobile browsers lay the page out wider than the screen and zoom it out */
-html:has(.v2-page) { overflow-x: clip; }
+html:has(.v2-top) { overflow-x: clip; }
 body:has(.v2-page) #rz-page { max-width: none; padding: 0; }
 body:has(.v2-page) #rz-page > main { padding: 0 !important; }
 /* core.css gives every <main> a 200px left padding (the classic sidebar): none inside a v2 page */
@@ -159,3 +159,31 @@ html[data-bs-theme="dark"] .v2-ph::after, html[data-bs-theme="dark"] .explorer-b
 html[data-bs-theme="dark"] .v2-agroup a.is-active i { color: #79b8ff; }
 html[data-bs-theme="dark"] .v2-agroup a.is-active { border-bottom-color: #79b8ff; }
 @media (max-width: 640px) { .v2-agroup.is-in-head { margin-bottom: -1rem; } .v2-agroup { gap: 1.1rem; } }
+
+/* ── phone: the header band — the icon and the title on one line, centred on each other, then the rest at full width
+   (description, buttons). The text block gives its children to the grid, so it works whatever a page puts in it. ── */
+@media (max-width: 640px) {
+    .v2-ph .v2-ph-inner:has(> .v2-ph-icon) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .6rem .95rem; }
+    .v2-ph-inner > .v2-ph-icon { grid-column: 1; }
+    .v2-ph-inner > .v2-ph-icon + * { display: contents; }
+    .v2-ph-inner > .v2-ph-icon + * > * { grid-column: 1 / -1; margin: 0; min-width: 0; }
+    .v2-ph-inner > .v2-ph-icon + * > .v2-ph-title { grid-column: 2; overflow-wrap: anywhere; }
+    .v2-ph-inner > .v2-ph-icon + * > .v2-ph-crumb { order: -1; }
+    .v2-ph-inner > .v2-ph-icon ~ * ~ * { grid-column: 1 / -1; justify-self: start; margin: .2rem 0 0; }
+    .v2-ph-tabs { margin-top: .3rem; }
+    /* classic pages in v2: same thing */
+    .explorer-banner > .d-flex { align-items: center !important; gap: .95rem !important; margin-bottom: .6rem !important; }
+    .explorer-banner > .d-flex > .banner-icon { flex: none; }
+}
+/* ── phone: what is wider than the screen wraps or scrolls in its own box, never cut ── */
+@media (max-width: 640px) {
+    body:has(> .v2-top) :is(.rz-pagination, .rz-pg-row) { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+    body:has(> .v2-top) #rz-page :is(div, section, article):has(> table) { overflow-x: auto; }
+    body:has(> .v2-top) #rz-page .d-flex:has(> .text-nowrap, > .form-switch) { flex-wrap: wrap; }
+    body:has(> .v2-top) .lt-footer-right { flex-wrap: wrap; justify-content: center; }
+    .v2-sec { flex-wrap: wrap; row-gap: 0; }
+    .v2-sec__note { white-space: normal; margin-left: 0; }
+    .v2-sec h2 + .v2-sec__note:is(a) { margin-left: auto; }
+    body:has(> .v2-top) :has(> .settings-pos-card) { display: flex; flex-wrap: wrap; }
+    body:has(> .v2-top) .settings-pos-card { flex: 1 1 130px; min-width: 0; width: auto; }
+}

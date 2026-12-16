@@ -403,3 +403,19 @@ def search_assignable_users(role_id, search="", limit=10):
         {"id": u.id, "username": u.get_username(), "profile_picture": u.get_avatar_url()}
         for u in results
     ]
+
+
+def overview(faces=5):
+    """Everything the v2 Roles page shows, in a fixed number of queries whatever the number of users."""
+    from app.features.account.people_core import person
+    roles = [{**r.to_json(), 'people': []} for r in get_all_roles()]
+    by_id = {r['id']: r for r in roles}
+    rows = (db.session.query(UserRole.role_id, User).join(User, User.id == UserRole.user_id)
+            .order_by(UserRole.granted_at.desc()).limit(500))
+    for role_id, u in rows:
+        r = by_id.get(role_id)
+        if r and len(r['people']) < faces:
+            r['people'].append(person(u))
+    admins = User.query.filter_by(admin=True).order_by(User.first_name)
+    return {'roles': roles, 'permissions': [p.to_json() for p in get_all_permissions()],
+            'admin': {'user_count': admins.count(), 'people': [person(u) for u in admins.limit(faces)]}}

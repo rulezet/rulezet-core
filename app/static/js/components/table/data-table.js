@@ -47,6 +47,7 @@
  *   fetchData()   — re-fetch current page (call via template ref)
  */
 
+import { startView } from '/static/js/components/phoneView.js'
 import { apiFetch }      from '/static/js/constants.js'
 import Pagination from '/static/js/rule/paginationComponent.js'
 
@@ -509,7 +510,7 @@ export default {
 
         const selected_ids      = reactive(new Set())
         const all_pages_selected = ref(false)
-        const view_mode         = ref(props.allowCardView ? props.defaultView : 'table')
+        const view_mode         = ref(props.allowCardView ? startView(props.defaultView) : 'table')
         const hidden_columns    = reactive(new Set())
         const show_col_picker   = ref(false)
         const expanded_id       = ref(null)

@@ -36,6 +36,14 @@
 {%- endmacro %}
 
 <nav class="v2m" id="v2-menu">
+    {# phone only (css/v2/topbar.css): what the bar shows on a desktop — the search sits above, _topbar.html #}
+    {% if authed %}
+    <div class="v2m-phone v2m-new" aria-label="New">
+        <a href="/rule/create_rule"><i class="fa-solid fa-shield-halved"></i>New rule</a>
+        <a href="/bundle/create"><i class="fa-solid fa-boxes-stacked"></i>New bundle</a>
+        <button type="button" onclick="v2CloseMenu(); document.getElementById('v2-new-workspace').click()"><i class="fa-solid fa-briefcase"></i>New workspace</button>
+    </div>
+    {% endif %}
     {% call menu('Explore', p.startswith('/rule/rules_list') or p.startswith('/bundle') or p == '/rule/formats' or p == '/rule/github/list_github_url') %}
         {{ item('/rule/rules_list', 'shield-halved', 'Rules', 'Search every detection rule', p == '/rule/rules_list') }}
         {{ item('/bundle/list', 'box', 'Bundles', 'Ready-made sets of rules', p == '/bundle/list') }}
@@ -92,7 +100,7 @@
         <div class="v2m-col">
             {% if admin %}
             <div class="v2m-head">People &amp; content</div>
-            {{ parent('/account/admin/all_users', 'users', 'People', 'Users and roles', p == '/account/admin/all_users' or p.startswith('/admin/roles'), gd.kids['People']) }}
+            {{ parent('/account/admin/all_users', 'users', 'People', 'Users, roles, organisations', p == '/account/admin/all_users' or p == '/account/admin/organisations' or p.startswith('/admin/roles'), gd.kids['People']) }}
             {{ parent('/report/admin', 'shield-halved', 'Moderation', 'Reports, ownership requests, messages, media', p.startswith('/report/admin') or p == '/requests' or p.startswith('/admin/messages') or p.startswith('/admin/media'), gd.kids['Moderation']) }}
             {% endif %}
             {% if admin or current_user.has_permission('rule.tag_any') %}
@@ -120,5 +128,23 @@
         </div>
         {% endif %}
     {% endcall %}
+    {% endif %}
+    {# phone only: messages and the account #}
+    {% if authed %}
+    {% set unread = (nav_state or {}).get('messages_unread') %}
+    <a href="/messages/" class="v2m-phone v2m-line"><i class="fa-regular fa-envelope"></i>Messages{% if unread %}<span class="v2m-badge">{{ unread }}</span>{% endif %}</a>
+    <div class="v2m-menu v2m-phone">
+        <button type="button" class="v2m-top"><span class="v2m-me"><span class="v2-avatar">{% if current_user.profile_picture %}<img src="{{ current_user.get_avatar_url() }}" alt="">{% else %}{{ (current_user.first_name or '?')[:1] | upper }}{% endif %}</span>{{ current_user.first_name }} {{ current_user.last_name or '' }}</span> <i class="fa-solid fa-chevron-down"></i></button>
+        <div class="v2m-panel">
+            {{ item('/account/', 'user', 'Profile', none, p == '/account/') }}
+            {{ item('/alert/', 'bell', 'Alerts', none, p.startswith('/alert')) }}
+            {{ item('/settings', 'gear', 'Settings', none, p == '/settings') }}
+            {{ item('/ui/switch/classic', 'clock-rotate-left', 'Classic interface') }}
+            {{ item('/account/logout', 'right-from-bracket', 'Log out') }}
+        </div>
+    </div>
+    {% else %}
+    <div class="v2m-phone v2m-sign"><a href="/account/login" class="v2-btn">Sign in</a><a href="/account/register" class="v2-btn v2-btn--primary">Register</a></div>
+    <a href="/ui/switch/classic" class="v2m-phone v2m-line"><i class="fa-solid fa-clock-rotate-left"></i>Classic interface</a>
     {% endif %}
 </nav>

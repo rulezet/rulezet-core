@@ -144,20 +144,40 @@ body:has(> .v2-top) { padding-top: 72px; }
 }
 
 /* phone / tablet: burger → full-screen menu, each section opens in place */
+.v2m-phone { display: none; }
 .v2-top .v2-burger { display: none; border: 0; background: none; cursor: pointer; font-size: 18px; }
 @media (max-width: 900px) {
     .v2-top { gap: .5rem; padding: 0 .75rem; }
-    .v2-top .v2-burger { display: inline-grid; order: -1; }
+    /* the bar: logo on the left, bell and burger on the right — the rest is in the menu */
+    .v2-top .v2-burger { position: relative; display: inline-grid; order: 3; width: 42px; height: 42px; color: var(--v2-text); font-size: 20px; }
+    .v2-burger-dot { position: absolute; top: 7px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #dc2626; border: 2px solid var(--v2-surface); box-sizing: content-box; }
+    .v2-top .v2-top-actions { order: 2; margin-left: auto; }
+    .v2-top .v2-top-actions > :not(#notif-bell-app) { display: none; }
+    .v2-top #notif-bell-app :is(.v2-icon-btn, .notif-bell-btn) { width: 42px; height: 42px; font-size: 19px; color: var(--v2-text) !important; }
+    .v2-top #notif-bell-app .notif-bell-badge { top: 2px; right: 1px; }
     .v2m { display: none; }
-    .v2-search { min-width: 0; }
-    .v2-top .v2-btn--primary span { display: none; }
-    .v2-top .v2-btn--primary { padding: .45rem .6rem; }
+    .v2-search { display: none; }
     body.v2m-open { overflow: hidden; }
-    .v2-search .gs-panel { position: fixed; top: 72px; left: .5rem; right: .5rem; width: auto; }
+    body.v2m-open :is(#chatbot-widget, #scrollToTopBtn) { display: none !important; }
+    /* open: the search stays on top of the menu */
+    body.v2m-open .v2-search { display: block; position: absolute; z-index: 61; top: 72px; left: 0; right: 0; max-width: none; margin: 0; padding: .9rem 1rem .6rem; background: var(--v2-surface); }
+    body.v2m-open .v2-search .gs-input-group { width: 100%; height: 44px; }
+    body.v2m-open .v2-search .gs-panel { position: absolute; top: calc(100% - 2px); left: 1rem; right: 1rem; width: auto; max-height: calc(100dvh - 160px); overflow-y: auto; transform: none; }
+    /* phone-only entries */
+    .v2m-phone.v2m-new { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 0 0 .6rem; }
+    .v2m-new > * { display: flex; flex-direction: column; align-items: center; gap: .4rem; padding: .8rem .3rem; border: 1px solid var(--v2-border); border-radius: 12px; background: none; color: var(--v2-text); font: 500 12.5px/1.2 var(--v2-font); text-align: center; }
+    .v2m-new i { color: var(--v2-accent); font-size: 17px; }
+    .v2m-phone.v2m-line { display: flex; align-items: center; gap: .75rem; height: 53px; padding: 0 .25rem; border-bottom: 1px solid var(--v2-border); font-size: 16px; font-weight: 500; flex: none; }
+    .v2m-line i { width: 20px; text-align: center; color: var(--v2-muted); }
+    .v2m-phone.v2m-menu { display: block; }
+    .v2m-me { display: inline-flex; align-items: center; gap: .7rem; }
+    .v2m-me .v2-avatar { margin: 0; font-size: 14px; }
+    .v2m-phone.v2m-sign { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: 1.1rem 0 .6rem; }
+    .v2m-sign .v2-btn { height: 46px; justify-content: center; font-size: 15px; }
     body.v2m-open .v2m {
         display: flex; flex-direction: column; align-items: stretch; gap: 0;
         position: fixed; inset: 72px 0 auto 0; height: calc(100dvh - 72px); z-index: 60;   /* not bottom: 0 — the bar's blur makes it the reference */
-         margin: 0; padding: .5rem 1rem 2rem;
+        margin: 0; padding: 72px 1rem 2rem;   /* the search above */
         overflow-y: auto; background: var(--v2-surface);
     }
     body.v2m-open .v2m-menu { border-bottom: 1px solid var(--v2-border); }
@@ -170,9 +190,6 @@ body:has(> .v2-top) { padding-top: 72px; }
     body.v2m-open .v2m-menu.is-open .v2m-panel { display: block; }
     body.v2m-open .v2m-col { width: auto; }
     body.v2m-open .v2m-item { padding: .6rem .4rem; }
-}
-@media (max-width: 520px) {
-    .v2-top .v2-icon-btn { width: 30px; }
 }
 
 /* ── v2 blue: the buttons' pure blue (#1d4ed8) a shade deeper, on every page in v2 mode ── */

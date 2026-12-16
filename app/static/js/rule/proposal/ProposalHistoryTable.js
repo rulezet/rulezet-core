@@ -1,3 +1,4 @@
+import { startView } from '/static/js/components/phoneView.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js';
 import UserChip from '/static/js/components/UserChip.js';
 import FilterMenu from '/static/js/components/FilterMenu.js';
@@ -102,7 +103,7 @@ const ProposalHistoryTable = {
         // Column filters (columnFilters): ids + the label shown on the chip.
         const cols = reactive({ author: '', authorLabel: '', reviewer: '', reviewerLabel: '', rule: '', ruleLabel: '' });
         const perPage = ref(prefs.perPage || 20);
-        const viewMode = ref(prefs.viewMode || 'thread');   // thread | table | card
+        const viewMode = ref(startView(prefs.viewMode || 'thread'));   // thread | table | card
         const hiddenColumns = reactive(new Set(prefs.hidden || (props.mode === 'mine' ? ['author'] : ['reviewer'])));
         const showColPicker = ref(false);
         const expanded = reactive(new Set());

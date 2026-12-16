@@ -42,6 +42,7 @@
                                  built-in 'delete' was clicked.
 */
 
+import { startView } from '/static/js/components/phoneView.js'
 import FormatChip, { formatLook } from '/static/js/rule/formatChip.js'
 import FilterMenu from '/static/js/components/FilterMenu.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js'
@@ -83,7 +84,7 @@ export default {
         const currentPage = ref(props.syncUrl ? (Number(_p('page', '1')) || 1) : 1)
         const totalPages  = ref(1)
         const totalRules  = ref(0)
-        const viewMode    = ref(props.syncUrl ? _p('view', 'table') : 'table')
+        const viewMode    = ref(startView(props.syncUrl ? _p('view', 'table') : 'table'))
         const expandedIds = ref(new Set())
         const filtersOpen = ref(props.syncUrl && ['rule_type', 'search_field', 'user_id'].some(k => _url.has(k)))
         const perPage     = ref(props.syncUrl ? (Number(_p('per_page', '20')) || 20) : 20)

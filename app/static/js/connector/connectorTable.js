@@ -14,6 +14,7 @@
  *   refresh()    — re-fetch connectors (call via template ref)
  */
 
+import { startView } from '/static/js/components/phoneView.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js'
 import { create_message } from '/static/js/toaster.js'
 
@@ -779,7 +780,7 @@ export default {
         const loading       = ref(true)
 
         // View / search / pagination
-        const viewMode  = ref('table')  // 'table' | 'card'
+        const viewMode  = ref(startView('table'))  // 'table' | 'card'
         const search    = ref('')
         const page      = ref(1)
         const perPage   = ref(12)

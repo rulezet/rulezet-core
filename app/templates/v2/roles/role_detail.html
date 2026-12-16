@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — one role (/admin/roles/detail/<id>) and the built-in Admin (/admin/roles/admin, through
+   v2/roles/admin_role_detail.html: role.id is none), shown instead of the classic templates in v2 mode. Everything is
+   edited in the page. Script: js/v2/people/rolePage.js. CSS: css/v2/people/people.css. #}
+{% block title %}{{ role.name }} — Roles — Rulezet{% endblock %}
+{% block head %}{% include 'v2/admin/_people_head.html' %}{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-people" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid {{ 'fa-crown' if role.id is none else 'fa-user-shield' }}"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">[[ role.name ]]</h1>
+            <p class="v2-ph-desc">{% if role.id is none %}Every right on Rulezet. Built in: it cannot be changed or deleted.{% else %}[[ role.description || 'No description.' ]]{% endif %}</p></div>
+        <div class="imp-head-actions"><a href="/admin/roles/list" class="imp-btn"><i class="fa-solid fa-arrow-left"></i>All the roles</a></div>
+    </div>
+</div>
+
+<div class="pp-role-layout">
+    <div>
+        <section v-if="!isAdmin" class="pp-block">
+            <header class="v2-sec"><h2>About</h2></header>
+            <div class="pp-form pp-form--row">
+                <label>Name<input v-model="form.name" type="text" maxlength="64"></label>
+                <label>Description<textarea v-model="form.description" rows="2" placeholder="What is this role for?"></textarea></label>
+            </div>
+        </section>
+
+        <section class="pp-block">
+            <header class="v2-sec"><h2>What it allows</h2><span class="v2-sec__note" v-if="permissions">[[ isAdmin ? 'everything' : form.permissions.size + ' of ' + permissions.length ]]</span></header>
+            <p v-if="isAdmin" class="pp-note">Admins pass every permission check, these and the ones added later.</p>
+            <template v-if="!permissions"><span v-for="n in 4" :key="n" class="pp-sk" style="width:100%;height:52px;margin-bottom:.5rem"></span></template>
+            <div v-for="g in groups" :key="g.name" class="pp-permgroup" :style="{ '--c': g.color }">
+                <h3><i :class="g.icon"></i>[[ g.name ]]</h3>
+                <label v-for="p in g.items" :key="p.id" class="pp-row" :class="{ 'is-on': allowed(p) }">
+                    <span class="pp-row-txt"><b>[[ p.label || p.key ]]</b><small>[[ p.description ]]</small></span>
+                    <input type="checkbox" class="pp-switch" :checked="allowed(p)" :disabled="isAdmin" @change="toggle(p)"></label>
+            </div>
+        </section>
+
+        <section v-if="!isAdmin" class="pp-block pp-sec--end">
+            <p v-if="role.is_system" class="pp-note"><i class="fa-solid fa-lock"></i> This role comes with Rulezet: change what it allows as you like, it cannot be deleted.</p>
+            <template v-else><p class="pp-note">Its people keep their account and lose what it allows.</p>
+                <button type="button" class="imp-btn pp-del" @click="removeRole"><i class="fa-solid fa-trash"></i>Delete this role</button></template>
+        </section>
+    </div>
+
+    <aside class="pp-block">
+        <header class="v2-sec"><h2>{{ 'Admins' if role.id is none else 'Who has it' }}</h2><a v-if="total" class="v2-sec__note pp-link" :href="'/account/admin/all_users?role=' + (isAdmin ? 'admin' : role.id)">View [[ total === 1 ? 'this user' : 'these ' + total + ' users' ]]<i class="fa-solid fa-arrow-right"></i></a></header>
+        <person-picker :search="search" :busy="busy" @pick="add"></person-picker>
+        <div v-if="!people" class="pp-members"><div v-for="n in 3" :key="n" class="pp-member"><span class="pp-sk pp-sk--ava"></span><span class="pp-sk" style="width:140px"></span></div></div>
+        <p v-else-if="!people.length" class="pp-note">Nobody yet. Search a person above to give them this role.</p>
+        <ul v-else class="pp-members">
+            <li v-for="p in people" :key="p.id" class="pp-member">
+                <person-avatar :person="p" :size="34"></person-avatar>
+                <div><a :href="'/account/admin/all_users?user=' + p.id">[[ p.username ]]</a><small v-if="p.granted_at">since [[ p.granted_at.slice(0, 10) ]][[ p.granted_by ? ', by ' + p.granted_by.username : '' ]]</small></div>
+                <span v-if="isAdmin && p.id === currentUserId" class="pp-tag">You</span>
+                <button v-else type="button" class="pp-x" :disabled="busy" :title="'Remove ' + p.username" :aria-label="'Remove ' + p.username" @click="remove(p)"><i class="fa-solid fa-xmark"></i></button></li>
+        </ul>
+        <pagination-component v-if="pages > 1" :current-page="page" :total-pages="pages" @change-page="goToPage"></pagination-component>
+    </aside>
+</div>
+
+<transition name="pp-bar"><div v-if="changed" class="pp-savebar" role="status"><span><i class="fa-solid fa-pen"></i>Changes not saved</span>
+    <button type="button" class="imp-btn" :disabled="saving" @click="undo">Undo</button>
+    <button type="button" class="imp-btn imp-btn--main" :disabled="saving" @click="save">[[ saving ? 'Saving…' : 'Save the role' ]]</button></div></transition>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountRole } from '/static/js/v2/people/rolePage.js'
+    mountRole('#main-container', { role: {{ role | tojson }}, currentUserId: {{ current_user.id }} })
+</script>
+{% endblock %}

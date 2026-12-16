@@ -5,9 +5,9 @@
         <a href="/" class="v2-brand" title="Rulezet home">
             <img src="{{ url_for('static', filename='image/logo.png') }}" alt="Rulezet">
         </a>
-        <button class="v2-icon-btn v2-burger" type="button" aria-label="Menu" aria-controls="v2-menu"
-                onclick="document.body.classList.toggle('v2m-open'); this.querySelector('i').className = document.body.classList.contains('v2m-open') ? 'fa-solid fa-xmark' : 'fa-solid fa-bars'">
-            <i class="fa-solid fa-bars"></i></button>
+        {# phone: logo, bell and this button; everything else is in the menu it opens #}
+        <button class="v2-icon-btn v2-burger" type="button" id="v2-burger" aria-label="Menu" aria-controls="v2-menu" aria-expanded="false">
+            <i class="fa-solid fa-bars"></i>{% if current_user.is_authenticated and (nav_state or {}).get('messages_unread') %}<span class="v2-burger-dot" title="Unread messages"></span>{% endif %}</button>
         {% include 'v2/_menu.html' %}
         {# same global search as the classic menu (components/GlobalSearch.js) #}
         <div class="v2-search" id="v2-search-app">
@@ -85,6 +85,16 @@
     </script>
     {% endif %}
     <script>
+        // phone: the burger opens the menu over the whole screen
+        function v2SetMenu(on) {
+            document.body.classList.toggle('v2m-open', on)
+            const b = document.getElementById('v2-burger')
+            b.setAttribute('aria-expanded', on)
+            b.querySelector('i').className = on ? 'fa-solid fa-xmark' : 'fa-solid fa-bars'
+        }
+        function v2CloseMenu() { v2SetMenu(false) }
+        document.getElementById('v2-burger').addEventListener('click', () => v2SetMenu(!document.body.classList.contains('v2m-open')))
+        window.matchMedia('(min-width: 901px)').addEventListener('change', e => { if (e.matches) v2CloseMenu() })
         // menu: open on click too (touch), close on outside click / Escape
         document.addEventListener('click', e => {
             const m = e.target.closest('.v2m-menu')

@@ -19,6 +19,7 @@
  * Emits: update:search, filter(key, value), clear-filters, update:sort, update:per-page, page(n), update:selected.
  * CSS: css/rule/github/import_history_list.css (+ ruleList.css, dataTable.css, v2 rule_list.css, git_sources.css).
  */
+import { startView } from '/static/js/components/phoneView.js'
 import FilterMenu from '/static/js/components/FilterMenu.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js'
 const { ref, computed, watch } = Vue
@@ -54,7 +55,7 @@ export default {
     emits: ['update:search', 'filter', 'clear-filters', 'update:sort', 'update:per-page', 'page', 'update:selected'],
     setup(props, { emit }) {
         const key = props.storageKey ? 'rz-ihl-view2:' + props.storageKey : ''   // v2: table by default (an older card choice is not kept)
-        const view = ref((key && localStorage.getItem(key)) || props.defaultView)
+        const view = ref(startView((key && localStorage.getItem(key)) || props.defaultView))
         watch(view, v => { if (key) localStorage.setItem(key, v) })
 
         const q = ref(props.search)

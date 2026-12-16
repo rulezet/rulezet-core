@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — one ownership request (/requests/<id>), shown instead of account/request_detail.html in v2 mode.
+   Script: js/v2/moderation/requestPage.js. The rules of a source: the shared rules list, in select mode while the
+   request waits. CSS: css/v2/moderation/moderation.css + the rules list's. #}
+{% block title %}Ownership request — Rulezet{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/code-viewer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components/report-modal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/rule/rule_list.css') }}">
+{% include 'v2/admin/_moderation_head.html' %}
+{% endblock %}
+{% macro rules(mode, extra) %}
+<div class="v2-rules"><rule-list mode="{{ mode }}" default-view="card" fetch-url="/rule/data_table" {{ extra | safe }}
+    :can-vote="true" :can-favorite="true" :current-user-id="currentUserId" :current-user-is-admin="isAdmin" :current-user-is-authenticated="true"
+    :show-create="false" :sync-url="false" :card-chips-max="999" :table-chips-max="6" :markdown-descriptions="true" :csrf-token="csrf"></rule-list></div>
+{% endmacro %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-moderation" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-people-arrows"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Ownership request</h1><p class="v2-ph-desc">[[ r ? title : 'Who asks, for what, and the decision.' ]]</p></div>
+        <div class="imp-head-actions"><a href="/requests" class="imp-btn"><i class="fa-solid fa-arrow-left"></i>All the requests</a></div>
+    </div>
+</div>
+
+<div v-if="missing" class="v2-empty"><i class="fa-solid fa-lock"></i>This request does not exist, or is not yours to see. <a href="/requests">Back to the requests</a></div>
+<div v-else class="mo-request">
+    <aside class="mo-request-side">
+        <template v-if="!r"><span class="v2-sk" style="width:40%;height:20px"></span><span class="v2-sk" style="width:100%;height:80px"></span><span class="v2-sk" style="width:70%"></span><span class="v2-sk" style="width:55%"></span></template>
+        <template v-else>
+        <span class="v2-pill" :class="statusOf(r.status).cls"><i :class="statusOf(r.status).icon"></i>[[ statusOf(r.status).label ]]</span>
+        <div class="mo-hands">
+            <a v-if="r.owner" :href="'/account/detail_user/' + r.owner.id"><person-avatar :person="r.owner" :size="46"></person-avatar><b>[[ r.owner.username ]]</b><small>[[ r.status === 'approved' ? 'Gave them' : 'Owner' ]]</small></a>
+            <i class="fa-solid fa-arrow-right"></i>
+            <a v-if="r.requester" :href="'/account/detail_user/' + r.requester.id"><person-avatar :person="r.requester" :size="46"></person-avatar><b>[[ r.requester.username ]]</b><small>[[ r.status === 'approved' ? 'Owns them' : 'Asks for them' ]]</small></a>
+        </div>
+        <dl class="pp-facts">
+            <div><dt>About</dt><dd><a v-if="r.kind === 'source'" :href="r.source" target="_blank" rel="noopener noreferrer"><i :class="gitProviderIcon(r.source)"></i> [[ title ]]</a><a v-else-if="r.rule && !r.rule.deleted" :href="'/rule/detail_rule/' + r.rule.id">[[ r.rule.title ]]</a><template v-else>[[ title ]]</template></dd></div>
+            <div v-if="r.kind !== 'rule'"><dt>Rules</dt><dd>[[ num(r.count) ]]</dd></div>
+            <div><dt>Sent</dt><dd>[[ ago(r.created_at) ]]</dd></div>
+            <div v-if="r.status !== 'pending'"><dt>Decided</dt><dd>[[ ago(r.updated_at) ]]</dd></div>
+        </dl>
+        <div v-if="r.can_decide" class="mo-request-do">
+            <button v-if="r.kind === 'rule' && r.rule && !r.rule.deleted" type="button" class="imp-btn imp-btn--main" :disabled="busy" @click="accept"><i class="fa-solid fa-check"></i>Accept</button>
+            <button type="button" class="imp-btn" :disabled="busy" @click="refuse"><i class="fa-solid fa-xmark"></i>Refuse</button></div>
+        <p v-if="r.can_decide && r.kind === 'source'" class="pp-note">To accept, choose the rules to give in the list, then confirm.</p>
+        <p v-else-if="r.waits_admin" class="pp-note">A whole source is always decided by an admin.</p>
+        </template>
+    </aside>
+
+    <div>
+        <header class="v2-sec"><h2>[[ r && r.kind === 'rule' ? 'The rule' : 'The rules' ]]</h2><span v-if="r && r.can_decide && r.kind === 'source'" class="v2-sec__note">choose the ones to give</span></header>
+        <template v-if="!r"><span v-for="n in 3" :key="n" class="v2-sk" style="width:100%;height:120px;margin-bottom:.8rem;border-radius:12px"></span></template>
+        <p v-else-if="busy && r.kind === 'source'" class="v2-empty"><i class="fa-solid fa-people-arrows"></i>Giving the rules…</p>
+        <template v-else-if="r.kind === 'source' && r.can_decide">{{ rules('select', ':source="r.source" :user-id="r.owner ? r.owner.id : null" @send="give"') }}</template>
+        <template v-else-if="r.kind === 'source'">{{ rules('read', ':source="r.source" :user-id="r.status === \'approved\' ? r.requester && r.requester.id : r.owner && r.owner.id"') }}</template>
+        <template v-else-if="r.rule_ids && r.rule_ids.length">{{ rules('read', ':ids="r.rule_ids"') }}</template>
+        <p v-else class="v2-empty"><i class="fa-solid fa-shield-halved"></i>[[ r.rule ? 'This rule is in the trash.' : 'The rules of this one were not recorded.' ]]</p>
+    </div>
+</div>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountRequest } from '/static/js/v2/moderation/requestPage.js'
+    mountRequest('#main-container', { requestId: {{ request_id }}, isAdmin: {{ current_user.is_admin() | tojson }}, currentUserId: {{ current_user.id }}, csrf: '{{ csrf_token() }}' })
+</script>
+{% endblock %}

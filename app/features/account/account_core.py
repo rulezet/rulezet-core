@@ -1005,7 +1005,10 @@ def get_all_requests_one_rule_with_rule_id(_rule_id) -> list:
     return RequestOwnerRule.query.filter(RequestOwnerRule.rule_id == _rule_id , RequestOwnerRule.rule_source == None , RequestOwnerRule.status == "pending").all()
 
 def get_all_requests_with_source(_source) -> list:
-    """Get all the request with source"""
+    """Get all the request with source. None = no source: never "every request about a single rule" (accepting one
+    request used to refuse all the others)."""
+    if not _source:
+        return []
     return RequestOwnerRule.query.filter(RequestOwnerRule.rule_source == _source , RequestOwnerRule.status == "pending").all()
 
 def get_made_requests_page(page, per_page=20) -> dict:

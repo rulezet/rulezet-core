@@ -40,6 +40,7 @@
  * Requires /static/css/components/dataTable.css on the page.
  */
 
+import { startView } from '/static/js/components/phoneView.js'
 import Pagination from '/static/js/rule/paginationComponent.js'
 
 const { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } = Vue
@@ -479,7 +480,7 @@ export default {
 
         const selected_ids      = reactive(new Set())
         const all_pages_selected = ref(false)
-        const view_mode         = ref(props.defaultView)
+        const view_mode         = ref(startView(props.defaultView))
         const hidden_columns    = reactive(new Set())
         const show_col_picker   = ref(false)
         const expanded_id       = ref(null)

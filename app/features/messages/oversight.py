@@ -1,6 +1,6 @@
 """Admin oversight of messages: /admin/messages (oversight_core.py) — who writes where, never what, unless an
 admin reveals one message (logged)."""
-from flask import Blueprint, abort, jsonify, render_template, request
+from flask import Blueprint, abort, jsonify, request
 from flask_login import current_user, login_required
 
 from app.core.db_class.message import ChannelMessage
@@ -19,7 +19,8 @@ def _admins_only():
 
 @messages_admin_blueprint.get('/')
 def page():
-    return render_template('messages/admin_oversight.html')
+    from app.features.ui.ui_core import render_ui
+    return render_ui('messages/admin_oversight.html')
 
 
 @messages_admin_blueprint.get('/api/conversations')

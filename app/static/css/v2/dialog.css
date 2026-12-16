@@ -1,0 +1,49 @@
+/* Rulezet v2 — the small windows (js/v2/components/popup.js): menu under a button, dialog, side panel.
+   Buttons: css/v2/rule/imports.css (imp-btn). */
+.v2-more { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg-color); color: var(--subtle-text-color); }
+.v2-more:hover, .v2-more[aria-expanded="true"] { color: #1d4ed8; border-color: rgba(29, 78, 216, .4); }
+.v2-chev { font-size: .6rem; margin-left: .1rem; }
+.v2-pop { position: fixed; z-index: 1040; min-width: 170px; padding: .35rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); box-shadow: 0 16px 40px rgba(15, 23, 42, .16); }
+.v2-pop--wide { width: min(290px, calc(100vw - 16px)); }
+.v2-pop > a, .v2-pop > button { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .5rem .6rem; border: 0; border-radius: 8px; background: none; color: var(--text-color); font-size: .86rem; text-align: left; text-decoration: none; }
+.v2-pop > *:hover, .v2-pop > *:focus-visible { background: var(--light-bg-color); outline: 0; }
+.v2-pop i { width: 16px; text-align: center; color: #1d4ed8; font-size: .82rem; }
+.v2-pop small { display: block; font-size: .74rem; color: var(--subtle-text-color); }
+.v2-pop .is-danger, .v2-pop .is-danger i { color: #dc2626; }
+.v2-overlay { --imp-blue: #1d4ed8; position: fixed; inset: 0; z-index: 1050; display: grid; place-items: center; padding: 1rem; background: rgba(15, 23, 42, .45); overflow-y: auto; }
+.v2-dialog { width: min(600px, 100%); border: 1px solid var(--border-color); border-radius: 14px; background: var(--card-bg-color); color: var(--text-color); }
+.v2-dialog > header { display: flex; align-items: flex-start; gap: .85rem; padding: 1.15rem 1.3rem; border-bottom: 1px solid var(--border-color); }
+.v2-dialog > header > div { flex: 1; min-width: 0; }
+.v2-dialog h2 { margin: 0; font: 700 1.1rem/1.3 'Space Mono', ui-monospace, monospace; }
+.v2-dialog header p { margin: .15rem 0 0; font-size: .82rem; color: var(--subtle-text-color); overflow-wrap: anywhere; }
+.v2-dialog-ico { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; color: #1d4ed8; background: rgba(29, 78, 216, .1); }
+.v2-dialog-ico.is-danger { color: #dc2626; background: rgba(220, 38, 38, .1); }
+.v2-dialog-x { border: 0; background: none; color: var(--subtle-text-color); font-size: 1rem; }
+.v2-dialog-body { padding: 1.1rem 1.3rem; }
+.v2-dialog-body h3 { margin: 1.1rem 0 .5rem; font: 700 .82rem 'Space Mono', ui-monospace, monospace; }
+.v2-dialog-body h3:first-child { margin-top: 0; }
+.v2-dialog-body h3 small { font: 400 .76rem var(--bs-body-font-family, sans-serif); color: var(--subtle-text-color); }
+.v2-dialog > footer { background: none; display: flex; justify-content: flex-end; gap: .5rem; padding: .9rem 1.3rem; border-top: 1px solid var(--border-color); }
+.v2-dialog .imp-btn:disabled { opacity: .5; }
+.v2-dialog-note { margin: .6rem 0 0; font-size: .84rem; color: var(--subtle-text-color); }
+.v2-dialog-body > .v2-dialog-note:first-child { margin-top: 0; }
+html[data-bs-theme="dark"] :is(.v2-pop i, .v2-dialog-ico:not(.is-danger)) { color: #79b8ff; }
+html[data-bs-theme="dark"] .v2-pop .is-danger i { color: #f87171; }
+
+/* ── side panel ── */
+.v2-has-drawer { overflow: hidden; }
+.v2-has-drawer body { padding-right: var(--v2-scrollbar, 0px); }   /* the page does not move when its scrollbar goes */
+.v2-drawer-back { position: fixed; inset: 0; z-index: 1045; background: rgba(15, 23, 42, .35); animation: v2-fade .15s; }
+.v2-drawer { --imp-blue: #1d4ed8; position: fixed; top: 0; right: 0; bottom: 0; z-index: 1046; width: min(500px, 100vw); display: flex; flex-direction: column;
+    background: var(--card-bg-color); color: var(--text-color); border-left: 1px solid var(--border-color); outline: 0; animation: v2-slide .2s ease-out; }
+.v2-drawer-head { display: flex; align-items: flex-start; gap: .9rem; padding: 1.2rem 1.4rem; border-bottom: 1px solid var(--border-color); background: #f4f7fc; }
+html[data-bs-theme="dark"] .v2-drawer-head { background: #161d2a; }
+.v2-drawer-head > .v2-dialog-x { margin-left: auto; }
+.v2-drawer-body { flex: 1; overflow-y: auto; padding: 1.3rem 1.4rem 2rem; background: none; }
+.v2-drawer-foot { display: flex; justify-content: flex-end; gap: .5rem; padding: .9rem 1.4rem; border-top: 1px solid var(--border-color); background: none; }
+@keyframes v2-fade { from { opacity: 0; } }
+@keyframes v2-slide { from { transform: translateX(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .v2-drawer, .v2-drawer-back { animation: none; } }
+/* while a panel is open: the messages beside it, not over it; the assistant's button out of the way on a phone */
+@media (min-width: 900px) { .v2-has-drawer .rz-toast-container { right: calc(min(500px, 100vw) + 1.25rem); } }
+@media (max-width: 899px) { :is(.v2-has-drawer, html:has(.v2-overlay)) :is(#chatbot-widget, #scrollToTopBtn) { display: none !important; } .v2-has-drawer .rz-toast-container { top: auto; bottom: 5rem; } }

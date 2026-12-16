@@ -5,6 +5,7 @@
  * side column: /blog/api/sidebar. The filters live in the URL (?tag=a,b&author=3&period=2026-03&kind=cve&q=…&sort=…)
  * so a topic, an author or a month can be linked to.
  */
+import { startView } from '/static/js/components/phoneView.js'
 import UserChip from '/static/js/components/UserChip.js'
 import FilterMenu from '/static/js/components/FilterMenu.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js'
@@ -39,7 +40,7 @@ export function mountBlogList(el, { isAdmin }) {
             })
             const q = ref(f.q)
             const sort = ref(SORTS.some(s => s.value === u.get('sort')) ? u.get('sort') : 'published_at:desc')
-            const view = ref(localStorage.getItem(VIEW_KEY) || 'grid')
+            const view = ref(startView(localStorage.getItem(VIEW_KEY) || 'grid', 'grid'))
             watch(view, v => localStorage.setItem(VIEW_KEY, v))
 
             const posts = ref([]), total = ref(0), page = ref(Number(u.get('page')) || 1), totalPages = ref(1), loading = ref(true)

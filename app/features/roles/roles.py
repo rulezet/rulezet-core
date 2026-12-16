@@ -4,11 +4,12 @@ All DB logic lives in roles_core.py.
 Access is restricted to admin users only.
 """
 
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, jsonify, redirect, request, url_for
 from flask_login import current_user, login_required
 
 import app.features.roles.roles_core as RolesModel
 from app.core.utils.activity_log import log_activity
+from app.features.ui.ui_core import render_ui
 
 roles_blueprint = Blueprint(
     'roles',
@@ -29,7 +30,7 @@ def _require_admin():
 
 @roles_blueprint.route('/list', methods=['GET'])
 def role_list():
-    return render_template('roles/role_list.html', admin_count=RolesModel.get_admin_count())
+    return render_ui('roles/role_list.html', admin_count=RolesModel.get_admin_count())
 
 
 @roles_blueprint.route('/admin', methods=['GET'])
@@ -37,7 +38,10 @@ def admin_role_detail():
     """The built-in "Admin" pseudo-role — see roles_core.py's comment above
     get_admin_count(). Not a real Role row, so it has its own page/routes
     instead of /detail/<int:role_id>."""
-    return render_template('roles/admin_role_detail.html', admin_count=RolesModel.get_admin_count())
+    count = RolesModel.get_admin_count()
+    # `role`: the v2 page is the same for every role (id None = this one)
+    return render_ui('roles/admin_role_detail.html', admin_count=count,
+                     role={'id': None, 'name': 'Admin', 'description': '', 'is_system': True, 'user_count': count, 'permissions': []})
 
 
 @roles_blueprint.route('/admin/users', methods=['GET'])
@@ -59,7 +63,13 @@ def role_detail(role_id):
     role = RolesModel.get_role(role_id)
     if not role:
         abort(404)
-    return render_template('roles/role_detail.html', role=role.to_json())
+    return render_ui('roles/role_detail.html', role=role.to_json())
+
+
+@roles_blueprint.route('/overview', methods=['GET'])
+def roles_overview():
+    """v2 Roles page: every role with its permissions and a few of its people, the permissions, the admins."""
+    return jsonify(RolesModel.overview())
 
 
 # ─── Roles CRUD ──────────────────────────────────────────────────────────────

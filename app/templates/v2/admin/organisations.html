@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Organisations (/account/admin/organisations), v2 only: the classic interface manages them in a modal of
+   its user list. Script: js/v2/people/organisationsPage.js. CSS: css/v2/people/people.css. #}
+{% block title %}Organisations — Rulezet{% endblock %}
+{% block head %}{% include 'v2/admin/_people_head.html' %}{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-people" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-building"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Organisations</h1>
+            <p class="v2-ph-desc">Who people work for: a badge next to their name. It gives no right.</p></div>
+        <div class="imp-head-actions"><button type="button" class="imp-btn imp-btn--main" @click="create"><i class="fa-solid fa-plus"></i>New organisation</button></div>
+    </div>
+</div>
+
+<div v-if="orgs && orgs.length > 6" class="grl-toolbar">
+    <div class="grl-search"><i class="fas fa-search"></i><input v-model="q" type="text" placeholder="Search an organisation…" aria-label="Search the organisations">
+        <button v-if="q" type="button" @click="q = ''" aria-label="Clear the search"><i class="fas fa-xmark"></i></button></div>
+</div>
+
+<div v-if="orgs && !orgs.length" class="pp-empty"><i class="fa-solid fa-building"></i>No organisation yet. <button type="button" class="pp-link" @click="create">Create the first one</button></div>
+<div v-else-if="orgs && !shown.length" class="pp-empty"><i class="fa-solid fa-building"></i>No organisation matches. <button type="button" class="pp-link" @click="q = ''">Clear the search</button></div>
+<div v-else class="pp-orgcards">
+    <template v-if="!orgs"><div v-for="n in 3" :key="n" class="pp-orgcard"><span class="pp-sk" style="width:48px;height:48px"></span><div style="flex:1"><span class="pp-sk" style="width:50%;height:15px"></span><span class="pp-sk" style="width:70%"></span></div></div></template>
+    <button v-for="o in shown" :key="o.id" type="button" class="pp-orgcard" :class="{ 'is-open': open && form.id === o.id }" @click="edit(o)">
+        <span class="pp-orgcard-ico" :style="{ background: o.color, color: o.text_color }"><i class="fa-solid" :class="o.icon"></i></span>
+        <span class="pp-orgcard-main"><b>[[ o.name ]]</b><small>[[ o.website ? host(o.website) : 'No website' ]]</small>
+            <people-faces :people="o.people" :total="o.members" empty="No member yet"></people-faces></span>
+        <i class="fa-solid fa-chevron-right pp-go"></i></button>
+</div>
+
+<v2-drawer v-if="open" :label="form.id ? 'Edit ' + form.name : 'New organisation'" @close="close">
+    <template #head>
+        <span class="pp-orgcard-ico" :style="{ background: preview.color, color: preview.text_color }"><i class="fa-solid" :class="preview.icon"></i></span>
+        <div class="pp-who"><h2>[[ form.name.trim() || 'New organisation' ]]</h2><p>Its badge: <org-badge :org="preview"></org-badge></p></div>
+    </template>
+    <form id="pp-org" class="pp-form pp-sec" @submit.prevent="save">
+        <header class="v2-sec"><h2>Badge</h2></header>
+        <label>Name<input v-model="form.name" type="text" maxlength="100" placeholder="CIRCL" required></label>
+        <label>Short text on the badge<input v-model="form.label" type="text" maxlength="40" :placeholder="form.name.trim() || 'The name when empty'"></label>
+        <label>Website<input v-model="form.website" type="text" maxlength="256" placeholder="circl.lu"></label>
+        <div class="pp-field"><span>Colour</span>
+            <div class="pp-colors"><button v-for="c in COLORS" :key="c" type="button" :style="{ background: c }" :class="{ 'is-on': form.color.toLowerCase() === c }" :aria-label="'Colour ' + c" :aria-pressed="form.color.toLowerCase() === c" @click="form.color = c"></button>
+                <label class="pp-color-own" title="Another colour"><input type="color" :value="validColor && form.color.length === 7 ? form.color : '#1d4ed8'" @input="form.color = $event.target.value"><i class="fa-solid fa-eye-dropper"></i></label>
+                <input v-model.trim="form.color" type="text" maxlength="7" class="pp-hex" :class="{ 'is-bad': !validColor }" aria-label="Hex code"></div></div>
+        <div class="pp-field"><span>Icon</span><icon-picker v-model="form.icon" label="" :color="preview.color" all-icons></icon-picker></div>
+    </form>
+    <section v-if="form.id" class="pp-sec">
+        <header class="v2-sec"><h2>People</h2><a v-if="members && members.length" class="v2-sec__note pp-link" :href="'/account/admin/all_users?org=' + form.id">View [[ members.length === 1 ? 'this user' : 'these ' + members.length + ' users' ]]<i class="fa-solid fa-arrow-right"></i></a></header>
+        <person-picker :search="search" :busy="busy" @pick="p => setMember(p, true)"></person-picker>
+        <p v-if="members && !members.length" class="pp-note">Nobody yet. Search a person above.</p>
+        <ul class="pp-members"><template v-if="!members"><li v-for="n in 2" :key="n" class="pp-member"><span class="pp-sk pp-sk--ava"></span><span class="pp-sk" style="width:130px"></span></li></template>
+            <li v-for="p in members || []" :key="p.id" class="pp-member"><person-avatar :person="p" :size="32"></person-avatar><div><a :href="'/account/admin/all_users?user=' + p.id">[[ p.username ]]</a></div>
+                <button type="button" class="pp-x" :disabled="busy" :aria-label="'Remove ' + p.username" :title="'Remove ' + p.username" @click="setMember(p, false)"><i class="fa-solid fa-xmark"></i></button></li></ul>
+    </section>
+    <p v-else class="pp-note">Create it first, then add its people here.</p>
+    <section v-if="form.id" class="pp-sec pp-sec--end"><p class="pp-note">Its people keep their account and lose the badge.</p>
+        <button type="button" class="imp-btn pp-del" :disabled="busy" @click="remove"><i class="fa-solid fa-trash"></i>Delete the organisation</button></section>
+    <template #foot><button type="button" class="imp-btn" @click="close">Close</button>
+        <button type="submit" form="pp-org" class="imp-btn imp-btn--main" :disabled="busy || form.name.trim().length < 2 || !validColor || !changed">[[ form.id ? 'Save' : 'Create' ]]</button></template>
+</v2-drawer>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountOrganisations } from '/static/js/v2/people/organisationsPage.js'
+    mountOrganisations('#main-container')
+</script>
+{% endblock %}

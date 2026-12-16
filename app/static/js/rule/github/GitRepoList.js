@@ -12,6 +12,7 @@
  *
  * Props: csrfToken, canManage. CSS: css/v2/rule/git_sources.css (+ components/filter-menu.css).
  */
+import { startView } from '/static/js/components/phoneView.js'
 import CopyButton from '/static/js/components/CopyButton.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js';
 import FormatChip, { formatLook } from '/static/js/rule/formatChip.js';
@@ -62,7 +63,7 @@ export default {
         const items = ref([]);
         const loading = ref(false), loaded = ref(false);
         const page = ref(1), totalPages = ref(1), total = ref(0);
-        const view = ref(localStorage.getItem(VIEW_KEY) || 'card');
+        const view = ref(startView(localStorage.getItem(VIEW_KEY) || 'card'));
         watch(view, v => localStorage.setItem(VIEW_KEY, v));
         const perPage = ref(localStorage.getItem(PER_KEY) || '24');
         watch(perPage, v => { localStorage.setItem(PER_KEY, v); fetchPage(1); });

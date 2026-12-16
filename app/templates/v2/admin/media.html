@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Moderation › Media (/admin/media), shown instead of admin/media.html in v2 mode: folders on the left,
+   files on the right, one page at a time (features/admin/media/media_browse.py). Scripts: js/v2/moderation/mediaPage.js,
+   MediaPanel.js, mediaParts.js. CSS: css/v2/list.css, css/v2/moderation/moderation.css (md2-*). #}
+{% block title %}Media — Rulezet{% endblock %}
+{% block head %}{% include 'v2/admin/_moderation_head.html' %}{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-moderation" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-images"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Media</h1>
+            <p class="v2-ph-desc">The images of the site and every file people uploaded: see what uses them, replace or clean them.</p></div>
+        <div class="imp-head-actions"><button v-if="lib" type="button" class="imp-btn imp-btn--main" @click="ask()"><i class="fa-solid fa-plus"></i>Add images</button></div>
+    </div>
+</div>
+
+<div class="md2">
+<!-- folders -->
+<button type="button" class="md2-open" :aria-expanded="browsing" @click="browsing = !browsing"><i class="fa-regular fa-folder-open"></i><span>[[ current ? current.label : 'Folders' ]][[ trail.length ? ' / ' + trail[trail.length - 1].name : '' ]]</span><i class="fa-solid" :class="browsing ? 'fa-chevron-up' : 'fa-chevron-down'"></i></button>
+<nav class="md2-tree" :class="{ 'is-browsing': browsing }" aria-label="Folders">
+    <template v-if="!sources"><span v-for="n in 9" :key="n" class="v2-sk" :style="{ width: 50 + (n * 19) % 45 + '%', height: '16px', margin: '.75rem .4rem' }"></span></template>
+    <section v-for="g in groups" v-else :key="g.name"><h2>[[ g.name ]]</h2>
+        <template v-for="s in g.items" :key="s.key">
+            <div class="md2-node" :class="{ 'is-on': at.source === s.key && !at.folder }"><button type="button" class="md2-node-name" :title="s.where" @click="go(s.key)"><i class="fa-solid" :class="s.icon"></i><span>[[ s.label ]]</span><b>[[ num(s.count) ]]</b></button>
+                <button v-if="s.folders.length" type="button" class="md2-node-fold" :aria-expanded="unfolded.has(s.key)" :aria-label="'Folders of ' + s.label" @click="unfold(s.key)"><i class="fa-solid fa-chevron-right"></i></button></div>
+            <div v-for="f in visible(s)" :key="s.key + f.path" class="md2-node" :class="{ 'is-on': at.source === s.key && at.folder === f.path }" :style="{ '--d': f.depth + 1 }"><button type="button" class="md2-node-name" :title="f.path" @click="go(s.key, f.path)"><i class="fa-regular fa-folder"></i><span>[[ f.name ]]</span><b>[[ num(f.count) ]]</b></button>
+                <button v-if="hasChildren(s, f)" type="button" class="md2-node-fold" :aria-expanded="unfolded.has(s.key + '/' + f.path)" :aria-label="'Folders of ' + f.name" @click="unfold(s.key + '/' + f.path)"><i class="fa-solid fa-chevron-right"></i></button></div>
+        </template></section>
+</nav>
+
+<!-- files -->
+<div class="md2-main" :class="{ 'is-over': over }" @dragover.prevent="over = lib" @dragleave.self="over = false" @drop.prevent="drop">
+    <v2-list-bar :list="list" noun="file" :placeholder="lib ? 'Search a file in this folder…' : 'Search a file, a person, a post…'">
+        <template #note><span v-if="list.data && list.total" class="md2-weight">[[ size(list.data.size) ]]</span><label v-if="list.items.length" class="mo-all"><input type="checkbox" class="v2-row-check" :checked="all" @change="tickAll">Select the page</label></template>
+    </v2-list-bar>
+    <div class="md2-trail"><button type="button" @click="go(at.source)">[[ current ? current.label : '…' ]]</button><template v-for="t in trail" :key="t.path"><i class="fa-solid fa-chevron-right"></i><button type="button" @click="go(at.source, t.path)">[[ t.name ]]</button></template>
+        <button v-if="current && current.deleted" type="button" class="md2-gone" @click="showGone"><i class="fa-solid fa-trash-can-arrow-up"></i>[[ num(current.deleted) ]] deleted here</button></div>
+
+    <div v-if="list.loading" class="md2-grid" aria-busy="true"><div v-for="n in 12" :key="n" class="md2-card"><span class="md2-thumb v2-sk"></span><div class="md2-card-txt"><span class="v2-sk" style="width:75%"></span><span class="v2-sk" style="width:45%"></span></div></div></div>
+    <v2-list-empty v-else-if="!list.items.length" :list="list" icon="fa-regular fa-folder-open" noun="file">This folder is empty.</v2-list-empty>
+    <div v-else class="md2-grid">
+        <article v-for="f in list.items" :key="f.rel" class="md2-card" :class="{ 'is-open': file === f.rel, 'is-ticked': ticked.has(f.rel) }" @click="open(f, $event)">
+            <label class="md2-tick"><input type="checkbox" class="v2-row-check" :checked="ticked.has(f.rel)" :aria-label="'Select ' + f.name" @change="tick(f)"></label>
+            <div class="md2-thumb"><img v-if="f.is_image" :src="f.thumb" alt="" loading="lazy" decoding="async"><i v-else class="fa-solid" :class="fileIcon(f.ext)"></i></div>
+            <div class="md2-card-txt"><button type="button" :title="f.rel" @click.stop="open(f)">[[ f.owner && !f.is_image ? f.owner.label : f.name ]]</button>
+                <small><template v-if="f.width">[[ f.width ]]×[[ f.height ]], </template>[[ size(f.size) ]]</small>
+                <small v-if="!lib" :class="{ 'md2-none': !f.owner }">[[ f.owner ? (f.is_image ? f.owner.label : f.name) : 'Used nowhere' ]]</small>
+                <small v-else-if="used(f) === undefined"><span class="v2-sk" style="width:60px;margin:.2rem 0"></span></small>
+                <small v-else :class="{ 'md2-none': !used(f) }">[[ used(f) ? 'Used in ' + used(f) + (used(f) === 1 ? ' place' : ' places') : 'Used nowhere' ]]</small>
+                <span v-if="f.status" class="v2-pill is-seen">[[ f.status === 'changed' ? 'Replaced here' : 'Added here' ]]</span></div>
+        </article>
+    </div>
+    <pagination-component v-if="list.pages > 1" :current-page="list.page" :total-pages="list.pages" @change-page="list.goTo"></pagination-component>
+    <div v-if="over" class="md2-drop"><i class="fa-solid fa-cloud-arrow-up"></i>Drop the images to add them here</div>
+</div>
+</div>
+
+<div v-if="ticked.size" class="v2-bulk" role="status"><span>[[ ticked.size ]] selected</span>
+    <button type="button" class="imp-btn imp-btn--danger" :disabled="working" @click="removeTicked"><i class="fa-solid fa-trash"></i>[[ working ? 'Deleting…' : 'Delete' ]]</button>
+    <button type="button" class="v2-dialog-x" aria-label="Clear the selection" @click="ticked.clear()"><i class="fa-solid fa-xmark"></i></button></div>
+
+<media-panel v-if="file" :source="at.source" :rel="file" @close="close" @changed="changed" @renamed="renamed"></media-panel>
+
+<v2-dialog v-if="adding" title="Add images" :sub="'To ' + (current ? current.where : '') + ', on this instance only.'" icon="fa-solid fa-image" @close="adding = false">
+    <form id="md2-add" class="pp-form" @submit.prevent="add">
+        <label>Images<input type="file" multiple :accept="IMAGES" @change="queue = [...$event.target.files]"></label>
+        <ul v-if="queue.length" class="md2-queue"><li v-for="f in queue" :key="f.name">[[ f.name ]] <small>[[ size(f.size) ]]</small></li></ul>
+        <label>Folder<select v-model="form.folder"><option value="">Top folder</option><option v-for="f in folders" :key="f.path" :value="f.path">[[ f.path ]]</option><option value="__new__">New folder…</option></select></label>
+        <label v-if="form.folder === '__new__'">Name of the folder<input v-model="form.fresh" type="text" placeholder="covers/2026"></label>
+    </form>
+    <template #actions><button type="button" class="imp-btn" @click="adding = false">Cancel</button>
+        <button type="submit" form="md2-add" class="imp-btn imp-btn--main" :disabled="!queue.length || sending">[[ sending ? 'Sending…' : queue.length > 1 ? 'Add ' + queue.length + ' images' : 'Add the image' ]]</button></template>
+</v2-dialog>
+<v2-dialog v-if="gone" title="Deleted on this instance" sub="They are still in git: each one can be put back." icon="fa-solid fa-trash-can-arrow-up" @close="gone = null">
+    <span v-if="!gone.length" class="v2-sk" style="width:60%"></span>
+    <ul class="md2-goner"><li v-for="rel in gone" :key="rel"><code>[[ rel ]]</code><button type="button" class="imp-btn pp-btn-s" @click="bringBack(rel)">Restore</button></li></ul>
+    <template #actions><button type="button" class="imp-btn" @click="gone = null">Close</button></template>
+</v2-dialog>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountMedia } from '/static/js/v2/moderation/mediaPage.js'
+    mountMedia('#main-container')
+</script>
+{% endblock %}

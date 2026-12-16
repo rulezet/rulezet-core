@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Roles (/admin/roles/list), shown instead of roles/role_list.html in v2 mode.
+   Script: js/v2/people/rolesPage.js. CSS: css/v2/people/people.css. #}
+{% block title %}Roles — Rulezet{% endblock %}
+{% block head %}{% include 'v2/admin/_people_head.html' %}{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-people" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-user-lock"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Roles</h1>
+            <p class="v2-ph-desc">Give someone one part of the platform to manage, without making them an admin.</p></div>
+        <div class="imp-head-actions"><button type="button" class="imp-btn imp-btn--main" @click="ask"><i class="fa-solid fa-plus"></i>New role</button></div>
+    </div>
+</div>
+
+<div class="pp-roles">
+    <a href="/admin/roles/admin" class="pp-rolecard is-admin">
+        <span class="pp-rolecard-ico"><i class="fa-solid fa-crown"></i></span>
+        <h2>Admin</h2><p>Everything on Rulezet, on every page. Built in: it cannot be changed or deleted.</p>
+        <ul><li style="--c:#d98a1f"><i class="fa-solid fa-infinity"></i>Every permission</li></ul>
+        <footer><people-faces v-if="data" :people="data.admin.people" :total="data.admin.user_count"></people-faces><span v-else class="pp-sk" style="width:110px"></span><i class="fa-solid fa-arrow-right"></i></footer>
+    </a>
+    <template v-if="!data"><div v-for="n in 4" :key="n" class="pp-rolecard"><span class="pp-sk" style="width:40px;height:40px"></span><span class="pp-sk" style="width:50%;height:16px"></span><span class="pp-sk" style="width:90%"></span><span class="pp-sk" style="width:60%"></span></div></template>
+    <a v-for="r in roles" :key="r.id" :href="'/admin/roles/detail/' + r.id" class="pp-rolecard">
+        <span class="pp-rolecard-ico"><i class="fa-solid fa-user-shield"></i></span>
+        <h2>[[ r.name ]]<i v-if="r.is_system" class="fa-solid fa-lock" title="Comes with Rulezet: its permissions can be changed, it cannot be deleted"></i></h2>
+        <p>[[ r.description || 'No description.' ]]</p>
+        <ul><li v-for="p in r.permissions" :key="p.id" :style="{ '--c': permissionLook(p.key).color }"><i :class="permissionLook(p.key).icon"></i>[[ p.label || p.key ]]</li>
+            <li v-if="!r.permissions.length" class="is-none"><i class="fa-solid fa-ban"></i>Allows nothing yet</li></ul>
+        <footer><people-faces :people="r.people" :total="r.user_count" empty="Nobody has it"></people-faces><i class="fa-solid fa-arrow-right"></i></footer>
+    </a>
+</div>
+
+<section v-if="data && data.permissions.length" class="pp-block">
+    <header class="v2-sec"><h2>Who can do what</h2><span class="v2-sec__note">click a role to change it</span></header>
+    <div class="pp-table-wrap"><table class="pp-table pp-matrix">
+        <thead><tr><th>Permission</th><th><a href="/admin/roles/admin">Admin</a></th><th v-for="r in roles" :key="r.id"><a :href="'/admin/roles/detail/' + r.id">[[ r.name ]]</a></th></tr></thead>
+        <tbody><tr v-for="p in data.permissions" :key="p.id">
+            <th scope="row"><span class="pp-perm" :style="{ '--c': permissionLook(p.key).color }"><i :class="permissionLook(p.key).icon"></i></span><span><b>[[ p.label || p.key ]]</b><small>[[ p.description ]]</small></span></th>
+            <td><i class="fa-solid fa-check is-yes" aria-label="Yes"></i></td>
+            <td v-for="r in roles" :key="r.id"><i v-if="can(r, p)" class="fa-solid fa-check is-yes" aria-label="Yes"></i><span v-else class="pp-none" aria-label="No">·</span></td></tr></tbody>
+    </table></div>
+</section>
+
+<v2-dialog v-if="creating" title="New role" sub="Next, choose what it allows and who has it." icon="fa-solid fa-user-shield" @close="creating = false">
+    <form id="pp-new-role" class="pp-form" @submit.prevent="create">
+        <label>Name<input v-model="form.name" type="text" maxlength="64" placeholder="Curator" required autofocus></label>
+        <label>Description<textarea v-model="form.description" rows="2" placeholder="Reviews and tags the rules of the community"></textarea></label>
+    </form>
+    <template #actions><button type="button" class="imp-btn" @click="creating = false">Cancel</button>
+        <button type="submit" form="pp-new-role" class="imp-btn imp-btn--main" :disabled="!form.name.trim() || busy">Create the role</button></template>
+</v2-dialog>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountRoles } from '/static/js/v2/people/rolesPage.js'
+    mountRoles('#main-container')
+</script>
+{% endblock %}

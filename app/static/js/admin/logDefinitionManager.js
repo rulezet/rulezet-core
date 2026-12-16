@@ -5,6 +5,7 @@
  *
  * Expose: fetchData()
  */
+import { startView } from '/static/js/components/phoneView.js'
 import PaginationComponent from '/static/js/rule/paginationComponent.js'
 
 const { ref, reactive, computed, onMounted } = Vue
@@ -278,7 +279,7 @@ export default {
         const total      = ref(0)
         const totalPages = ref(1)
         const loading    = ref(false)
-        const viewMode   = ref('table')
+        const viewMode   = ref(startView('table'))
         const page       = ref(1)
         const sortKey    = ref('action_key')
         const sortDir    = ref('asc')

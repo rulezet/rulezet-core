@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{# Rulezet v2 — Users (/account/admin/all_users), shown instead of admin/user_list.html in v2 mode. The list only
+   shows; a click on a user opens the side panel where everything is managed (js/v2/people/UserPanel.js): rights and
+   roles, organisations, email and identity verification, deletion. Organisations have their own page
+   (v2/admin/organisations.html). Script: js/v2/people/usersPage.js. CSS: css/v2/people/people.css. #}
+{% block title %}Users — Rulezet{% endblock %}
+{% block head %}{% include 'v2/admin/_people_head.html' %}{% endblock %}
+{% block content %}
+<div class="v2-page v2-page--wide v2-imports v2-git v2-people" id="main-container" v-cloak>
+<div class="v2-ph">
+    <div class="v2-ph-inner">
+        <span class="v2-ph-icon"><i class="fa-solid fa-users"></i></span>
+        <div class="imp-head"><h1 class="v2-ph-title">Users</h1>
+            <p class="v2-ph-desc">Everyone with an account. Click a person to see and change their rights, organisations and verification.</p></div>
+    </div>
+</div>
+
+<div class="grl-toolbar">
+    <div class="grl-search"><i class="fas fa-search"></i>
+        <input v-model="q" type="text" placeholder="Search a name, a username, an email…" aria-label="Search the users" @input="onSearch" @keydown.esc="q && clearSearch()">
+        <button v-if="q" type="button" @click="clearSearch" aria-label="Clear the search"><i class="fas fa-xmark"></i></button></div>
+    <button type="button" class="pp-eye" :class="{ 'is-on': showEmails }" :aria-pressed="showEmails" @click="showEmails = !showEmails"><i :class="showEmails ? 'fa-regular fa-eye' : 'fa-regular fa-eye-slash'"></i><span>Emails [[ showEmails ? 'shown' : 'hidden' ]]</span></button>
+    <div class="grl-view" role="group" aria-label="View">
+        <button type="button" :class="{ 'is-on': view === 'table' }" @click="setView('table')" title="Table"><i class="fas fa-list"></i></button>
+        <button type="button" :class="{ 'is-on': view === 'cards' }" @click="setView('cards')" title="Cards"><i class="fas fa-table-cells-large"></i></button>
+    </div>
+</div>
+<div class="grl-head">
+    <span class="grl-count"><template v-if="total || !loading"><b>[[ num(total) ]]</b> user[[ total === 1 ? '' : 's' ]]</template><span v-else class="pp-sk" style="width:70px"></span></span>
+    <div class="lt-menus">
+        <filter-menu v-for="(m, i) in menus" :key="m.key" :label="m.label" :model-value="f[m.key]" @update:model-value="v => setFilter(m.key, v)" :load="m.load" no-search skeleton :align="i === 0 ? 'start' : 'end'"></filter-menu>
+        <filter-menu :label="'Sort: ' + sortLabel" title="Sort by" :model-value="sort" @update:model-value="v => v && setSort(v)" :options="SORTS"></filter-menu>
+    </div>
+    <div v-if="chips.length" class="lt-chips grl-chips pp-chips">
+        <span v-for="c in chips" :key="c.key" class="lt-chip"><span class="lt-chip-key">[[ c.label ]]:</span>[[ c.text ]]<button type="button" @click="setFilter(c.key, '')" :aria-label="'Remove ' + c.label"><i class="fas fa-xmark"></i></button></span>
+        <button type="button" class="lt-chips-clear" @click="clearFilters"><i class="fas fa-xmark me-1"></i>Clear filters</button>
+    </div>
+</div>
+
+<div v-if="!loading && !users.length" class="pp-empty"><i class="fa-solid fa-user-slash"></i>
+    <template v-if="chips.length || search">No user matches. <button type="button" class="pp-link" @click="clearFilters">Clear the filters</button></template><template v-else>No user yet.</template></div>
+
+<!-- table -->
+<div v-else-if="view === 'table'" class="pp-table-wrap">
+    <table class="pp-table">
+        <thead><tr>
+            <th :aria-sort="ariaSort('first_name')"><button type="button" @click="sortBy('first_name')">Person<i class="fas" :class="sortIcon('first_name')"></i></button></th>
+            <th>Rights</th><th>Organisations</th>
+            <th class="is-num" :aria-sort="ariaSort('rules')"><button type="button" @click="sortBy('rules')">Rules<i class="fas" :class="sortIcon('rules')"></i></button></th>
+            <th :aria-sort="ariaSort('seen')"><button type="button" @click="sortBy('seen')">Last active<i class="fas" :class="sortIcon('seen')"></i></button></th>
+            <th :aria-sort="ariaSort('created_at')"><button type="button" @click="sortBy('created_at')">Joined<i class="fas" :class="sortIcon('created_at')"></i></button></th>
+            <th><span class="visually-hidden">Open</span></th>
+        </tr></thead>
+        <tbody v-if="loading"><tr v-for="n in 8" :key="n"><td><div class="pp-person"><span class="pp-sk pp-sk--ava"></span><div><span class="pp-sk" style="width:130px"></span><span class="pp-sk" style="width:180px"></span></div></div></td><td v-for="m in 6" :key="m"><span class="pp-sk" style="width:60px"></span></td></tr></tbody>
+        <tbody v-else>
+            <tr v-for="x in users" :key="x.id" :class="{ 'is-open': current && current.id === x.id }" @click="open(x, $event)">
+                <td><div class="pp-person"><person-avatar :person="x" :size="38" :online="isOnline(x)"></person-avatar>
+                    <div><button type="button" class="pp-name" @click.stop="open(x)">[[ displayName(x) ]]</button><i v-if="x.identity_verified" class="fa-solid fa-circle-check pp-tick" title="Identity verified by an admin"></i><span v-if="x.id === currentUserId" class="pp-tag">You</span>
+                        <small><span :class="{ 'pp-blur': !showEmails }">[[ x.email ]]</span><em v-if="!x.is_verified" class="pp-warn">email not verified</em></small></div></div></td>
+                <td><span v-if="x.admin" class="pp-role is-admin"><i class="fa-solid fa-crown"></i>Admin</span>
+                    <span v-else v-for="r in x.roles" :key="r.id" class="pp-role">[[ r.name ]]</span><span v-if="!x.admin && !x.roles.length" class="pp-none">—</span></td>
+                <td><org-badge v-for="o in x.organisations" :key="o.id" :org="o"></org-badge><span v-if="!x.organisations.length" class="pp-none">—</span></td>
+                <td class="is-num">[[ num(x.rule_count) ]]</td>
+                <td><span :class="{ 'pp-online': isOnline(x) }">[[ isOnline(x) ? 'Online' : ago(x.last_seen) ]]</span></td>
+                <td class="pp-date">[[ x.created_at || '—' ]]</td>
+                <td class="pp-go"><i class="fa-solid fa-chevron-right"></i></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- cards -->
+<div v-else class="pp-cards">
+    <template v-if="loading"><div v-for="n in 9" :key="n" class="pp-card"><div class="pp-card-top"><span class="pp-sk pp-sk--ava" style="--s:52px"></span><div style="flex:1"><span class="pp-sk" style="width:60%"></span><span class="pp-sk" style="width:80%"></span></div></div><span class="pp-sk" style="width:40%;height:20px"></span><span class="pp-sk" style="width:100%;height:34px"></span></div></template>
+    <article v-else v-for="x in users" :key="x.id" class="pp-card" :class="{ 'is-open': current && current.id === x.id }" @click="open(x, $event)">
+        <div class="pp-card-top"><person-avatar :person="x" :size="52" :online="isOnline(x)"></person-avatar>
+            <div class="pp-card-id"><button type="button" class="pp-name" @click.stop="open(x)">[[ displayName(x) ]]</button><i v-if="x.identity_verified" class="fa-solid fa-circle-check pp-tick" title="Identity verified by an admin"></i><span v-if="x.id === currentUserId" class="pp-tag">You</span>
+                <small :class="{ 'pp-blur': !showEmails }">[[ x.email ]]</small></div></div>
+        <div class="pp-card-badges"><span v-if="x.admin" class="pp-role is-admin"><i class="fa-solid fa-crown"></i>Admin</span><span v-else v-for="r in x.roles" :key="r.id" class="pp-role">[[ r.name ]]</span><org-badge v-for="o in x.organisations" :key="'o' + o.id" :org="o"></org-badge>
+            <span v-if="!x.is_verified" class="pp-warn">Email not verified</span><span v-if="!x.admin && !x.roles.length && !x.organisations.length && x.is_verified" class="pp-none">No role or organisation</span></div>
+        <dl class="pp-card-figs"><div><dt>Rules</dt><dd>[[ num(x.rule_count) ]]</dd></div><div><dt>Bundles</dt><dd>[[ num(x.bundle_count) ]]</dd></div><div class="is-wide"><dt>Last active</dt><dd :class="{ 'pp-online': isOnline(x) }">[[ isOnline(x) ? 'Online' : ago(x.last_seen) ]]</dd></div></dl>
+    </article>
+</div>
+
+<pagination-component v-if="totalPages > 1" :current-page="page" :total-pages="totalPages" @change-page="goToPage"></pagination-component>
+<user-panel v-if="current" :user="current" :roles="roles" :orgs="orgs" :current-user-id="currentUserId" @close="close" @deleted="onDeleted"></user-panel>
+</div>
+{% endblock %}
+{% block script %}
+<script type="module">
+    import { mountUsers } from '/static/js/v2/people/usersPage.js'
+    mountUsers('#main-container', { currentUserId: {{ current_user.id }} })
+</script>
+{% endblock %}

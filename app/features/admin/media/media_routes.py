@@ -1,9 +1,10 @@
 """media_routes.py — the admin Media manager (/admin/media): the site's images
 (library) and the uploaded files, see media_core.py. Admin only."""
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, jsonify, redirect, request, send_file, url_for
 from flask_login import current_user
 
 from app.core.utils.activity_log import log_activity
+from app.features.admin.media import media_browse as Browse
 from app.features.admin.media import media_core as MediaModel
 
 media_blueprint = Blueprint('media', __name__)
@@ -30,8 +31,57 @@ def _upload_data():
 
 @media_blueprint.route('/admin/media', methods=['GET'])
 def media_page():
-    return render_template('admin/media.html',
-                           library_roots={k: v[0] for k, v in MediaModel.LIBRARY_ROOTS.items()})
+    from app.features.ui.ui_core import render_ui
+    return render_ui('admin/media.html',
+                     library_roots={k: v[0] for k, v in MediaModel.LIBRARY_ROOTS.items()})
+
+
+# ── v2 page: folders, then one page of files at a time (media_browse.py) ───
+
+@media_blueprint.route('/admin/media/sources.json', methods=['GET'])
+def media_sources():
+    return jsonify({'success': True, 'sources': Browse.sources()})
+
+
+@media_blueprint.route('/admin/media/files.json', methods=['GET'])
+def media_files():
+    a = request.args
+    try:
+        data = Browse.browse(a.get('source'), a.get('folder'), a.get('search'), a.get('only'), a.get('sort'), a.get('page', 1, type=int))
+    except ValueError as exc:
+        return _error(exc)
+    return jsonify({'success': True, **data})
+
+
+@media_blueprint.route('/admin/media/usage.json', methods=['POST'])
+def media_usage():
+    data = request.get_json(silent=True) or {}
+    rels = data.get('rels')
+    if not isinstance(rels, list) or not all(isinstance(r, str) for r in rels):
+        return _error('rels (a list) required')
+    try:
+        return jsonify({'success': True, 'usage': Browse.usage(data.get('source'), rels)})
+    except ValueError as exc:
+        return _error(exc)
+
+
+@media_blueprint.route('/admin/media/file.json', methods=['GET'])
+def media_file():
+    try:
+        return jsonify({'success': True, 'file': Browse.detail(request.args.get('source'), request.args.get('rel', ''))})
+    except ValueError as exc:
+        return _error(exc, 404)
+
+
+@media_blueprint.route('/admin/media/thumb/<string:source>/<path:rel>', methods=['GET'])
+def media_thumb(source, rel):
+    """A light preview for the grid; the browser keeps it (the address changes with the file)."""
+    try:
+        resp = send_file(Browse.thumbnail(source, rel), mimetype='image/webp')
+    except (ValueError, OSError):
+        abort(404)
+    resp.headers['Cache-Control'] = 'private, max-age=604800'
+    return resp
 
 
 # ── library (static/images, static/image) ──────────────────────────────────

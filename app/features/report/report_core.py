@@ -77,7 +77,7 @@ class _Page:
 
 
 def get_combined_page(page, per_page=20, object_type=None, status=None, search=None,
-                      sort='created_at', direction='desc'):
+                      sort='created_at', direction='desc', reason=None):
     """Query both Report and RepportRule, merge, sort and paginate."""
     from app.core.db_class.report import RepportRule
     from app.core.db_class.rule import Rule
@@ -88,6 +88,8 @@ def get_combined_page(page, per_page=20, object_type=None, status=None, search=N
         q = q.filter(Report.object_type == object_type)
     if status:
         q = q.filter(Report.status == status)
+    if reason:
+        q = q.filter(Report.reason == reason)
     if search:
         q = q.join(Report.user).filter(
             db.or_(
@@ -106,6 +108,8 @@ def get_combined_page(page, per_page=20, object_type=None, status=None, search=N
         # specific status OR when filtering for 'pending' (they're all pending).
         if not status or status == 'pending':
             lq = RepportRule.query
+            if reason:
+                lq = lq.filter(RepportRule.reason == reason)
             if search:
                 lq = lq.join(RepportRule.rule, isouter=True) \
                         .join(RepportRule.user, isouter=True)
@@ -166,22 +170,25 @@ def delete_legacy_report(legacy_id):
     return True
 
 
-def resolve_report(report_id):
+def _decide(report_id, status, by):
+    """Close a report; who closed it and when is kept in the same fields as "checked"."""
     r = get_report_by_id(report_id)
     if not r:
         return False
-    r.status = 'resolved'
+    r.status = status
+    if by:
+        r.checked_by_id = by
+        r.checked_at = datetime.datetime.now(datetime.timezone.utc)
     db.session.commit()
     return True
 
 
-def dismiss_report(report_id):
-    r = get_report_by_id(report_id)
-    if not r:
-        return False
-    r.status = 'dismissed'
-    db.session.commit()
-    return True
+def resolve_report(report_id, by=None):
+    return _decide(report_id, 'resolved', by)
+
+
+def dismiss_report(report_id, by=None):
+    return _decide(report_id, 'dismissed', by)
 
 
 def bulk_delete_reports(report_ids):
@@ -202,20 +209,24 @@ def bulk_delete_reports(report_ids):
     db.session.commit()
 
 
-def bulk_resolve_reports(report_ids):
+def _by(user_id):
+    return {'checked_by_id': user_id, 'checked_at': datetime.datetime.now(datetime.timezone.utc)} if user_id else {}
+
+
+def bulk_resolve_reports(report_ids, by=None):
     new_ids = [int(r) for r in report_ids if not str(r).startswith('legacy-')]
     if new_ids:
         Report.query.filter(Report.id.in_(new_ids)).update(
-            {'status': 'resolved'}, synchronize_session=False
+            {'status': 'resolved', **_by(by)}, synchronize_session=False
         )
         db.session.commit()
 
 
-def bulk_dismiss_reports(report_ids):
+def bulk_dismiss_reports(report_ids, by=None):
     new_ids = [int(r) for r in report_ids if not str(r).startswith('legacy-')]
     if new_ids:
         Report.query.filter(Report.id.in_(new_ids)).update(
-            {'status': 'dismissed'}, synchronize_session=False
+            {'status': 'dismissed', **_by(by)}, synchronize_session=False
         )
         db.session.commit()
 

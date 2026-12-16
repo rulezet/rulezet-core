@@ -29,6 +29,7 @@
  *   preview-rule(rule)  — user wants to preview a rule in the editor panel
  */
 
+import { startView } from '/static/js/components/phoneView.js'
 import PaginationComponent       from '/static/js/rule/paginationComponent.js'
 import MultiVulnerabilityFilter  from '/static/js/vulnerability/multiVulnerabilityFilter.js'
 import MultiSourceFilter         from '/static/js/rule/multiSourceFilter.js'
@@ -477,7 +478,7 @@ export default {
         const total      = ref(0)
         const totalPages = ref(1)
         const loading    = ref(false)
-        const viewMode   = ref('table')
+        const viewMode   = ref(startView('table'))
         const draggingId = ref(null)
 
         // ── Pagination ────────────────────────────────────────────

@@ -71,7 +71,8 @@ def api_count():
 @login_required
 def page_admin():
     _require_admin()
-    return render_template('report/admin_reports.html')
+    from app.features.ui.ui_core import render_ui
+    return render_ui('report/admin_reports.html')
 
 
 # ── Admin: DataTable JSON feed ────────────────────────────────────────────────
@@ -88,7 +89,8 @@ def api_admin_data():
     sort        = request.args.get('sort', 'created_at')
     direction   = request.args.get('dir', 'desc')
 
-    paginated = get_combined_page(page, per_page, object_type, status, search, sort, direction)
+    paginated = get_combined_page(page, per_page, object_type, status, search, sort, direction,
+                                  reason=request.args.get('reason', '').strip() or None)
     return jsonify({
         'items':    paginated.items,   # already dicts
         'total':    paginated.total,
@@ -96,6 +98,44 @@ def api_admin_data():
         'per_page': per_page,
         'pages':    paginated.pages,
     })
+
+
+@report_blueprint.get('/admin/facet')
+@login_required
+def api_facet():
+    """v2 list: the values of one filter menu with their count."""
+    _require_admin()
+    from app.features.report import moderation_core
+    items = moderation_core.facet(request.args.get('field', ''), request.args)
+    if items is None:
+        return jsonify({'message': 'Unknown field'}), 400
+    return jsonify({'items': items})
+
+
+def _target(report_id):
+    """(type, id) of what a report is about, or None."""
+    from app.core.db_class.report import Report as ReportModel, RepportRule
+    rid = str(report_id)
+    number = rid[7:] if rid.startswith('legacy-') else rid
+    if not number.isdigit() or len(number) > 9:
+        return None
+    if rid.startswith('legacy-'):
+        r = RepportRule.query.get(int(number))
+        return ('rule', r.rule_id) if r else None
+    r = ReportModel.query.get(int(number))
+    return (r.object_type, r.object_id) if r else None
+
+
+@report_blueprint.get('/admin/<report_id>/context')
+@login_required
+def api_context(report_id):
+    """v2 panel: the reported content, and the other reports about it."""
+    _require_admin()
+    from app.features.report import moderation_core
+    target = _target(report_id)
+    if not target:
+        return jsonify({'message': 'Report not found', 'success': False}), 404
+    return jsonify({'success': True, **moderation_core.context(*target, report_id)})
 
 
 # ── Admin: single report actions ──────────────────────────────────────────────
@@ -107,7 +147,7 @@ def api_resolve(report_id):
     if str(report_id).startswith('legacy-'):
         return jsonify({'message': 'Legacy reports cannot be resolved (delete only)',
                         'toast_class': 'warning', 'success': False}), 400
-    ok = resolve_report(int(report_id))
+    ok = resolve_report(int(report_id), current_user.id)
     if not ok:
         return jsonify({'message': 'Report not found', 'toast_class': 'danger', 'success': False}), 404
     return jsonify({'message': 'Report marked as resolved', 'toast_class': 'success', 'success': True})
@@ -120,7 +160,7 @@ def api_dismiss(report_id):
     if str(report_id).startswith('legacy-'):
         return jsonify({'message': 'Legacy reports cannot be dismissed (delete only)',
                         'toast_class': 'warning', 'success': False}), 400
-    ok = dismiss_report(int(report_id))
+    ok = dismiss_report(int(report_id), current_user.id)
     if not ok:
         return jsonify({'message': 'Report not found', 'toast_class': 'danger', 'success': False}), 404
     return jsonify({'message': 'Report dismissed', 'toast_class': 'success-subtle', 'success': True})
@@ -198,6 +238,8 @@ def api_delete_target(report_id):
     if not ok:
         return jsonify({'message': f'Failed to delete {obj_type}',
                         'toast_class': 'danger', 'success': False}), 500
+    log_activity('admin.report_delete_target', f'Deleted the reported {obj_type} id={obj_id}',
+                 target_type=obj_type, target_id=obj_id, is_public=False)
     return jsonify({'message': f'{obj_type.capitalize()} deleted successfully',
                     'toast_class': 'success', 'success': True})
 
@@ -236,11 +278,11 @@ def api_bulk():
         return jsonify({'message': f'{len(ids)} report(s) deleted',
                         'toast_class': 'success', 'success': True})
     if action == 'resolve':
-        bulk_resolve_reports(ids)
+        bulk_resolve_reports(ids, current_user.id)
         return jsonify({'message': f'{len(ids)} report(s) resolved',
                         'toast_class': 'success', 'success': True})
     if action == 'dismiss':
-        bulk_dismiss_reports(ids)
+        bulk_dismiss_reports(ids, current_user.id)
         return jsonify({'message': f'{len(ids)} report(s) dismissed',
                         'toast_class': 'success-subtle', 'success': True})
     if action == 'check':
