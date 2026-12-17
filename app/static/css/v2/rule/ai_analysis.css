@@ -1,0 +1,37 @@
+/* Rulezet v2 — the AI analysis window (js/v2/rule/AiAnalysisDialog.js): choice, the report being written, its end. Window itself: css/v2/dialog.css. */
+.aia, .aia-pill { --a: #1d4ed8; } html[data-bs-theme="dark"] :is(.aia, .aia-pill) { --a: #79b8ff; }
+.v2-dialog.aia { width: min(680px, 100%); }
+.aia-types { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.aia-types button { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; padding: 1rem; border: 1px solid var(--border-color); border-radius: 12px; background: none; color: var(--text-color); text-align: left; transition: border-color .15s, background .15s; }
+.aia-types button:hover { border-color: color-mix(in srgb, var(--a) 50%, transparent); } .aia-types button.is-on { border-color: var(--a); background: color-mix(in srgb, var(--a) 6%, transparent); box-shadow: inset 0 0 0 1px var(--a); }
+.aia-types i { color: var(--a); font-size: 1.1rem; margin-bottom: .2rem; } .aia-types b { font: 700 .95rem 'Space Mono', ui-monospace, monospace; } .aia-types small { flex: 1; font-size: .82rem; line-height: 1.5; color: var(--subtle-text-color); } .aia-types em { margin-top: .35rem; font-size: .78rem; font-style: normal; font-weight: 600; }
+.aia-opts { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.6rem; margin-top: 1.1rem; font-size: .84rem; } .aia-opts label { display: flex; align-items: center; gap: .6rem; }
+.aia-opts select { height: 34px; max-width: 260px; padding: 0 .6rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg-color); color: var(--text-color); }
+
+.aia-run { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 1.6rem; align-items: center; min-height: 280px; }
+.aia-scene { position: relative; display: grid; place-items: center; height: 240px; border-radius: 12px; background: color-mix(in srgb, var(--a) 7%, transparent); }
+.aia-page { position: relative; width: 128px; height: 172px; padding: 15px 13px; overflow: hidden; border: 1px solid var(--border-color); border-radius: 7px; background: var(--card-bg-color); display: flex; flex-direction: column; justify-content: space-between; }
+.aia-page span { height: 5px; border-radius: 3px; background: var(--a); opacity: .13; } .aia-page span:nth-of-type(5n + 1) { height: 7px; }
+.aia-page span.is-in { opacity: .6; } .aia-scan { position: absolute; left: 0; right: 0; top: 0; height: 34px; opacity: 0; background: linear-gradient(transparent, color-mix(in srgb, var(--a) 30%, transparent)); border-bottom: 2px solid var(--a); }
+.aia-scene img { position: absolute; right: 2px; bottom: 4px; width: 78px; height: auto; }
+.aia-what ol { margin: 0 0 1.1rem; padding: 0; list-style: none; } .aia-what li { position: relative; display: flex; gap: .75rem; padding-bottom: .85rem; font-size: .88rem; color: var(--subtle-text-color); }
+.aia-what li > i { flex: none; width: 13px; height: 13px; margin-top: .25rem; border: 2px solid var(--border-color); border-radius: 50%; } .aia-what li:not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 21px; bottom: -2px; width: 1px; background: var(--border-color); }
+.aia-what li.is-done > i { border-color: #22a35a; background: #22a35a; } .aia-what li.is-now { color: var(--text-color); font-weight: 600; } .aia-what li.is-now > i { border-color: var(--a); background: var(--a); }
+.aia-what small { display: block; font-size: .8rem; font-weight: 400; color: var(--subtle-text-color); } .aia-what small b { margin-left: .3rem; font: 700 .74rem 'Space Mono', ui-monospace, monospace; color: var(--a); }
+.aia-what p { margin: .45rem 0 0; font: .76rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); }
+.aia-bar { height: 6px; overflow: hidden; border-radius: 99px; background: var(--light-bg-color); } .aia-bar span { display: block; width: 30%; height: 100%; border-radius: 99px; background: var(--a); transition: width .6s ease; }
+.aia-end { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 2.2rem 1.3rem; text-align: center; } .aia-end span { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 1.6rem; } .aia-end .is-ok { color: #15803d; background: rgba(34, 163, 90, .14); } .aia-end .is-bad { color: #dc2626; background: rgba(220, 38, 38, .1); } .aia-end p { margin: 0; overflow-wrap: anywhere; }
+.aia-pill { position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 1030; display: inline-flex; align-items: center; gap: .7rem; height: 42px; padding: 0 1.1rem; border: 1px solid var(--a); border-radius: 999px; background: var(--card-bg-color); color: var(--text-color); font-size: .84rem; font-weight: 600; box-shadow: 0 10px 28px rgba(15, 23, 42, .18); }
+.aia-dots { display: inline-flex; gap: 3px; } .aia-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--a); }
+@media (prefers-reduced-motion: no-preference) {
+    .aia-scene.is-read .aia-scan { opacity: 1; animation: aia-scan 1.9s ease-in-out infinite alternate; } @keyframes aia-scan { from { transform: translateY(-30px); } to { transform: translateY(150px); } }
+    .aia-scene:is(.is-write, .is-sum) .aia-page span.is-in { transform-origin: left; animation: aia-line .5s ease-out both, aia-glow 2.4s ease-in-out calc(var(--n) * .12s + .5s) infinite; animation-delay: calc(var(--n) * .12s), calc(var(--n) * .12s + .5s); }
+    @keyframes aia-line { from { transform: scaleX(0); } } @keyframes aia-glow { 50% { opacity: .3; } }
+    .aia-scene.is-wait .aia-page { animation: aia-wait 2s ease-in-out infinite; } @keyframes aia-wait { 50% { transform: translateY(-5px); } }
+    .aia-scene img { animation: aia-bob 2.8s ease-in-out infinite; } @keyframes aia-bob { 50% { transform: translateY(-5px) rotate(-2deg); } }
+    .aia-what li.is-now > i { animation: aia-pulse 1.5s ease-out infinite; } @keyframes aia-pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a) 45%, transparent); } to { box-shadow: 0 0 0 9px transparent; } }
+    .aia-bar.is-unknown span { animation: aia-slide 1.5s ease-in-out infinite; } @keyframes aia-slide { from { transform: translateX(-110%); } to { transform: translateX(340%); } }
+    .aia-dots i { animation: aia-dot 1.1s ease-in-out infinite; } .aia-dots i:nth-child(2) { animation-delay: .15s; } .aia-dots i:nth-child(3) { animation-delay: .3s; } @keyframes aia-dot { 40% { transform: translateY(-4px); } 80% { transform: none; } }
+    .aia-end span { animation: aia-pop .35s ease-out; } @keyframes aia-pop { from { transform: scale(.5); opacity: 0; } }
+}
+@media (max-width: 640px) { .aia-types { grid-template-columns: 1fr; } .aia-run { grid-template-columns: 1fr; gap: 1rem; } .aia-scene { height: 190px; } .aia-page { transform: scale(.9); } .aia-pill { right: .8rem; bottom: .8rem; } }

@@ -1,0 +1,13 @@
+{# Shared by the classic rule page (rule/detail_rule/detail_rule.html) and the v2 one (v2/rule/detail_rule/detail_rule.html): references read from the rule. #}
+                                {# v-pre: the values come from the rule's text, Vue must never read them as a template #}
+                                <ul class="rule-refs" v-pre>
+                                    {% for ref in rule.all_references %}
+                                    {% set is_url = ref.lower().startswith('http://') or ref.lower().startswith('https://') %}
+                                    <li>
+                                        <i class="fa-solid {{ 'fa-arrow-up-right-from-square' if is_url else 'fa-quote-left' }}"></i>
+                                        {% if is_url %}<a href="{{ ref }}" target="_blank" rel="noopener noreferrer">{{ ref }}</a>
+                                        {% else %}<span>{{ ref }}</span>{% endif %}
+                                        {% if ref in (rule.manual_references or []) and ref not in (rule.rule_references or []) %}<em class="rule-ref-manual">added by hand</em>{% endif %}
+                                    </li>
+                                    {% endfor %}
+                                </ul>

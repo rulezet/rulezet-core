@@ -1,0 +1,241 @@
+{# Shared by the classic rule page (rule/detail_rule/detail_rule.html) and the v2 one (v2/rule/detail_rule/detail_rule.html): how the score is calculated, download of a rule needing others, delete, ownership request. #}
+                <!-- Quality Score documentation modal -->
+                <div class="modal fade" :id="'qualityScoreDocModal' + currentRule.id" tabindex="-1" aria-hidden="true" style="z-index: 2000;">
+                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                        <div class="modal-content border-0 shadow-lg" style="border-radius: 15px;">
+                            <div class="modal-header border-0 pb-0">
+                                <h5 class="modal-title fw-bold"><i class="fa-solid fa-gauge-high me-2 text-primary"></i>How the Quality Score is calculated</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body py-3">
+                                <p class="text-muted small">
+                                    An objective 0-100 signal — how well documented, traceable and valid a rule is.
+                                    Separate from votes/favorites/comments, which only add a small capped bonus
+                                    on top and never affect the base score below.
+                                </p>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <div class="rounded-3 border p-3 h-100" style="background:var(--light-bg-color);">
+                                            <div class="fw-bold small mb-2"><span class="badge bg-secondary-subtle text-secondary me-1">20 pts</span>Traceability</div>
+                                            <ul class="small text-muted mb-0 ps-3">
+                                                <li>Has an original UUID (10)</li>
+                                                <li>Git repository path known (5)</li>
+                                                <li>Source repository known (5)</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="rounded-3 border p-3 h-100" style="background:var(--light-bg-color);">
+                                            <div class="fw-bold small mb-2"><span class="badge bg-secondary-subtle text-secondary me-1">25 pts</span>Authorship</div>
+                                            <ul class="small text-muted mb-0 ps-3">
+                                                <li>Meaningful description, 30+ characters (10)</li>
+                                                <li>Author known (5) · License known (5)</li>
+                                                <li>Says how it was written — human, AI or both, given by its owner or an admin in a review (5)</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="rounded-3 border p-3 h-100" style="background:var(--light-bg-color);">
+                                            <div class="fw-bold small mb-2"><span class="badge bg-secondary-subtle text-secondary me-1">20 pts</span>Metadata</div>
+                                            <ul class="small text-muted mb-0 ps-3">
+                                                <li>Format-specific triage fields are present — e.g. Sigma documents references, known false-positive scenarios and a severity level; YARA has a rich meta block (10)</li>
+                                                <li>Tags beyond the auto-attached defaults (5)</li>
+                                                <li>ATT&amp;CK mapping, for formats where it applies (5)</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="rounded-3 border p-3 h-100" style="background:var(--light-bg-color);">
+                                            <div class="fw-bold small mb-2"><span class="badge bg-secondary-subtle text-secondary me-1">25 pts</span>Validity</div>
+                                            <ul class="small text-muted mb-0 ps-3">
+                                                <li>Passes format validation (15)</li>
+                                                <li>No pending failed Git update (10)</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="rounded-3 border p-3 h-100" style="background:var(--light-bg-color);">
+                                            <div class="fw-bold small mb-2"><span class="badge bg-secondary-subtle text-secondary me-1">25 pts</span>Review</div>
+                                            <ul class="small text-muted mb-0 ps-3">
+                                                <li>Looked at since creation: a review, or an edit well after creation (5)</li>
+                                                <li>Approved in a review (any signed-in user), on the current version (10)</li>
+                                                <li>Approved by two people (5)</li>
+                                                <li>No change requested on the current version (5)</li>
+                                                <li>Reviews are given with the <strong>Review</strong> button (Actions) and show in the rule's history; an edit makes them "older version" until reviewed again</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="rounded-3 border p-3 h-100" style="background:var(--light-bg-color);">
+                                            <div class="fw-bold small mb-2"><span class="badge bg-secondary-subtle text-secondary me-1">25 pts</span>Uniqueness &amp; use</div>
+                                            <ul class="small text-muted mb-0 ps-3">
+                                                <li>Not a copy of an older rule — no rule created before it is 95%+ similar (10)</li>
+                                                <li>Used in at least one bundle (5)</li>
+                                                <li>Linked to a threat: a CVE or an ATT&amp;CK technique (5)</li>
+                                                <li>Has a published AI analysis report (5)</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="rounded-3 border p-3 h-100" style="background:var(--light-bg-color);">
+                                            <div class="fw-bold small mb-2"><span class="badge bg-secondary-subtle text-secondary me-1">25 pts · if declared</span>Field reports</div>
+                                            <ul class="small text-muted mb-0 ps-3">
+                                                <li>Someone declared a scope where it works (10)</li>
+                                                <li>Works in two places or more (5)</li>
+                                                <li>No scope saying it doesn't work (10)</li>
+                                                <li>Not counted while nobody declared a scope</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="rounded-3 border p-3 h-100" style="background:var(--light-bg-color);">
+                                            <div class="fw-bold small mb-2"><span class="badge bg-secondary-subtle text-secondary me-1">30 pts · if tested</span>Testing</div>
+                                            <ul class="small text-muted mb-0 ps-3">
+                                                <li>Tested on sample sets, current version (5)</li>
+                                                <li>Detects its samples (10)</li>
+                                                <li>No false positive on clean samples (10)</li>
+                                                <li>Ran without errors (5)</li>
+                                                <li>Not counted at all while the rule was never tested — no penalty on an instance without the sandbox</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="rounded-3 border p-3 h-100" style="background:var(--light-bg-color);">
+                                            <div class="fw-bold small mb-2"><span class="badge bg-secondary-subtle text-secondary me-1">15 pts · YARA</span>External checks</div>
+                                            <ul class="small text-muted mb-0 ps-3">
+                                                <li>Compiles with YARA-X (5)</li>
+                                                <li>Follows the CCCS YARA standard (5)</li>
+                                                <li>No yaraQA issue — slow or weak strings / conditions (5)</li>
+                                                <li>Only when the admin enables them; a check that cannot judge the rule alone (it uses another rule) is left out</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    
+                                </div>
+                                <div class="rounded-3 border p-3 mt-3" style="background:var(--light-bg-color);">
+                                    <div class="fw-bold small mb-1"><i class="fa-solid fa-star text-warning me-1"></i>Engagement boost (up to +10, shown separately)</div>
+                                    <p class="small text-muted mb-0">Favorites, net votes and comments, scaled down — a popularity bonus on the displayed score, never part of the 0-100 base score above.</p>
+                                </div>
+                                <p class="small text-muted mt-3 mb-0">
+                                    A criterion that doesn't apply (ATT&amp;CK mapping on a YARA rule, testing on a rule never tested,
+                                    external checks outside YARA) is left out of that rule's total instead of counting against it:
+                                    the score is the share of the points that apply.
+                                    It is kept as is and recomputed only when something it reads changes (an edit, a tag, a
+                                    review, a scope, a test, a bundle…) — the next time the rule is opened —, by the
+                                    "Re-analyse now" button, or by the quality workflow task.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Download of a rule that needs other rules to work -->
+                <div class="modal fade" id="dependencies_download_modal" tabindex="-1" aria-hidden="true" style="z-index: 2000;">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content border-0 shadow-lg" style="border-radius: 15px;">
+                            <div class="modal-header border-0 pb-0">
+                                <h5 class="modal-title fw-bold" style="color:var(--text-color);">
+                                    <i class="fa-solid fa-sitemap me-2 text-primary"></i>This rule needs other rules
+                                </h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body py-3" v-if="dependencyInfo">
+                                <p class="mb-2" style="color:var(--text-color);">
+                                    <strong>[[ currentRule.title ]]</strong> only works together with
+                                    <strong>[[ dependencyInfo.requires_count ]] other rule(s)</strong> it references:
+                                </p>
+                                <ul class="small mb-3 ps-3" style="color:var(--subtle-text-color);">
+                                    <li v-for="n in dependencyInfo.nodes.filter(n => n.role === 'requires').slice(0, 6)" :key="n.id">
+                                        [[ n.title ]] <span class="opacity-75">([[ n.format ]])</span>
+                                    </li>
+                                    <li v-if="dependencyInfo.requires_count > 6">… and [[ dependencyInfo.requires_count - 6 ]] more</li>
+                                </ul>
+                                <p class="small mb-0" style="color:var(--subtle-text-color);">
+                                    Downloaded alone, it won't compile or run. The dependency view lets you download
+                                    it with everything it needs, in one folder.
+                                </p>
+                            </div>
+                            <div class="modal-footer border-0 pt-0 pb-4 justify-content-center gap-2">
+                                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" @click="downloadRuleOnly">
+                                    <i class="fa-solid fa-file me-2"></i>Just this rule
+                                </button>
+                                <a class="btn btn-primary rounded-pill px-4 shadow-sm"
+                                   :href="'/rule/detail_rule/' + currentRule.id + '/linked_rules?tab=dependencies'">
+                                    <i class="fa-solid fa-sitemap me-2"></i>See the dependencies &amp; download all
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal fade" :id="'delete_rule_modal_'+currentRule.id" tabindex="-1" aria-hidden="true"
+                    style="z-index: 2000;">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content border-0 shadow-lg" style="border-radius: 15px;">
+                            <div class="modal-header border-0 pb-0">
+                                <h5 class="modal-title fw-bold text-dark">Confirm Deletion</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body py-4 text-center">
+                                <div class="text-danger mb-3"><i class="fas fa-exclamation-triangle fa-3x"></i></div>
+                                <p class="mb-0 text-dark">Are you sure you want to delete <br><strong
+                                        class="text-primary">[[ currentRule.title ]]</strong> ?</p>
+                            </div>
+                            <div class="modal-footer border-0 pt-0 justify-content-center pb-4">
+                                <button type="button" class="btn btn-light rounded-pill px-4"
+                                    data-bs-dismiss="modal">Cancel</button>
+                                <button class="btn btn-danger rounded-pill px-4 shadow"
+                                    @click="deleteRule(currentRule.id)">
+                                    Confirm Delete
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Modal -->
+                <div class="modal fade" :id="'ownershipModal' + currentRule.id" tabindex="-1" aria-hidden="true"
+                    style="z-index: 2000;">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content border-0 shadow-lg" style="border-radius: 15px;">
+                            <div class="modal-header border-0 pb-0">
+                                <h5 class="modal-title fw-bold text-dark w-100 text-center">Request
+                                    Ownership</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                    aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body py-4">
+                                <div class="text-center mb-4">
+                                    <div class="icon-box-md bg-warning-subtle rounded-circle d-inline-flex p-3 mb-2">
+                                        <i class="fas fa-user-shield fa-2x text-warning"></i>
+                                    </div>
+                                    <p class="text-muted">Choose the scope of your ownership request
+                                        :</p>
+                                </div>
+
+                                <div class="card bg-light border-0 mb-3">
+                                    <div class="card-body">
+                                        <ul class="mb-0 small text-dark">
+                                            <li class="mb-2"><strong>This specific rule :</strong>
+                                                Target only this entry.</li>
+                                            <li><strong>All rules from source :</strong>
+                                                <code>[[ currentRule.source ]]</code>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-0 pt-0 flex-column gap-2 pb-4">
+                                <button class="btn btn-warning rounded-pill w-100 fw-bold py-2"
+                                    @click="Ownership(currentRule.id, 1)" data-bs-dismiss="modal">
+                                    Only this rule
+                                </button>
+                                <button class="btn btn-primary rounded-pill w-100 fw-bold py-2"
+                                    @click="Ownership(currentRule.id, 2)" data-bs-dismiss="modal">
+                                    All rules from this source
+                                </button>
+                                <button type="button" class="btn btn-link text-muted small text-decoration-none"
+                                    data-bs-dismiss="modal">Cancel</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>

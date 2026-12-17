@@ -1,0 +1,46 @@
+{# Shared by the classic rule page (rule/detail_rule/detail_rule.html) and the v2 one (v2/rule/detail_rule/detail_rule.html): short metadata fields. #}
+                                <div class="rule-meta-grid">
+                                    {% for field in rule_metadata if not field.long %}
+                                    <div class="rule-meta-cell {{ 'rule-meta-cell--wide' if field.is_hash or (field['values'] | join(' ') | length) > 90 or (field['values'] | map('length') | max or 0) > 40 }}">
+                                        <div class="rule-meta-cell__label" v-pre><i class="fa-solid {{ field.icon }}"></i>{{ field.label }}</div>
+                                        {% if (field['style'] and field['styled'] | selectattr('tone') | list) or field['styled'] | selectattr('platform') | list %}
+                                        {# coloured values (setting rule.metadata_display: style badge / scale / meter) #}
+                                        <div class="rule-meta-cell__chips">
+                                            {% for v in field['styled'] %}
+                                            {% if v.percent is not none %}
+                                            <span class="rule-meta-meter rule-meta-meter--{{ v.tone or 'gray' }}" title="{{ v.text }}">
+                                                <span class="rule-meta-meter__bar"><span style="width:{{ v.percent }}%"></span></span>
+                                                <b v-pre>{{ v.text }}</b>
+                                            </span>
+                                            {% else %}
+                                            {% if v.platform and field['style'] != 'tlp' %}
+                                            {# a platform (Windows, AWS…): its logo and colour (setting rule.metadata_display: platforms) #}
+                                            <span class="rule-meta-platform" style="--brand: {{ v.platform.color }}" title="{{ v.platform.label }}">
+                                                <i class="{{ v.platform.icon }}"></i><span v-pre>{{ v.text }}</span>
+                                            </span>
+                                            {% elif field['style'] == 'tlp' %}
+                                            <span class="rule-meta-tlp rule-meta-tlp--{{ v.tone }}" v-pre>{{ v.text | upper }}</span>
+                                            {% else %}
+                                            <span class="rule-meta-badge rule-meta-badge--{{ v.tone or 'gray' }}" v-pre>{{ v.text }}</span>
+                                            {% endif %}
+                                            {% endif %}
+                                            {% endfor %}
+                                        </div>
+                                        {% else %}
+                                        {% for v in field['styled'] %}
+                                        <div class="rule-meta-cell__value {{ 'is-hash' if field.is_hash }}">
+                                            {% if field.is_hash %}
+                                            {# a hash: its type (from its shape), the value highlighted, copy #}
+                                            {% if v.hash_type %}<span class="rule-meta-hash-type">{{ v.hash_type }}</span>{% endif %}
+                                            <code class="rule-meta-hash" v-pre>{{ v.text }}</code>
+                                            <button type="button" class="rule-meta-copy" title="Copy" data-value="{{ v.text }}" @click="copyMetaValue"><i class="fa-regular fa-copy"></i></button>
+                                            {% else %}
+                                            <span v-pre>{{ v.text }}</span>
+                                            {% if v.date %}<small class="rule-meta-ago" title="{{ v.date }}">[[ metaAgo('{{ v.date }}') ]]</small>{% endif %}
+                                            {% endif %}
+                                        </div>
+                                        {% endfor %}
+                                        {% endif %}
+                                    </div>
+                                    {% endfor %}
+                                </div>

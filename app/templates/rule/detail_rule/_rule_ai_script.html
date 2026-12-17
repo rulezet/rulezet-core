@@ -1,0 +1,206 @@
+{# Shared by the classic page (detail_rule_ai_analysis.html) and the v2 rule page, tab Analysis & notes (v2/rule/detail_rule/detail_rule.html): its Vue app. #}
+<script type="module">
+    const { createApp, ref, onMounted } = Vue;
+    import { create_message } from '/static/js/toaster.js';
+    import AIAnalysisRequest from '/static/js/components/ai-analysis-request.js';
+
+    const CAN_GENERATE = {{ (current_user.is_authenticated and (current_user.is_admin() or current_user.has_permission('ai.use'))) | tojson }};
+
+    // Lazy-load marked + DOMPurify (vendored locally, not a CDN — see
+    // sanitize.js) to sanitize marked's HTML output before v-html — rule
+    // content (what an analysis is built from) comes from any authenticated
+    // user, so this follows the exact same pipeline as blog posts: render
+    // client-side only, sanitize every time, never trust pre-rendered HTML
+    // from the server. Uses the app's own SANITIZE_CONFIG (not DOMPurify's
+    // default, which still allows <form>/<input>/<style> — enough to build
+    // a full-page phishing overlay) since the AI analysis text is generated
+    // from this rule's own attacker-controlled title/description, and an
+    // LLM can be prompt-injected into echoing attacker-chosen markup.
+    const _purifyMod = await import('/static/js/purify.min.js')
+    const DOMPurify   = _purifyMod.default || window.DOMPurify
+    const _markedMod  = await import('/static/js/marked.min.js')
+    const marked      = _markedMod.marked || _markedMod.default || window.marked
+    const { SANITIZE_CONFIG } = await import('/static/js/sanitize.js')
+
+    const rule_id     = {{ rule.id }};
+    const csrf_token  = '{{ csrf_token() }}';
+    const RULE_TITLE  = {{ rule.title | tojson }};
+    const RULE_TITLE_SHORT = RULE_TITLE.length > 40 ? RULE_TITLE.slice(0, 40) + '…' : RULE_TITLE;
+
+    // The two Rule Analysis scripts — see rule_analysis_agent.py (standard)
+    // and rule_deep_analysis_agent.py (deep).
+    const SCRIPTS = [
+        { key: 'standard', label: 'Standard analysis', icon: 'fa-list-check',
+          desc: 'Fast, structured breakdown: fields, detection logic, false positives, evasion, recommendations.' },
+        { key: 'deep', label: 'In-depth report', icon: 'fa-book-open',
+          desc: 'Long report centred on the rule: background on the malware / campaign / actor it targets, every metadata field, an element-by-element analysis of the whole content, the condition logic, potential errors, false positives, evasion, triage playbook — plus CVE and ATT&CK context when linked.' },
+    ];
+
+    const App = {
+        delimiters: ['[[', ']]'],
+        components: { 'ai-analysis-request': AIAnalysisRequest },
+        setup() {
+            const loading      = ref(true);
+            const history      = ref([]);
+            const latest       = ref(null);
+            const regenerating = ref(false);
+            const copied       = ref(false);
+
+            const featureEnabled = ref(true);
+            const models         = ref([]);
+            const selectedModel  = ref('');
+            const defaultPublic  = ref(true);
+            const selectedScript = ref('standard');
+
+            // Provenance of a report (issue #88): server-made labels, "not recorded" for old reports
+            const prov = (entry) => (entry && entry.provenance) || {};
+            function who(p, key, none) {
+                if (!p.recorded) return 'not recorded';
+                return (p[key] && p[key].name) || none;
+            }
+            // date + time in the viewer's time zone, with the zone shown — never a bare timestamp
+            function fmtDate(ts) {
+                if (!ts) return '—';
+                const iso = /Z$|[+-]\d\d:\d\d$/.test(ts) ? ts : ts + 'Z';
+                return new Date(iso).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+            }
+
+            function scriptLabel(entry) {
+                return (entry?.meta?.script === 'deep') ? 'In-depth report' : 'Standard';
+            }
+
+            function renderMarkdown(md) {
+                if (!md) return '';
+                if (typeof marked === 'undefined') return DOMPurify.sanitize(`<pre>${md}</pre>`, SANITIZE_CONFIG);
+                return DOMPurify.sanitize(marked.parse(md), SANITIZE_CONFIG);
+            }
+
+            async function fetchHistory() {
+                loading.value = true;
+                try {
+                    const res = await fetch(`/rule/detail_rule/${rule_id}/ai_analysis/list`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        history.value = data.items || [];
+                        latest.value = history.value.length ? history.value[0] : null;
+                    }
+                } finally {
+                    loading.value = false;
+                }
+            }
+
+            async function fetchModels() {
+                if (!CAN_GENERATE) return;
+                try {
+                    const res = await fetch('/rule/ai_analysis/models');
+                    if (res.ok) {
+                        const data = await res.json();
+                        featureEnabled.value = data.enabled;
+                        models.value = data.models || [];
+                        if (data.default_model && models.value.includes(data.default_model)) {
+                            selectedModel.value = data.default_model;
+                        } else if (models.value.length) {
+                            selectedModel.value = models.value[0];
+                        }
+                    }
+                } catch (e) { /* silent — the launch card just stays hidden/disabled */ }
+            }
+
+            async function regenerate() {
+                regenerating.value = true;
+                try {
+                    const res = await fetch('/jobs/create', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf_token },
+                        body: JSON.stringify({
+                            job_type: 'ai_generate',
+                            label: `AI Rule Analysis${selectedScript.value === 'deep' ? ' (in-depth)' : ''} — ${RULE_TITLE_SHORT}`,
+                            payload: {
+                                agent_key: 'rule_analysis',
+                                script: selectedScript.value,
+                                rule_ids: [rule_id],
+                                regenerate_existing: true,
+                                default_public: defaultPublic.value,
+                                model: selectedModel.value,
+                                batch_size: 1,
+                                max_seconds: 300,
+                            },
+                        }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.job) {
+                        create_message('Queued — running in the background. This page will keep showing the previous result until it finishes.', 'success-subtle');
+                    } else {
+                        create_message(data.error || 'Failed to queue AI analysis', 'danger-subtle');
+                    }
+                } catch (e) {
+                    create_message('Network error: ' + e, 'danger-subtle');
+                } finally {
+                    regenerating.value = false;
+                }
+            }
+
+            function copyAnalysis(entry) {
+                if (!entry) return;
+                navigator.clipboard?.writeText(entry.content || '');
+                copied.value = true;
+                setTimeout(() => { copied.value = false; }, 1800);
+            }
+
+            function downloadUrl(entry, kind) {
+                if (!entry) return '#';
+                return `/rule/detail_rule/${rule_id}/ai_analysis/${entry.id}/download/${kind}`;
+            }
+
+            async function toggleVisibility(entry) {
+                const res = await fetch(`/rule/detail_rule/${rule_id}/ai_analysis/${entry.id}/visibility`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf_token },
+                    body: JSON.stringify({ is_public: !entry.is_public }),
+                });
+                const data = await res.json();
+                if (data.success) {
+                    entry.is_public = data.analysis.is_public;
+                    create_message('Visibility updated', 'success-subtle');
+                } else {
+                    create_message(data.message || 'Failed to update visibility', 'danger-subtle');
+                }
+            }
+
+            async function deleteAnalysis(entry) {
+                if (!(await window.rzConfirm('Delete this AI analysis? This cannot be undone.'))) return;
+                const res = await fetch(`/rule/detail_rule/${rule_id}/ai_analysis/${entry.id}`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRFToken': csrf_token },
+                });
+                const data = await res.json();
+                if (data.success) {
+                    history.value = history.value.filter(e => e.id !== entry.id);
+                    latest.value = history.value.length ? history.value[0] : null;
+                    create_message('Analysis deleted', 'success-subtle');
+                } else {
+                    create_message(data.message || 'Failed to delete', 'danger-subtle');
+                }
+            }
+
+            onMounted(async () => {
+                window.addEventListener('rz:ai-analysis-done', fetchHistory);      // the v2 window: a new report is there
+                await Promise.all([fetchHistory(), fetchModels()]);
+            });
+
+            return {
+                RULE_TITLE_SHORT, rule_id, csrf_token, loading, history, latest, regenerating, copied,
+                featureEnabled, models, selectedModel, defaultPublic,
+                SCRIPTS, selectedScript, scriptLabel,
+                renderMarkdown, regenerate, toggleVisibility, deleteAnalysis, prov, who, fmtDate,
+                copyAnalysis, downloadUrl,
+            };
+        }
+    };
+    {% if ui_mode == 'v2' %}
+    window.rdParts.ai.ready({ ...App, template: '#rd-tpl-ai' });      // a component of the v2 rule page
+    {% else %}
+    createApp(App).mount('#main-container');
+    {% endif %}
+</script>

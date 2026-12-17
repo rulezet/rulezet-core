@@ -1,0 +1,98 @@
+{# Rulezet v2 — rule page, Analysis & notes › Scope (logic: rule/detail_rule/_rule_scope_script.html, styles: css/v2/rule/rule_tabs.css). #}
+<div class="rt">
+    <div class="rt-verdict" v-if="totalCount"><b>[[ worksPct ]]%</b><div><p>say it works, out of [[ totalCount ]] declaration[[ totalCount > 1 ? 's' : '' ]]</p><div class="rt-split"><span class="is-ok" :style="{ width: worksPct + '%' }"></span></div></div></div>
+    <div class="rt-bar">
+        <button v-for="f in FILTERS" :key="f.key" type="button" class="v2-quick" :class="{ 'is-on': filter === f.key }" @click="filter = f.key">[[ f.label ]] <b>[[ f.count() ]]</b></button>
+        <button v-if="totalCount" type="button" class="v2-quick" :class="{ 'is-on': notesOnly }" @click="notesOnly = !notesOnly">With notes</button>
+        {% if signed_in %}<button v-if="myScopes.length" type="button" class="v2-quick" :class="{ 'is-on': mineOnly }" @click="mineOnly = !mineOnly">Mine</button>
+        <button v-if="!showScopeForm" type="button" class="imp-btn imp-btn--main rt-do" @click="openForm"><i class="fa-solid fa-plus"></i>[[ myScopes.length ? 'Add a declaration' : 'Say if it works for me' ]]</button>
+        {% else %}<a href="/account/login" class="imp-btn rt-do">Log in to say if it works for you</a>{% endif %}
+    </div>
+    {% if signed_in %}
+            <div v-if="showScopeForm" class="h-card sc-form" id="scope-form">
+                <div class="h-card__header">
+                    <div class="h-card__accent"></div>
+                    <span class="h-card__title"><i class="fa-solid fa-pen me-1"></i>[[ scopeForm.id ? 'Edit my declaration' : 'New declaration' ]]</span>
+                </div>
+                <div class="h-card__body">
+                    <label class="sc-label">Does this rule work in your environment?</label>
+                    <div class="sc-choice mb-4">
+                        <button type="button" @click="scopeForm.works = true" :class="['sc-choice__btn', { 'is-ok': scopeForm.works }]">
+                            <i class="fa-solid fa-check"></i>Works for me
+                        </button>
+                        <button type="button" @click="scopeForm.works = false" :class="['sc-choice__btn', { 'is-ko': !scopeForm.works }]">
+                            <i class="fa-solid fa-xmark"></i>Doesn't work
+                        </button>
+                    </div>
+
+                    <label class="sc-label">Environment <span class="sc-muted fw-normal">— where you ran it</span></label>
+                    <div class="sc-criteria mb-2">
+                        <div v-for="(entry, idx) in scopeForm.entries" :key="idx" class="sc-criteria__row">
+                            <select v-model="entry.key" @change="entry.value = ''" class="form-select form-select-sm">
+                                <option v-for="k in SCOPE_KEYS" :value="k.key">[[ k.label ]]</option>
+                            </select>
+                            <select v-if="scopeKeyOptions(entry.key)" v-model="entry.value" class="form-select form-select-sm">
+                                <option value="" disabled>Choose…</option>
+                                <option v-for="opt in scopeKeyOptions(entry.key)" :value="opt">[[ opt ]]</option>
+                            </select>
+                            <input v-else v-model="entry.value" class="form-control form-control-sm" maxlength="100" placeholder="e.g. 10.0.19045, 7.1…">
+                            <button type="button" @click="scopeForm.entries.splice(idx, 1)" class="sc-icon-btn" title="Remove">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <p v-if="!scopeForm.entries.length" class="sc-muted mb-0">No criterion yet — OS, protocol, software, version…</p>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        <button type="button" @click="scopeForm.entries.push({ key: 'os', value: '' })"
+                                class="btn btn-sm btn-outline-primary rounded-pill px-3" :disabled="scopeForm.entries.length >= 20">
+                            <i class="fa-solid fa-plus me-1"></i>Add a criterion
+                        </button>
+                        <button type="button" @click="fillMyMachine()" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                                title="Fill the operating system, architecture and version of this computer (asks first)">
+                            <i class="fa-solid fa-laptop me-1"></i>My machine
+                        </button>
+                    </div>
+
+                    <label class="sc-label">Notes <span class="sc-muted fw-normal">— optional, Markdown supported</span></label>
+                    <markdown-composer v-model="scopeForm.comment" :rows="5"
+                                       placeholder="e.g. Fires on our legacy AD where NTLMv1 is still enabled; tuned the threshold to 5…"></markdown-composer>
+                    <div class="sc-muted text-end mt-1" :class="{ 'text-danger': (scopeForm.comment || '').length > 10000 }">
+                        [[ (scopeForm.comment || '').length ]] / 10 000
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <button @click="submitScope" class="btn btn-sm btn-primary rounded-pill px-4" :disabled="saving || (scopeForm.comment || '').length > 10000">
+                            <i class="fa-solid me-1" :class="saving ? 'fa-circle-notch fa-spin' : 'fa-floppy-disk'"></i>Save
+                        </button>
+                        <button @click="showScopeForm = false" class="btn btn-sm btn-outline-secondary rounded-pill px-4">Cancel</button>
+                        <button v-if="scopeForm.id" @click="deleteScope(scopeForm)" class="btn btn-sm btn-outline-danger rounded-pill px-3 ms-auto">
+                            <i class="fa-solid fa-trash me-1"></i>Remove my declaration
+                        </button>
+                    </div>
+                </div>
+            </div>
+    {% endif %}
+    <div v-if="totalCount" class="rt-tools" id="scope-declarations">
+        <label class="rt-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" v-model="q" placeholder="Search a person, a note, a value…" aria-label="Search the declarations" maxlength="100"></label>
+        <select v-model="author" :disabled="mineOnly" aria-label="Member"><option :value="null">Everyone ([[ authors.length ]])</option><option v-for="a in authors" :key="a.user_id" :value="a.user_id">[[ a.username ]] · [[ a.count ]]</option></select>
+        <select v-model="critKey" aria-label="Environment"><option :value="null">Any environment</option><option v-for="g in environments" :key="g.key" :value="g.key">[[ g.label ]]</option></select>
+        <select v-if="critKey" v-model="critValue" aria-label="Value"><option :value="null">Any [[ keyLabel(critKey).toLowerCase() ]]</option><option v-for="v in valuesFor(critKey)" :key="v.value" :value="v.value">[[ v.value ]] · [[ v.ok + v.ko ]]</option></select>
+        <select v-model="sort" aria-label="Sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+        <button v-if="hasFilters" type="button" class="rd-link" @click="resetFilters">Clear filters</button>
+    </div>
+    <div v-if="environments.length" class="rt-envs"><template v-for="g in environments" :key="g.key"><button v-for="v in g.values.slice(0, 6)" :key="g.key + v.value" type="button" :class="{ 'is-on': crit && crit.key === g.key && crit.value === v.value }" :title="g.label" @click="setCriterion(g.key, v.value)">[[ v.value ]]<b v-if="v.ok" class="is-plus">[[ v.ok ]]</b><b v-if="v.ko" class="is-minus">[[ v.ko ]]</b></button></template></div>
+
+    <div v-if="scopeLoading && !scopeList.length" class="rt-sheet" aria-busy="true"><div v-for="n in 2" :key="n" class="rt-row"><span class="rd-sk" style="width:45%"></span></div></div>
+    <div v-else-if="!scopeList.length" class="rt-empty"><i class="fa-solid fa-globe"></i><template v-if="totalCount"><b>No declaration matches</b><button type="button" class="rd-link" @click="resetFilters">Show them all</button></template>
+        <template v-else><b>No declaration yet</b><p>Be the first to say if this rule works in your environment.</p></template></div>
+    <div v-else class="rt-sheet" :class="{ 'is-loading': scopeLoading }"><article v-for="s in scopeList" :key="s.id" class="rt-row rt-scope">
+        <span class="rt-state" :class="s.works ? 'is-accepted' : 'is-closed'"><i class="fa-solid" :class="s.works ? 'fa-check' : 'fa-xmark'"></i></span>
+        <div class="rt-main"><div class="rt-who"><user-chip :user-id="s.user_id" :username="s.username" :avatar="s.avatar" size="xs"></user-chip><span>[[ s.works ? 'says it works' : "says it doesn't work" ]]</span><small :title="'Declared ' + s.created_at">[[ s.updated_at ]]</small></div>
+            <div :class="{ 'is-collapsed': overflowing[s.id] && !expanded[s.id] }" class="sc-item__body" :data-scope-body="s.id">
+                <div v-if="s.entries.length" class="rt-crits"><span v-for="e in s.entries" :key="e.key + e.value"><em>[[ keyLabel(e.key) ]]</em><span v-html="highlightText(e.value)"></span></span></div>
+                <div v-if="s.comment" class="sc-notes cm-body-md" v-html="rendered[s.id] || ''"></div></div>
+            <button v-if="overflowing[s.id]" type="button" class="rd-link" @click="expanded[s.id] = !expanded[s.id]">[[ expanded[s.id] ? 'Show less' : 'Show more' ]]</button></div>
+        <span v-if="s.user_id === currentUserId || isAdmin" class="rt-end"><button v-if="s.user_id === currentUserId" type="button" class="rt-ico" title="Edit" aria-label="Edit" :disabled="showScopeForm" @click="editScope(s)"><i class="fa-solid fa-pen"></i></button><button type="button" class="rt-ico is-del" title="Delete" aria-label="Delete" @click="deleteScope(s)"><i class="fa-solid fa-trash"></i></button></span>
+    </article></div>
+    <pagination-component v-if="totalPages > 1" class="mt-3" :current-page="page" :total-pages="totalPages" @change-page="goToPage"></pagination-component>
+</div>

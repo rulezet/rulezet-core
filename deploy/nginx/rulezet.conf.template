@@ -34,6 +34,7 @@ proxy_cache_path /var/cache/nginx/rulezet levels=1:2 keys_zone=rz_cache:50m max_
 map $http_cookie $rz_cookie_bypass {
     default 0;
     "~*(^|;\s*)(__SESSION_COOKIE__|remember_token)=" 1;
+    "~*(^|;\s*)rz_ui=v2(;|$)" 1;      # Rulezet v2: the shared cache only keeps the classic pages
 }
 map "$rz_cookie_bypass$http_x_api_key$http_authorization" $rz_cache_bypass {
     "0"     0;

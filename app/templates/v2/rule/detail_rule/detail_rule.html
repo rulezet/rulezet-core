@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+{# Rulezet v2 — rule detail (/rule/detail_rule/<id or uuid>), replaces rule/detail_rule/detail_rule.html in v2: title and
+   author, the rule's content with its buttons, the comments under it, and beside them one column (quality, tags by kind,
+   details, history, metadata, bundles). Empty parts are not shown. The score opens the quality window
+   (?tab=quality); AI analysis, scope and resources are one tab, Analysis & notes (?tab=notes&part=ai|scope|resources, where
+   their old addresses lead in v2); an AI analysis is launched from the ⋮ menu (js/v2/rule/AiAnalysisDialog.js).
+   Shared with the classic page: rule/detail_rule/_detail_rule_script.html (Vue app), _detail_rule_modals.html, _rule_meta_*.html.
+   v2 only: js/v2/rule/ruleDetailPage.js, css/v2/rule/detail_rule.css. #}
+{% import 'macros/discuss.html' as rz_discuss with context %}
+{% block title %}{{ rule.title }} — {{ (rule.format or '') | upper }} detection rule | Rulezet{% endblock %}
+{% block head %}
+{% if seo.indexable %}<script type="application/ld+json">{{ seo_rule_jsonld(rule) | tojson }}</script>{% endif %}
+{% for f in ['tag/tags', 'components/code-viewer', 'components/collection-picker', 'components/dataTable', 'rule/ruleList', 'rule/ruleQualityPanel', 'components/ai-writer-badge',
+             'rule/base/detail_rule_scope', 'components/comment-thread', 'components/pivotick', 'components/pivotick-overrides', 'components/report-modal',
+             'components/voter-popover', 'components/vote-pill', 'rule/base/detail_rule', 'rule/rule_metadata', 'components/ai-analysis-request', 'rule/base/detail_rule_section_card',
+             'rule/base/detail_rule_ai_analysis', 'rule/base/detail_rule_resources', 'components/smart-editor', 'bundle/bundle-files', 'v2/rule/imports', 'v2/list', 'v2/dialog', 'v2/rule/rule_list',
+             'v2/rule/ai_analysis', 'v2/rule/detail_rule', 'v2/rule/rule_tabs'] %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ f ~ '.css') }}">
+{% endfor %}
+<script>
+window.__rule_json   = {{ rule_to_json | tojson | safe }};
+window.__rule_risk   = {{ rule_risk | tojson | safe }};
+{% if rule_misp_object %}window.__misp_object = {{ rule_misp_object | tojson | safe }};{% endif %}
+{% if rule_misp_event  %}window.__misp_event  = {{ rule_misp_event  | tojson | safe }};{% endif %}
+{% if rule_velociraptor_artifact %}window.__velociraptor_artifact = {{ rule_velociraptor_artifact | tojson | safe }};{% endif %}
+</script>
+{% endblock %}
+
+{% block content %}
+{% set signed_in = current_user.is_authenticated %}
+{% set is_admin = signed_in and current_user.is_admin() %}
+{% set is_owner = signed_in and current_user.id == rule.user_id %}
+{% set can_tag = signed_in and current_user.has_permission('rule.tag_any') %}
+{% set can_ai = signed_in and (is_admin or current_user.has_permission('ai.use')) %}
+{% set notes_count = ai_analysis_count + scope_count + resource_count %}
+{% set base = '/rule/detail_rule/' ~ rule.id %}
+{# The rule as plain HTML for readers and crawlers that do not run JavaScript (the page itself is drawn by Vue) #}
+<noscript>
+  <article class="container py-4">
+    <h1>{{ rule.title }}</h1>
+    <p>{{ (rule.format or '') | upper }} detection rule{% if rule.author %} by {{ rule.author }}{% endif %}{% if rule.license %} · {{ rule.license }}{% endif %}</p>
+    {% if rule.description %}<p>{{ rule.description }}</p>{% endif %}
+    <pre><code>{{ rule.to_string }}</code></pre>
+  </article>
+</noscript>
+<div id="rule_id" data-rule-id="{{ rule.id }}" hidden></div>
+<div class="v2-page v2-page--wide v2-rule" id="main-container" v-cloak>
+
+<!-- ── title, author ── -->
+<div class="v2-ph rd-ph" data-tour="rule-head">
+    <div class="rd-head">
+        <div class="rd-head-text">
+            <h1 class="v2-ph-title" v-pre>{{ rule.title }}</h1>
+            <div class="rd-by" v-if="detail_page_1_is_loading">
+                <user-chip :user-id="currentRule.user_id" :username="currentRule.editor" :avatar="currentRule.editor_avatar" size="xs"></user-chip>
+                <span :title="currentRule.last_modif + ' UTC'">updated [[ dayjs.utc(currentRule.last_modif).fromNow() ]]</span>
+                <button type="button" class="rd-id" title="UUID on Rulezet — click to copy" @click="copyId('uuid', '{{ rule.uuid }}')">{{ rule.uuid }}<i class="fa-regular" :class="copiedId === 'uuid' ? 'fa-circle-check' : 'fa-copy'"></i></button>
+                <button v-if="known(currentRule.original_uuid) && currentRule.original_uuid !== currentRule.uuid" type="button" class="rd-id" title="Id in its source — click to copy" @click="copyId('orig', currentRule.original_uuid)">[[ currentRule.original_uuid ]]<i class="fa-regular" :class="copiedId === 'orig' ? 'fa-circle-check' : 'fa-copy'"></i></button>
+                {% if is_owner %}<span class="rd-mine"><i class="fa-solid fa-crown"></i>Your rule</span>{% endif %}
+                {% set _org = rule_org_badge(rule) %}
+                {% if _org %}<a href="{{ url_for('rule.rules_list', org_badge='true') }}" class="rz-org-rule-badge rz-org-rule-badge--click" data-rz-pop-title="{{ _org.label }}"
+                    data-rz-pop-text="From a {{ _org.label }} repository or written by a {{ _org.label }} member. Click: every {{ _org.label }} rule.">{% if _org.logo %}<img src="{{ _org.logo }}" alt="">{% endif %}{{ _org.label }}</a>{% endif %}
+            </div>
+            <div class="rd-by" v-else><span class="rd-sk" style="width:280px"></span></div>
+        </div>
+        <div class="rd-actions" v-if="detail_page_1_is_loading">
+            {% if is_owner or is_admin or can_tag %}<a href="/rule/edit_rule/{{ rule.id }}" class="imp-btn imp-btn--main" title="{{ 'Edit this rule' if is_owner or is_admin else 'Edit the tags, vulnerabilities and ATT&CK of this rule' }}"><i class="fa-solid fa-pen"></i>Edit</a>{% endif %}
+            <div class="dropdown" data-tour="rule-actions">
+                <button type="button" class="imp-btn rd-more" data-bs-toggle="dropdown" aria-label="More actions" title="More actions"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end rd-menu">
+                    {% if can_ai %}<li data-tour="rnav-ai"><button type="button" class="dropdown-item" @click="aiDialog.show()"><i class="fa-solid fa-robot"></i>Analyse with AI</button></li>
+                    {% else %}<li data-tour="rnav-ai"><a class="dropdown-item" href="{{ base }}?tab=notes&amp;part=ai" @click.prevent="show('notes', 'ai')"><i class="fa-solid fa-robot"></i>Ask for an AI analysis</a></li>{% endif %}
+                    <li v-if="currentRule.github_path" data-tour="rule-git-source"><a class="dropdown-item" :href="githubBlobUrl(currentRule)" target="_blank" rel="noopener noreferrer"><i :class="gitProviderIcon(currentRule.source, currentRule.git_provider)"></i>View the file on [[ gitProviderLabel(currentRule.source, currentRule.git_provider) ]]</a></li>
+                    {% for m in mirror_github_urls %}<li><a class="dropdown-item" href="{{ m.url }}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-code-branch"></i>View in {{ m.name }}</a></li>{% endfor %}
+                    {% if signed_in %}
+                    {% if not is_owner %}<li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#ownershipModal{{ rule.id }}"><i class="fa-solid fa-user-shield"></i>Request ownership</button></li>{% endif %}
+                    {% if is_admin %}<li><button type="button" class="dropdown-item" @click="openIssueReport('/rule/' + currentRule.id + '/issue_report')"><i class="fa-solid fa-file-lines"></i>Create a report</button></li>{% endif %}
+                    {% if is_owner or is_admin %}
+                    <li><button type="button" class="dropdown-item" :title="is_lock ? 'Updates of its source are ignored' : 'Ignore the updates of its source'" @click="toggleLock"><i class="fa-solid" :class="is_lock ? 'fa-lock' : 'fa-lock-open'"></i>[[ is_lock ? 'Allow automatic updates' : 'Block automatic updates' ]]</button></li>{% endif %}
+                    <li><hr class="dropdown-divider"></li>
+                    <li data-tour="rule-report"><button type="button" class="dropdown-item" @click="$refs.report.querySelector('button').click()"><i class="fa-solid fa-flag"></i>Report a problem</button></li>
+                    {% if is_owner or is_admin %}<li><button type="button" class="dropdown-item is-danger" data-bs-toggle="modal" data-bs-target="#delete_rule_modal_{{ rule.id }}"><i class="fa-solid fa-trash"></i>Delete</button></li>{% endif %}
+                    {% endif %}
+                </ul>
+            </div>
+            {% if signed_in %}<span ref="report" hidden><report-modal object-type="rule" :object-id="currentRule.id" :object-label="currentRule.title" csrf-token="{{ csrf_token() }}">
+                <template #trigger="{ open }"><button type="button" @click="open">Report</button></template></report-modal></span>{% endif %}
+            {% if is_admin %}<issue-report></issue-report>{% endif %}
+        </div>
+    </div>
+    <div v-if="currentRule.description" class="rd-desc" :class="{ 'is-open': descOpen }" ref="descBox">
+        <div v-if="descriptionHtml" class="rule-description-md" v-html="descriptionHtml"></div><template v-else>[[ currentRule.description ]]</template></div>
+    <button v-if="descLong" type="button" class="rd-link" @click="descOpen = !descOpen">[[ descOpen ? 'Read less' : 'Read more' ]]</button>
+    <nav class="v2-ph-tabs rd-tabs" data-tour="rule-nav" aria-label="This rule">
+        <a href="{{ base }}" :class="{ 'is-active': view === 'rule' }" @click.prevent="show('rule')"><i class="fa-solid fa-shield-halved"></i>Rule</a>
+        <a href="{{ base }}?tab=proposals" data-tour="rnav-proposals" :class="{ 'is-active': view === 'proposals' }" @click.prevent="show('proposals')"><i class="fa-solid fa-code-pull-request"></i>Proposals{% if proposal_count %} <b{% if proposal_pending_count %} class="is-wait" title="{{ proposal_pending_count }} waiting for review"{% endif %}>{{ proposal_count }}</b>{% endif %}</a>
+        <a href="{{ base }}?tab=notes" :class="{ 'is-active': view === 'notes' }" @click.prevent="show('notes')"><i class="fa-solid fa-microscope"></i>Analysis &amp; notes{% if notes_count %} <b>{{ notes_count }}</b>{% endif %}</a>
+        {% if similarity_count %}<a href="{{ base }}/similarity" data-tour="rnav-similarity"><i class="fa-solid fa-code-compare"></i>Similar <b>{{ similarity_count }}</b></a>{% endif %}
+        {% if linked_rules_count %}<a href="{{ base }}/linked_rules" data-tour="rnav-linked"><i class="fa-solid fa-link"></i>Linked <b>{{ linked_rules_count }}</b></a>{% endif %}
+        {% if sample_tests_count >= 0 and (sample_tests_count > 0 or (rule.format or '') | lower == 'yara') %}<a href="{{ base }}/samples" data-tour="rnav-samples"><i class="fa-solid fa-vial-circle-check"></i>Samples{% if sample_tests_count %} <b>{{ sample_tests_count }}</b>{% endif %}</a>{% endif %}
+        <a href="{{ base }}?tab=bundles" data-tour="rnav-bundles" :class="{ 'is-active': view === 'bundles' }" @click.prevent="show('bundles')"><i class="fa-solid fa-layer-group"></i>Bundles{% if bundle_count %} <b>{{ bundle_count }}</b>{% endif %}</a>
+    </nav>
+</div>
+
+<!-- ── loading ── -->
+<div v-if="!detail_page_1_is_loading" class="rd-grid" aria-busy="true">
+    <div class="rd-code rd-sk-block"><span v-for="n in 12" :key="n" class="rd-sk" :style="{ width: (35 + (n * 37) % 55) + '%' }"></span></div>
+    <aside class="rd-side"><div v-for="n in 3" :key="n" class="rd-box"><span class="rd-sk" style="width:40%"></span><span class="rd-sk"></span><span class="rd-sk" style="width:70%"></span></div></aside>
+</div>
+<template v-else>
+
+<!-- ── the rule ── -->
+<div v-show="view === 'rule'" class="rd-grid">
+    <div class="rd-content">
+        <div v-if="currentRule.is_code_format" class="rd-alert is-bad"><i class="fa-solid fa-code"></i><div><b>Executable code, not a declarative rule</b>
+            <p>Arbitrary [[ (currentRule.format || '').toUpperCase() ]] code: read it like any script before running it. It cannot be mixed or run automatically with YARA, Sigma, Suricata or CRS rules.</p></div></div>
+        <div v-if="ruleRisk && ruleRisk.errors && ruleRisk.errors.length" class="rd-alert is-bad"><i class="fa-solid fa-triangle-exclamation"></i><div><b>Rejected pattern present</b>
+            <ul><li v-for="r in ruleRisk.errors" :key="r">[[ r ]]</li></ul><a href="{{ url_for('rule.how_validation_works') }}">What does this mean?</a></div></div>
+
+        <div class="rd-code" data-tour="rule-content">
+            <div class="rd-bar">
+                <span class="fmt-chip fmt-chip--brand fmt-chip--plain rd-as" :style="{ '--fmt': shownFormat.color || '#64748b' }"><span class="fmt-chip__logo" v-if="shownFormat.src"><img :src="shownFormat.src" alt=""></span><i v-else :class="shownFormat.icon"></i><span class="fmt-chip__label">[[ shownFormat.label ]]</span></span>
+                <span class="rd-version" title="Version of the rule">v[[ known(currentRule.version) ? currentRule.version : '1.0' ]]</span>
+                <span class="rd-lines" v-if="codeLines">[[ codeLines ]] line[[ codeLines > 1 ? 's' : '' ]]</span>
+                <div class="rd-bar-end">
+                    <button v-if="format !== 'graph'" type="button" class="imp-btn rd-btn rd-ico" :class="{ 'is-on': searching }" title="Search in the code" aria-label="Search in the code" @click="searching = !searching; expanded = expanded || searching"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    <button v-if="format === 'graph'" type="button" class="imp-btn rd-btn" @click="refreshVizGraph()"><i class="fa-solid fa-rotate-right"></i>Redraw</button>
+                    <div class="dropdown" data-tour="rule-json-tab">
+                        <button type="button" class="imp-btn rd-btn" data-bs-toggle="dropdown" title="See this rule in another format"><i class="fa-solid fa-right-left"></i><span>Formats</span><i class="fa-solid fa-caret-down rd-caret"></i></button>
+                        <ul class="dropdown-menu dropdown-menu-end rd-menu rd-formats"><li class="rd-menu-title">See it as</li>
+                            <li v-for="f in formats" :key="f.key"><button type="button" class="dropdown-item" :class="{ 'is-on': f.key === format }" @click="pickFormat(f.key)">
+                                <img v-if="f.src" :src="f.src" alt=""><i v-else :class="f.icon"></i>[[ f.label ]]<i v-if="f.key === format" class="fa-solid fa-check rd-tick"></i></button></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" :href="'/rule/rules_list?rule_type=' + encodeURIComponent(currentRule.format || '')"><i class="fa-solid fa-list"></i>Every [[ formats[0].label ]] rule</a></li>
+                            <li><a class="dropdown-item" :href="'/rule/formats#' + encodeURIComponent((currentRule.format || '').trim().toLowerCase().replace(/ /g, '-'))"><i class="fa-solid fa-circle-info"></i>About [[ formats[0].label ]]</a></li></ul>
+                    </div>
+                    <a href="{{ base }}/propose_edit" class="imp-btn rd-btn" data-tour="rnav-propose" title="Suggest a change to this rule: its owner reviews it"><i class="fa-solid fa-code-pull-request"></i><span>Suggest an edit</span></a>
+                    <div class="dropdown" data-tour="rule-download">
+                        <button type="button" class="imp-btn rd-btn" data-bs-toggle="dropdown"><i class="fa-solid fa-download"></i><span>Download</span></button>
+                        <ul class="dropdown-menu dropdown-menu-end rd-menu">
+                            <li><button type="button" class="dropdown-item" @click="download_rule('txt')"><i class="fa-solid fa-file-code"></i>Rule file</button></li>
+                            <li><button type="button" class="dropdown-item" @click="download_rule('json')"><img src="{{ url_for('static', filename='custom-icon/json.svg') }}" alt="">JSON</button></li>
+                            {% if rule_misp_object %}<li><button type="button" class="dropdown-item" @click="download_rule('misp')"><img src="{{ url_for('static', filename='custom-icon/misp.svg') }}" alt="">MISP object</button></li>{% endif %}
+                            {% if rule_misp_event %}<li><button type="button" class="dropdown-item" @click="download_rule('misp_event')"><img src="{{ url_for('static', filename='custom-icon/misp.svg') }}" alt="">MISP event</button></li>{% endif %}
+                            <li v-if="rule_stix"><button type="button" class="dropdown-item" @click="download_rule('stix')"><img src="{{ url_for('static', filename='custom-icon/logo_stix.svg') }}" alt="">STIX</button></li>
+                            {% if (rule.format or '') | lower in ['yara', 'sigma'] %}<li><button type="button" class="dropdown-item" @click="download_rule('velociraptor')"><img src="{{ url_for('static', filename='custom-icon/velociraptor-remove-bg.svg') }}" alt="">Velociraptor</button></li>{% endif %}
+                            <li v-for="f in formats.filter(x => sigmaConvert[x.key])" :key="f.key"><button type="button" class="dropdown-item" @click="download_rule(f.key)"><img :src="f.src" alt="">[[ f.label ]]</button></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><button type="button" class="dropdown-item" @click="download_rule('all')"><i class="fa-solid fa-file-zipper"></i>Everything (zip)</button></li>
+                        </ul>
+                    </div>
+                    <button v-if="format !== 'graph'" type="button" class="imp-btn rd-btn imp-btn--main" @click="copyCode"><i class="fa-solid" :class="copied ? 'fa-check' : 'fa-copy'"></i><span>[[ copied ? 'Copied' : 'Copy' ]]</span></button>
+                </div>
+            </div>
+            {% if is_admin %}
+            <div v-if="shownFormat.push === 'misp'" class="rd-push"><i class="fa-solid fa-paper-plane"></i>
+                <template v-if="mispServers.length"><select v-model="selectedMispServer" aria-label="MISP instance" :disabled="mispPushBusy"><option value="" disabled>Push to a MISP instance…</option>
+                    <option v-for="s in mispServers" :key="s.uuid" :value="s.uuid" :disabled="!s.is_active">[[ s.name ]][[ s.is_active ? '' : ' (disabled)' ]]</option></select>
+                    <button type="button" class="imp-btn rd-btn" :disabled="!selectedMispServer || mispPushBusy" @click="pushToMisp(shownFormat.as)">Push as [[ shownFormat.as ]]</button></template>
+                <span v-else-if="!mispServersLoading">No MISP instance connected. <a href="/misp/list">Add one</a></span></div>
+            <div v-if="shownFormat.push === 'velociraptor'" class="rd-push"><i class="fa-solid fa-paper-plane"></i>
+                <template v-if="velociraptorServers.length"><select v-model="selectedVelociraptorServer" aria-label="Velociraptor server" :disabled="velociraptorPushBusy"><option value="" disabled>Push to a Velociraptor server…</option>
+                    <option v-for="s in velociraptorServers" :key="s.uuid" :value="s.uuid" :disabled="!s.is_active">[[ s.name ]][[ s.is_active ? '' : ' (disabled)' ]]</option></select>
+                    <button type="button" class="imp-btn rd-btn" :disabled="!selectedVelociraptorServer || velociraptorPushBusy" @click="pushToVelociraptor">Push</button></template>
+                <span v-else-if="!velociraptorServersLoading">No Velociraptor server connected. <a href="/velociraptor/list">Add one</a></span></div>
+            {% endif %}
+            <div v-if="format === 'graph'" id="rule-viz-graph-container" class="rd-graph"></div>
+            <div v-else class="rd-view" :class="{ 'is-cut': isCut }">
+                <code-viewer :key="format" :code="shownFormat.code || ''" :language="shownFormat.lang" :initial-search="format === 'rule' ? highlightQuery : ''" :show-header="searching" :max-height="isCut ? '620px' : 'none'"></code-viewer></div>
+            <button v-if="isCut" type="button" class="rd-all" @click="expanded = true">Show all [[ codeLines ]] lines<i class="fa-solid fa-chevron-down"></i></button>
+        </div>
+
+        <!-- votes, favorite, folder: once the rule is read -->
+        <div class="rd-votes" data-tour="rule-vote">
+            <div class="vote-pill">
+                <voter-popover :fetch-url="'/rule/voters/' + currentRule.id + '?type=up'" label="Liked by">
+                    <button type="button" class="vote-pill__btn btn-animate" :class="{ 'vote-pill__btn--up': userVote === 'up' }" title="Vote up" @click="vote('up'); animateClick($event)"><i class="fa-solid fa-thumbs-up"></i>[[ currentRule.vote_up ]]</button></voter-popover>
+                <voter-popover :fetch-url="'/rule/voters/' + currentRule.id + '?type=down'" label="Disliked by">
+                    <button type="button" class="vote-pill__btn btn-animate" :class="{ 'vote-pill__btn--down': userVote === 'down' }" title="Vote down" @click="vote('down'); animateClick($event)"><i class="fa-solid fa-thumbs-down"></i>[[ currentRule.vote_down ]]</button></voter-popover>
+                <button type="button" class="vote-pill__btn btn-animate" :class="{ 'vote-pill__btn--fav': currentRule.is_favorited }" :title="currentRule.is_favorited ? 'Remove from favorites' : 'Add to favorites'" @click="favorite(); animateClick($event)"><i :class="currentRule.is_favorited ? 'fa-solid fa-star' : 'fa-regular fa-star'"></i></button>
+                {% if signed_in %}<collection-picker kind="rule" :object-ids="[currentRule.id]" csrf-token="{{ csrf_token() }}" compact></collection-picker>{% endif %}
+            </div>
+            {% if signed_in %}<button type="button" class="imp-btn" onclick="window.dispatchEvent(new Event('rz:open-review'))" title="Say whether this rule is good to use: it counts in its quality score"><i class="fa-solid fa-user-check"></i>Review</button>{% endif %}
+            <div v-if="bundleListLoaded{% if not signed_in %} && bundleListRule.length{% endif %}" class="dropdown rd-in" data-tour="rule-bundles">
+                <button type="button" class="imp-btn" data-bs-toggle="dropdown"><i class="fa-solid fa-layer-group"></i>[[ bundleListRule.length ? 'In ' + bundleListRule.length + ' bundle' + (bundleListRule.length > 1 ? 's' : '') : 'Add to a bundle' ]]<i class="fa-solid fa-caret-down"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end rd-menu">
+                    <li v-if="!bundleListRule.length" class="rd-menu-title">In no bundle yet</li>
+                    <li v-for="b in bundleListRule.slice(0, 8)" :key="b.id"><a class="dropdown-item" :href="'/bundle/detail/' + b.id + '?focus_rule=' + currentRule.id"><i :class="b.is_verified ? 'fa-solid fa-circle-check' : b.access ? 'fa-solid fa-layer-group' : 'fa-solid fa-lock'"></i><span class="rd-menu-name">[[ b.name ]]</span><small>[[ b.number_of_rules ]] rules</small></a></li>
+                    <li v-if="bundleListRule.length"><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{{ base }}?tab=bundles" @click.prevent="show('bundles')"><i class="fa-solid {{ 'fa-plus' if signed_in else 'fa-arrow-right' }}"></i>{{ 'Add to a bundle, see where it is used' if signed_in else 'See where it is used' }}</a></li>
+                </ul></div>
+        </div>
+
+        {% if rule_metadata and rule_metadata | selectattr('long') | list %}<div class="rd-long">{% include 'rule/detail_rule/_rule_meta_long.html' %}</div>{% endif %}
+    </div>
+
+    <!-- ── beside the rule ── -->
+    <aside class="rd-side">
+        <section class="rd-box rd-score" data-tour="rule-quality">
+            <button type="button" class="rd-score-btn" :class="scoreLevel.cls" title="How it is calculated and how to raise it" @click="quality = true">
+                <b>[[ currentRule.quality_score != null ? scoreShown : '–' ]]</b>
+                <span><strong>[[ scoreLevel.label ]]</strong><small>Quality score out of 100</small></span><i class="fa-solid fa-chevron-right"></i></button>
+            <div class="rd-meter" :class="scoreLevel.cls"><span :style="{ width: scoreShown + '%' }"></span></div>
+            {% if sample_result %}<p class="rd-note"><i class="fa-solid fa-vial-circle-check"></i>{{ sample_result.total }} samples tested, {{ sample_result.false_positives }} false positive{{ 's' if sample_result.false_positives != 1 }}</p>{% endif %}
+            <details v-if="ruleRisk && ruleRisk.warnings && ruleRisk.warnings.length" class="rd-hints"><summary>[[ ruleRisk.warnings.length ]] suggestion[[ ruleRisk.warnings.length > 1 ? 's' : '' ]] on its format</summary>
+                <ul><li v-for="r in ruleRisk.warnings" :key="r">[[ r ]]</li></ul></details>
+        </section>
+
+        <section class="rd-box" data-tour="rule-tags" v-if="{{ 'true' if rule_platforms or rule_malware else 'false' }} || attack.length || displayVulnerabilities.length || tagGroups.length">
+            {% if rule_platforms %}<div class="rd-group"><h3>Platforms</h3><div class="rd-chips">{% for p in rule_platforms %}<a class="rd-chip" href="/rule/rules_list?platforms={{ p.label | urlencode }}" style="--c: {{ p.color }}" title="Every rule for {{ p.label }}"><i class="{{ p.icon }}"></i><span v-pre>{{ p.label }}{% if p.details %} · {{ p.details | join(', ') }}{% endif %}</span></a>{% endfor %}</div></div>{% endif %}
+            {% if rule_malware %}<div class="rd-group"><h3>Malware &amp; tools</h3><div class="rd-chips">{% for k in rule_malware %}{% for fam in k.details %}<a class="rd-chip" href="/coverage/malware/{{ (k.label ~ ':' ~ fam) | urlencode }}" style="--c: {{ k.color }}" title="{{ k.label }}"><i class="{{ k.icon }}"></i><span v-pre>{{ fam }}</span></a>{% endfor %}{% endfor %}</div></div>{% endif %}
+            <div v-if="attack.length" class="rd-group" data-tour="rule-attack"><h3>ATT&amp;CK</h3>
+                <attack-display-list :initial-attacks="attack" :max-visible="999"></attack-display-list></div>
+            <div v-if="displayVulnerabilities.length" class="rd-group"><h3>Vulnerabilities</h3>
+                <div class="rd-chips"><a v-for="v in vulnsShown" :key="v" class="rd-chip rd-cve" :href="'/vulnerability/' + encodeURIComponent(v)" style="--c: #dc2626">[[ v ]]</a></div>
+                <button v-if="displayVulnerabilities.length > TAGS_SHOWN" type="button" class="rd-link" @click="opened.vulns = !opened.vulns">[[ opened.vulns ? 'Show less' : 'Show all ' + displayVulnerabilities.length ]]</button></div>
+            <div v-for="g in tagGroups" :key="g.key" class="rd-group"><h3>[[ g.label ]]</h3>
+                <div v-if="g.shown.length" class="rd-chips"><single-tag v-for="t in g.shown" :key="t.id" :tag="t" :show-namespace="true"></single-tag></div>
+                <button v-if="g.more > 0 || g.key === 'imported'" type="button" class="rd-link" @click="opened[g.key] = !opened[g.key]">[[ opened[g.key] ? 'Show less' : 'Show all ' + g.tags.length ]]</button></div>
+        </section>
+
+        <section class="rd-box"><h2>Details</h2>
+            <dl class="rd-dl">
+                <div><dt><i class="fa-solid fa-pen-nib"></i>Author</dt><dd><a v-if="known(currentRule.author)" :href="'/rule/rules_list?authors=' + encodeURIComponent(currentRule.author)" title="Who wrote the rule — every rule from this author">[[ currentRule.author ]]</a><span v-else class="rd-written is-plain">Not said in the rule</span></dd></div>
+                <div><dt><i :class="writtenWith.icon"></i>Written</dt><dd><span class="rd-written" :class="writtenWith.cls">[[ writtenWith.label ]]</span>
+                    <span v-for="w in (currentRule.ai_writers || [])" :key="w.key" class="ai-writer-badge" :style="{ '--ai-color': w.color }" :data-rz-pop-title="w.label + (w.vendor ? ' — ' + w.vendor : '')"
+                        :data-rz-pop-text="w.model ? 'Model: ' + w.model + '.' : 'Named in the rule\'s author or metadata.'"><img v-if="w.logo" :src="w.logo" alt="" class="ai-writer-badge__logo"><span v-else class="ai-writer-badge__initial">[[ w.label.charAt(0) ]]</span><span class="ai-writer-badge__name">[[ w.label ]]</span><span v-if="w.model && w.model.toLowerCase() !== w.label.toLowerCase()" class="ai-writer-badge__model">[[ w.model ]]</span></span></dd></div>
+                <div v-if="known(currentRule.source)"><dt><i :class="currentRule.source.startsWith('http') ? gitProviderIcon(currentRule.source, currentRule.git_provider) : 'fa-solid fa-link'"></i>Source</dt><dd><a v-if="currentRule.source.startsWith('http')" :href="githubSourceUrl(currentRule)" target="_blank" rel="noreferrer">[[ currentRule.source.replace(/^https?:\/\//, '') ]]</a><template v-else>[[ currentRule.source ]]</template>
+                    <a class="rd-sub" :href="'/rule/rules_list?sources=' + encodeURIComponent(currentRule.source)">All its rules</a></dd></div>
+                <div v-if="currentRule.github_path"><dt><i class="fa-solid fa-file-code"></i>File</dt><dd><a :href="githubBlobUrl(currentRule)" target="_blank" rel="noopener noreferrer" :title="currentRule.github_path">[[ currentRule.github_path.split('/').pop() ]]</a><span v-if="currentRule.branch" class="rd-sub">branch [[ currentRule.branch ]]</span></dd></div>
+                <div v-if="currentRule.sync_instance_url"><dt><i class="fa-solid fa-plug"></i>Synced from</dt><dd><a :href="currentRule.sync_instance_url" target="_blank" rel="noreferrer">[[ currentRule.sync_instance_url.replace(/^https?:\/\//, '') ]]</a></dd></div>
+                <div v-if="known(currentRule.license)"><dt><i class="fa-solid fa-scale-balanced"></i>License</dt><dd><a :href="'/rule/rules_list?licenses=' + encodeURIComponent(currentRule.license)" title="Every rule with this license">[[ currentRule.license ]]</a></dd></div>
+                <div><dt><i class="fa-solid fa-calendar-plus"></i>Added</dt><dd>{{ rule.creation_date.strftime('%d %b %Y') }}</dd></div>
+                {% if is_owner or is_admin %}<div v-if="is_lock"><dt><i class="fa-solid fa-lock"></i>Updates</dt><dd>Blocked: changes of its source are ignored</dd></div>{% endif %}
+            </dl>
+            <div v-if="contributor_list && contributor_list.length" class="rd-people" data-tour="rule-contributors"><h3>Contributors</h3><user-chip v-for="c in contributor_list" :key="c.id" :user-id="c.user_id" :username="c.user_name" :avatar="c.user_avatar" size="xs"></user-chip></div>
+        </section>
+
+        <section class="rd-box" data-tour="rule-history"><h2>History<a class="rd-link" href="{{ base }}/history">Full history{% if history_count %} ({{ history_count }}){% endif %}</a></h2>
+            <ol class="rd-events"><li v-for="e in timeline" :key="e.uuid" :class="'is-' + e.level">
+                <span class="rd-ev-ico"><i :class="e.icon"></i></span>
+                <div><p><b>[[ e.title ]]</b><time :title="e.full">[[ e.ago ]]</time></p>
+                    <small v-if="e.actor_name">by [[ e.actor_name ]]</small>
+                    <small v-if="e.text" class="rd-ev-text">[[ e.text ]]</small>
+                    <span v-if="e.plus || e.minus" class="rd-ev-diff"><b class="is-plus">+[[ e.plus ]]</b><b class="is-minus">−[[ e.minus ]]</b> line[[ e.plus + e.minus > 1 ? 's' : '' ]]</span>
+                    <ul v-if="e.changes.length" class="rd-ev-changes"><li v-for="c in e.changes" :key="c.field"><em>[[ c.label ]]</em><template v-if="c.added"><ins v-for="x in c.added.slice(0, 4)" :key="'a' + x">+ [[ x ]]</ins><del v-for="x in c.removed.slice(0, 4)" :key="'r' + x">− [[ x ]]</del></template><template v-else><del v-if="c.old">[[ short(c.old) ]]</del><ins>[[ short(c.new) || '—' ]]</ins></template></li></ul>
+                </div></li></ol></section>
+
+        {% if rule.all_references %}<section class="rd-box"><h2>References</h2>{% include 'rule/detail_rule/_rule_meta_refs.html' %}</section>{% endif %}
+        {% if rule_metadata and rule_metadata | rejectattr('long') | list %}<section class="rd-box" data-tour="rule-metadata"><h2>Metadata</h2>{% include 'rule/detail_rule/_rule_meta_cells.html' %}</section>{% endif %}
+    </aside>
+
+    <!-- ── comments ── -->
+    <section class="rd-comments" id="rd-comments" data-tour="rule-comments">
+        <header class="v2-sec"><h2>Comments</h2><span class="v2-sec__note">{{ rz_discuss.discuss_button('rule', rule.id, 'rd-link', 'Discuss in a channel', rule.user_id) }}</span></header>
+        <comment-thread object-type="rule" :object-id="{{ rule.id }}" :can-create="{{ signed_in | tojson }}" :can-edit-own="{{ signed_in | tojson }}" :can-delete-own="{{ signed_in | tojson }}"
+            :can-moderate="{{ is_admin | tojson }}" :current-user-id="{{ current_user.id if signed_in else 0 }}" :allow-markdown="true" csrf-token="{{ csrf_token() }}"></comment-thread>
+    </section>
+</div>
+
+<!-- ── quality, a window (always there: it holds the review window too) ── -->
+<teleport to="body"><div v-show="quality" class="v2-overlay v2-rule rd-quality" @mousedown.self="quality = false">
+    <section class="v2-dialog" role="dialog" aria-modal="true" aria-label="Quality of this rule">
+        <header><span class="v2-dialog-ico"><i class="fa-solid fa-gauge-high"></i></span><div><h2>Quality</h2><p>[[ currentRule.title ]]</p></div>
+            <button type="button" class="v2-dialog-x" aria-label="Close" @click="quality = false"><i class="fa-solid fa-xmark"></i></button></header>
+        <div class="v2-dialog-body"><rule-quality-panel :rule="currentRule" :is-authenticated="{{ signed_in | tojson }}" :can-edit="{{ (is_owner or is_admin) | tojson }}" :can-test="{{ can_use_tests | default(false) | tojson }}"
+            :can-use-ai="{{ can_ai | tojson }}" csrf-token="{{ csrf_token() }}" @updated="q => Object.assign(currentRule, q)"></rule-quality-panel></div>
+    </section></div></teleport>
+
+<div v-if="seen.proposals" v-show="view === 'proposals'" class="rd-panel"><rule-proposals></rule-proposals></div>
+<div v-if="seen.bundles" v-show="view === 'bundles'" class="rd-panel"><rule-bundles></rule-bundles></div>
+
+<!-- ── analysis & notes: what the AI says, where it works, notes and links ── -->
+<div v-if="seen.notes" v-show="view === 'notes'" class="rd-panel rd-notes">
+    <div class="rd-parts" role="tablist">
+        <button type="button" role="tab" :aria-selected="part === 'ai'" :class="{ 'is-on': part === 'ai' }" @click="show('notes', 'ai')"><i class="fa-solid fa-robot"></i>AI analysis{% if ai_analysis_count %} <b>{{ ai_analysis_count }}</b>{% endif %}</button>
+        <button type="button" role="tab" :aria-selected="part === 'scope'" :class="{ 'is-on': part === 'scope' }" @click="show('notes', 'scope')"><i class="fa-solid fa-globe"></i>Scope{% if scope_count %} <b>{{ scope_count }}</b>{% endif %}</button>
+        <button type="button" role="tab" :aria-selected="part === 'resources'" :class="{ 'is-on': part === 'resources' }" @click="show('notes', 'resources')"><i class="fa-solid fa-book-bookmark"></i>Notes &amp; links{% if resource_count %} <b>{{ resource_count }}</b>{% endif %}</button>
+        {% if can_ai %}<button v-if="part === 'ai'" type="button" class="imp-btn imp-btn--main rd-parts-do" @click="aiDialog.show()"><i class="fa-solid fa-wand-magic-sparkles"></i>New analysis</button>{% endif %}
+    </div>
+    <p class="rd-part-what" v-if="part === 'ai'">{{ 'A report written by a model running on this server: nothing about the rule leaves it.' if ai_runs_locally else "A report written by the AI service this instance's administrators chose." }}</p>
+    <p class="rd-part-what" v-else-if="part === 'scope'">Where this rule works: members say if it does in their environment.</p>
+    <p class="rd-part-what" v-else>Deployment and tuning notes, reports and advisories, added by its owner or an administrator.</p>
+    <div v-if="seen.ai" v-show="part === 'ai'"><rule-ai></rule-ai></div>
+    <div v-if="seen.scope" v-show="part === 'scope'"><rule-scope></rule-scope></div>
+    <rule-resources-panel v-if="seen.resources" v-show="part === 'resources'" :rule-id="{{ rule.id }}" :can-manage="{{ can_manage_resources | default(false) | tojson }}" csrf-token="{{ csrf_token() }}"></rule-resources-panel>
+</div>
+{% if can_ai %}<ai-analysis-dialog ref="aiDialog" :rule-id="{{ rule.id }}" :title="currentRule.title || ''" csrf-token="{{ csrf_token() }}" mascot="{{ url_for('static', filename='images/rulezy/analyseRule.png') if mascot_enabled }}" @read="show('notes', 'ai')"></ai-analysis-dialog>{% endif %}
+
+{% include 'rule/detail_rule/_detail_rule_modals.html' %}
+</template>
+</div>
+{% endblock %}
+
+{% block script %}
+{# (a block does not see the variables set in another one) #}
+{% set signed_in = current_user.is_authenticated %}{% set is_admin = signed_in and current_user.is_admin() %}{% set base = '/rule/detail_rule/' ~ rule.id %}
+{# the other tabs: components of this page — their templates are v2's own, their code is the classic pages' #}
+<script type="text/x-template" id="rd-tpl-ai">{% include 'v2/rule/detail_rule/_tab_ai.html' %}</script>
+<script type="text/x-template" id="rd-tpl-scope">{% include 'v2/rule/detail_rule/_tab_scope.html' %}</script>
+<script type="text/x-template" id="rd-tpl-proposals">{% include 'v2/rule/detail_rule/_tab_proposals.html' %}</script>
+<script type="text/x-template" id="rd-tpl-bundles">{% include 'v2/rule/detail_rule/_tab_bundles.html' %}</script>
+<script>window.rdParts = Object.fromEntries(['ai', 'scope', 'proposals', 'bundles'].map(k => { let ready; const promise = new Promise(r => { ready = r }); return [k, { promise, ready }] }))</script>
+{% include 'rule/detail_rule/_rule_ai_script.html' %}
+{% include 'rule/detail_rule/_rule_scope_script.html' %}
+{% include 'rule/detail_rule/_rule_proposals_script.html' %}
+{% include 'rule/detail_rule/_rule_bundles_script.html' %}
+{% include 'rule/detail_rule/_detail_rule_script.html' %}
+{% endblock %}

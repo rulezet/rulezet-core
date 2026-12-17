@@ -30,7 +30,7 @@ from . import rule_core as RuleModel
 from ..bundle import bundle_core as BundleModel
 from .rule_from_github.import_rule import session_class as SessionModel
 from app.core.utils.activity_log import log_activity
-from app.features.ui.ui_core import render_ui
+from app.features.ui.ui_core import current_ui, render_ui
 from .rule_from_github.update_rule import update_class as UpdateModel
 from .utils.similar_rules import similarity_class as SimilarityModel
 from ..account import account_core as AccountModel
@@ -1012,8 +1012,11 @@ def detail_rule_by_uuid(rule_uuid):
     if rule:
         rule_risk = RuleModel.get_rule_risk_flags(rule)
         from app.features.admin.rule_mirror.rule_mirror_core import get_mirror_github_urls
-        return render_template("rule/detail_rule/detail_rule.html", rule=rule, rule_content=rule.to_string,
+        from app.features.rule.malware_core import malware_badges
+        from app.features.rule.rule_metadata_core import platform_badges
+        return render_ui("rule/detail_rule/detail_rule.html", rule=rule, rule_content=rule.to_string,
                                card=_rule_card(rule),
+                               rule_malware=malware_badges(rule.malware), rule_platforms=platform_badges(rule.platforms), **_v2_notes_context(rule),
                                rule_misp_object=rule_misp_object, rule_misp_event=rule_misp_event,
                                rule_velociraptor_artifact=rule_velociraptor_artifact,
                                rule_to_json=rule_to_json, active_tab=active_tab,
@@ -1153,9 +1156,17 @@ def detail_rule(rule_id)-> render_template:
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
     # Anonymous visitors: the whole page from the cache (same for all of them, new key on any change)
-    return anonymous_page(rule_key('page', rule.id, request.host_url, request.full_path),
+    return anonymous_page(rule_key('page', rule.id, request.host_url, request.full_path, current_ui()),   # a copy per interface
                           lambda: _render_detail_rule(rule),
                           timeout=seconds('cache.rule_page_seconds', 1800))
+
+
+def _v2_notes_context(rule):
+    """What the v2 rule page needs for its Analysis & notes tab (nothing for the classic page)."""
+    if current_ui() != 'v2':
+        return {}
+    from app.features.ai.ai_core import get_active_provider
+    return {'can_manage_resources': RuleResources.can_manage(current_user, rule), 'ai_runs_locally': get_active_provider().is_local}
 
 
 def _render_detail_rule(rule):
@@ -1170,8 +1181,10 @@ def _render_detail_rule(rule):
         _rv = _RV.query.filter_by(rule_id=rule.id, user_id=current_user.id).first()
         current_user_vote = _rv.vote_type if _rv else None
     from app.features.rule.malware_core import malware_badges
-    return render_template("rule/detail_rule/detail_rule.html", rule=rule, rule_content=rule.to_string,
+    from app.features.rule.rule_metadata_core import platform_badges
+    return render_ui("rule/detail_rule/detail_rule.html", rule=rule, rule_content=rule.to_string,
                            card=_rule_card(rule), rule_malware=malware_badges(rule.malware),
+                           rule_platforms=platform_badges(rule.platforms), **_v2_notes_context(rule),
                            rule_misp_object=parts['rule_misp_object'], rule_misp_event=parts['rule_misp_event'],
                            rule_velociraptor_artifact=parts['rule_velociraptor_artifact'],
                            rule_to_json=rule_to_json, active_tab=active_tab,
@@ -1289,8 +1302,16 @@ def detail_rule_pull_request(rule_id):
         return render_template("404.html")
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'proposals')
     return render_template("rule/detail_rule/detail_rule_pull_request.html", rule=rule,
                            **_nav_counts(rule.id))
+
+
+def _v2_rule_tab(rule, tab, part=None):
+    """Rulezet v2: these sub-pages are tabs of the rule page — their old addresses open it there."""
+    args = {k: v for k, v in request.args.items() if k not in ('tab', 'part', 'rule_id')}
+    return redirect(url_for('rule.detail_rule', rule_id=rule.id, tab=tab, part=part, **args))
 
 
 @rule_blueprint.route("/detail_rule/<int:rule_id>/scope", methods=['GET'])
@@ -1301,6 +1322,8 @@ def detail_rule_scope(rule_id):
         return render_template("404.html")
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'notes', 'scope')
     return render_template("rule/detail_rule/detail_rule_scope.html", rule=rule,
                            **_nav_counts(rule.id))
 
@@ -1344,6 +1367,8 @@ def detail_rule_resources(rule_id):
         return render_template("404.html")
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'notes', 'resources')
     return render_template("rule/detail_rule/detail_rule_resources.html", rule=rule,
                            can_manage=RuleResources.can_manage(current_user, rule),
                            **_nav_counts(rule.id))
@@ -1512,6 +1537,8 @@ def detail_rule_bundles(rule_id):
         return render_template("404.html")
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'bundles')
     return render_template("rule/detail_rule/detail_rule_bundles.html", rule=rule,
                            **_nav_counts(rule.id))
 
@@ -1536,6 +1563,8 @@ def detail_rule_ai_analysis(rule_id):
         return render_template("404.html"), 404
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'notes', 'ai')
     from app.features.ai.ai_core import get_active_provider
     return render_template("rule/detail_rule/detail_rule_ai_analysis.html", rule=rule,
                            ai_runs_locally=get_active_provider().is_local,

@@ -1,0 +1,34 @@
+{# Rulezet v2 — rule page, tab Bundles (logic: rule/detail_rule/_rule_bundles_script.html, styles: css/v2/rule/rule_tabs.css). #}
+<div class="rt">
+    <div class="rt-bar">
+        <template v-if="bundles.length"><button v-for="f in filterOptions" :key="f.key" type="button" class="v2-quick" :class="{ 'is-on': filter === f.key }" @click="filter = f.key">[[ f.label ]] <b>[[ filterCount(f.key) ]]</b></button></template>
+        <span v-else class="rt-what">Every bundle that ships this rule, and where it sits in it.</span>
+        {% if signed_in %}<span class="rt-do"><workspace-picker :rule-ids="[RULE_ID]" :csrf-token="csrfToken"></workspace-picker>
+            <button type="button" class="imp-btn imp-btn--main" @click="openAddToBundle"><i class="fa-solid fa-plus"></i>Add to a bundle</button></span>{% endif %}
+    </div>
+    <div v-if="bundles.length > 1" class="rt-tools">
+        <label class="rt-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" v-model="search" placeholder="Search a bundle, a person, a folder…" aria-label="Search the bundles"></label>
+        <select v-model="sortKey" aria-label="Sort"><option value="updated">Recently updated</option><option value="rules">Most rules</option><option value="downloads">Most downloaded</option><option value="votes">Most liked</option><option value="name">Name</option></select>
+    </div>
+
+    <div v-if="loading" class="rt-sheet" aria-busy="true"><div v-for="n in 3" :key="n" class="rt-row"><span class="rd-sk" style="width:45%"></span></div></div>
+    <div v-else-if="!visibleBundles.length" class="rt-empty"><i class="fa-solid fa-layer-group"></i>
+        <template v-if="bundles.length"><b>No bundle matches</b><button type="button" class="rd-link" @click="search = ''; filter = 'all'">Show them all</button></template>
+        <template v-else><b>In no bundle yet</b><p>A bundle groups rules to share and deploy them together.</p></template></div>
+
+    <div v-else class="rt-sheet"><article v-for="b in visibleBundles" :key="b.id" class="rt-row rt-bundle">
+        <span class="rt-state"><i class="fa-solid" :class="b.is_fork ? 'fa-code-fork' : b.access ? 'fa-layer-group' : 'fa-lock'"></i></span>
+        <div class="rt-main">
+            <a :href="'/bundle/detail/' + b.id" class="rt-title">[[ b.name ]]</a>
+            <span v-if="b.is_verified" class="v2-pill is-yes">Verified</span><span v-if="b.is_own" class="v2-pill is-seen">Yours</span><span v-if="!b.access" class="v2-pill is-off">Private</span>
+            <small><a :href="'/account/detail_user/' + b.user_id"><img v-if="b.author_avatar" :src="b.author_avatar" alt="">[[ b.user_name || b.author ]]</a> · updated [[ (b.updated_at || '').slice(0, 10) ]]<template v-if="b.is_fork && b.forked_from && b.forked_from.visible"> · fork of <a :href="'/bundle/detail/' + b.forked_from.id">[[ b.forked_from.name ]]</a></template></small>
+            <p v-if="b.description" class="rt-desc">[[ b.description.replace(/\*\*|__|`|^#+\s*/gm, '') ]]</p>
+            <a v-for="path in b.rule_paths.slice(0, 3)" :key="path" class="rt-path" :href="ruleInBundleUrl(b)" title="Open the bundle on this rule"><template v-for="(seg, j) in path.split('/')" :key="j"><i class="fa-solid" :class="j ? 'fa-chevron-right' : 'fa-folder-tree'"></i>[[ seg ]]</template></a>
+            <span v-if="b.rule_paths.length > 3" class="rt-n">and [[ b.rule_paths.length - 3 ]] other places</span>
+            <span v-if="b.tags && b.tags.length" class="rd-chips rt-tags"><single-tag v-for="t in b.tags.slice(0, 6)" :key="t.id || t.name" :tag="t" :show-namespace="true"></single-tag></span>
+        </div>
+        <div class="rt-nums"><span><b>[[ b.number_of_rules ]]</b>rules</span><span><b>[[ b.download_count || 0 ]]</b>downloads</span><span><b>[[ b.vote_up || 0 ]]</b>likes</span>
+            <span class="rt-fmts"><format-chip v-for="f in (b.list_of_format_of_rules || []).filter(Boolean).slice(0, 4)" :key="f" :format="f" plain></format-chip></span></div>
+    </article></div>
+    {% if signed_in %}<rule-export-action :show-button="false" :rule-ids="[RULE_ID]" :total-rules="1" :csrf-token="csrfToken" :current-user-is-authenticated="true" :start-view="exportStartView" modal-id="rb-add-bundle-modal"></rule-export-action>{% endif %}
+</div>

@@ -1,0 +1,35 @@
+{# Rulezet v2 — rule page, Analysis & notes › AI analysis (logic: rule/detail_rule/_rule_ai_script.html, styles: css/v2/rule/rule_tabs.css):
+   the report to read, and beside it what to remember, where it comes from, the older ones. Launched from js/v2/rule/AiAnalysisDialog.js. #}
+<div class="rt">
+    <div v-if="loading" class="rd-grid" aria-busy="true"><div class="rt-sheet rd-sk-block"><span v-for="n in 8" :key="n" class="rd-sk" :style="{ width: 40 + (n * 31) % 55 + '%' }"></span></div></div>
+    <div v-else-if="!latest" class="rt-empty">
+        {% if mascot_enabled %}<img src="{{ url_for('static', filename='images/rulezy/analyseRule.png') }}" alt="">{% else %}<i class="fa-solid fa-robot"></i>{% endif %}
+        <b>No report on this rule yet</b><p>The AI reads the content, the tags and the ATT&amp;CK techniques, then explains what the rule does and what could be better.</p></div>
+    <div v-else class="rd-grid">
+        <article class="rt-report">
+            <header><div><h2>[[ scriptLabel(latest) === 'Standard' ? 'Standard report' : scriptLabel(latest) ]]</h2><small>[[ fmtDate(prov(latest).created_at || latest.created_at) ]] · [[ latest.model || 'unknown model' ]]</small></div>
+                <span v-if="prov(latest).outdated" class="v2-pill is-wait" title="The rule changed since this report was written">Older version of the rule</span><span v-if="!latest.is_public" class="v2-pill is-off">Private</span>
+                <span class="rt-end"><button type="button" class="imp-btn rd-btn" @click="copyAnalysis(latest)"><i class="fa-solid" :class="copied ? 'fa-check' : 'fa-copy'"></i><span>[[ copied ? 'Copied' : 'Copy' ]]</span></button>
+                    <span class="dropdown"><button type="button" class="imp-btn rd-btn" data-bs-toggle="dropdown"><i class="fa-solid fa-download"></i><span>Download</span></button><ul class="dropdown-menu dropdown-menu-end rd-menu">
+                        <li><a class="dropdown-item" :href="downloadUrl(latest, 'markdown')"><i class="fa-brands fa-markdown"></i>Markdown</a></li><li><a class="dropdown-item" :href="downloadUrl(latest, 'pdf')"><i class="fa-solid fa-file-pdf"></i>PDF</a></li></ul></span>
+                    {% if signed_in and (is_admin or current_user.has_permission('ai.manage')) %}<button type="button" class="rt-ico" :title="latest.is_public ? 'Make it private' : 'Make it public'" :aria-label="latest.is_public ? 'Make it private' : 'Make it public'" @click="toggleVisibility(latest)"><i class="fa-solid" :class="latest.is_public ? 'fa-eye' : 'fa-eye-slash'"></i></button>
+                    <button type="button" class="rt-ico is-del" title="Delete" aria-label="Delete" @click="deleteAnalysis(latest)"><i class="fa-solid fa-trash"></i></button>{% endif %}</span></header>
+            <p v-if="latest.meta && latest.meta.headline" class="rt-lead">[[ latest.meta.headline ]]</p>
+            <div class="ai-summary-content" v-html="renderMarkdown(latest.content)"></div>
+        </article>
+        <aside class="rd-side">
+            <section v-if="latest.meta && latest.meta.severity" class="rd-box"><h2>In short</h2>
+                <dl class="rd-dl"><div><dt>Severity</dt><dd class="rt-cap">[[ latest.meta.severity ]]</dd></div><div><dt>Confidence</dt><dd class="rt-cap">[[ latest.meta.confidence ]]</dd></div>
+                    <div v-for="c in ((latest.meta.snapshot || {}).cves || [])" :key="c.id"><dt>[[ c.id ]]</dt><dd>[[ [c.cvss ? 'CVSS ' + c.cvss : '', c.epss_pct != null ? 'EPSS ' + c.epss_pct + '%' : ''].filter(Boolean).join(' · ') || c.title ]]</dd></div></dl>
+                <div v-if="(latest.meta.mitre_relevance || []).length" class="rd-chips rt-mitre"><span v-for="m in latest.meta.mitre_relevance" :key="m.technique" :title="m.relevance">[[ m.technique ]]</span></div></section>
+            <template v-if="latest.meta"><section v-for="b in [['What to improve', latest.meta.recommendations], ['False positives', latest.meta.false_positive_risks], ['How to evade it', latest.meta.evasion_techniques]].filter(x => (x[1] || []).length)" :key="b[0]" class="rd-box"><h2>[[ b[0] ]]</h2><ul class="rt-list"><li v-for="(x, i) in b[1]" :key="i">[[ x ]]</li></ul></section></template>
+            <section class="rd-box"><h2>Where it comes from</h2>
+                <dl class="rd-dl"><div><dt>Model</dt><dd class="rd-mono">[[ latest.model || 'not recorded' ]]</dd></div><div><dt>Asked by</dt><dd>[[ who(prov(latest), 'requested_by', 'nobody: run directly') ]]</dd></div><div><dt>Approved by</dt><dd>[[ who(prov(latest), 'approved_by', 'no approval needed') ]]</dd></div><div><dt>Started by</dt><dd>[[ who(prov(latest), 'initiated_by', '—') ]]</dd></div>
+                    <div><dt>Rule version</dt><dd><template v-if="prov(latest).content_hash"><span class="rd-mono" :title="prov(latest).content_hash">[[ prov(latest).content_hash.slice(0, 12) ]]</span> [[ prov(latest).outdated ? '(older)' : '(current)' ]]</template><template v-else>not recorded</template></dd></div>
+                    <div v-if="prov(latest).job_uuid"><dt>Job</dt><dd class="rd-mono"><a :href="'/jobs/detail/' + prov(latest).job_uuid">[[ prov(latest).job_uuid.slice(0, 8) ]]</a></dd></div></dl>
+                <details v-if="prov(latest).scope" class="rd-hints"><summary>What the AI was given, and did not check</summary><b>Given</b><ul><li v-for="x in prov(latest).scope.inputs" :key="x">[[ x ]]</li></ul><b>Not checked</b><ul><li v-for="x in prov(latest).scope.not_checked" :key="x">[[ x ]]</li></ul></details></section>
+            <section v-if="history.length > 1" class="rd-box"><h2>Every report</h2><div class="rt-older"><button v-for="e in history" :key="e.id" type="button" :class="{ 'is-on': e.id === latest.id }" @click="latest = e"><b>[[ scriptLabel(e) ]]</b><small>[[ fmtDate(prov(e).created_at || e.created_at) ]][[ e.is_public ? '' : ' · private' ]]</small></button></div></section>
+        </aside>
+    </div>
+    <ai-analysis-request v-if="!loading" :endpoint="'/rule/detail_rule/' + rule_id + '/ai_analysis/request'" :csrf-token="csrf_token" :scripts="SCRIPTS" noun="rule" :has-report="!!latest" class="rt-ask"></ai-analysis-request>
+</div>
