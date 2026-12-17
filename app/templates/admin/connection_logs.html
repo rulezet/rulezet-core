@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/ip-address.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+{% if ui_mode == 'v2' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/admin/logs.css') }}">{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -43,6 +44,7 @@
   </div>
   {{ anav.admin_nav_panel('logs') }}
 
+  {% if ui_mode != 'v2' %}{# v2: the table already gives the count #}
   <!-- Top bar: stats -->
   <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
     <div class="d-flex align-items-center gap-2">
@@ -50,6 +52,7 @@
       <span class="badge bg-primary">[[ totalLogs ]]</span>
     </div>
   </div>
+  {% endif %}
 
   <log-table
     ref="logTableRef"

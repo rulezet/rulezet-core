@@ -1,0 +1,92 @@
+/* Rulezet v2 — Activity logs, User connections, API activity (templates/admin/logs.html, connection_logs.html, api_logs.html):
+   one bar (search, dates, view, Delete all), the count and the filter menus under it, then the table as one sheet with
+   the rules list's header. The rows, the timeline and the detail panel keep css/admin/logs.css. v2 only. */
+html.v2-panel { --lg-blue: #1d4ed8; }
+html[data-bs-theme="dark"].v2-panel { --lg-blue: #79b8ff; }
+
+/* ── the bar ── */
+html.v2-panel .lt-topbar { gap: .6rem; margin-bottom: .5rem; }
+html.v2-panel .lt-search-input { height: 42px; padding: 0 2.4rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg-color); font-size: .9rem; }
+html.v2-panel .lt-search-icon { left: .95rem; font-size: .85rem; }
+html.v2-panel .lt-search-clear { right: .6rem; }
+html.v2-panel .lt-date-range { height: 42px; gap: .45rem; padding: 0 .75rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg-color); }
+html.v2-panel .lt-date-icon { font-size: .82rem; color: var(--lg-blue); }
+html.v2-panel .lt-date-input { width: 122px; font: .78rem 'Space Mono', ui-monospace, monospace; color: var(--text-color); }
+html.v2-panel .lt-date-input::-webkit-calendar-picker-indicator { margin-left: 0; opacity: .45; cursor: pointer; }
+html.v2-panel .lt-date-input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+html.v2-panel :is(.lt-search-input, .lt-date-range):is(:focus, :focus-within) { border-color: var(--lg-blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-blue) 15%, transparent); }
+.lg-date-clear { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--subtle-text-color); font-size: .75rem; }
+.lg-date-clear:hover { color: #dc2626; }
+.lg-view { display: inline-flex; height: 42px; padding: 4px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg-color); }
+.lg-view button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .8rem; border: 0; border-radius: 7px; background: none; color: var(--subtle-text-color); font-size: .82rem; font-weight: 600; }
+.lg-view button:hover { color: var(--text-color); }
+.lg-view button.is-on { background: color-mix(in srgb, var(--lg-blue) 11%, transparent); color: var(--lg-blue); }
+.lg-del { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; height: 42px; padding: 0 .95rem; border: 1px solid rgba(220, 38, 38, .35); border-radius: 10px; background: none; color: #dc2626; font-size: .82rem; font-weight: 600; }
+.lg-del:hover { border-color: #dc2626; background: rgba(220, 38, 38, .07); }
+html[data-bs-theme="dark"] .lg-del { color: #f87171; }
+
+/* ── count and filter menus, on the page ── */
+html.v2-panel .lt-wrapper { border: 0; background: none; box-shadow: none; }
+html.v2-panel .lt-boxhead { padding: .3rem .1rem; border: 0; background: none; }
+html.v2-panel .lt-wrapper .lt-boxhead { padding-left: .8rem; }
+html.v2-panel .lt-count > i { display: none; }
+html.v2-panel .lt-count strong { font-family: 'Space Mono', ui-monospace, monospace; }
+html.v2-panel .lt-menu-btn.is-set { color: var(--lg-blue); }
+
+/* ── the sheet and its header, as the rules list ── */
+@media (min-width: 769px) {
+    html.v2-panel .lt-table-wrap { border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); }
+    html.v2-panel .lt-th { padding: .65rem .75rem; background: var(--light-bg-color); color: var(--subtle-text-color); font-weight: 600; border-bottom: 1px solid var(--border-color); }
+    html.v2-panel .lt-th--sorted { color: var(--lg-blue); }
+    html.v2-panel .lt-table tbody > tr:last-child { border-bottom: 0; }
+}
+html.v2-panel .lt-footer { border: 0; background: none; }
+
+@media (max-width: 768px) {
+    html.v2-panel .lt-topbar { flex-flow: row wrap; }
+    html.v2-panel :is(.lt-search, .lt-date-range) { flex: 1 0 100%; }
+    .lg-view { flex: 1; } .lg-view button { flex: 1; }
+    html.v2-panel .lt-wrapper .lt-boxhead { padding-left: .1rem; }
+}
+
+/* ── the timeline (js/v2/admin/LogStream.js): one line per event on the left, the event's detail on the other half ── */
+html.v2-panel .logs-tl-main { gap: 1.1rem; }
+@media (min-width: 1024px) { html.v2-panel .logs-tl-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+html.v2-panel .logs-tl-main > div:first-child { min-width: 0; }
+.lg-stream { overflow: clip; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); }
+.lg-day { position: sticky; top: 71px; z-index: 2; margin: 0; padding: .5rem .9rem; border-bottom: 1px solid var(--border-color); background: var(--light-bg-color); color: var(--subtle-text-color);
+    font: 600 .68rem var(--bs-body-font-family); text-transform: uppercase; letter-spacing: .06em; }
+.lg-ev { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 38px; padding: .35rem .9rem; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent); background: none; color: var(--text-color); text-align: left; }
+.lg-stream > section:last-child > .lg-ev:last-child { border-bottom: 0; }
+.lg-ev:hover { background: var(--light-bg-color); }
+.lg-ev.is-on { background: color-mix(in srgb, var(--lg-blue) 8%, transparent); box-shadow: inset 3px 0 0 var(--lg-blue); }
+.lg-ev:focus-visible { outline: 2px solid var(--lg-blue); outline-offset: -2px; }
+.lg-ev time { flex: none; min-width: 3.1rem; font: .74rem 'Space Mono', ui-monospace, monospace; color: var(--subtle-text-color); white-space: nowrap; }
+.lg-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #3b82f6; }
+.lg-dot.is-success { background: #22c55e; } .lg-dot.is-warning { background: #f59e0b; } .lg-dot.is-error { background: #ef4444; }
+.lg-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .84rem; }
+.lg-what b { font-weight: 600; } .lg-ev.is-on b { color: var(--lg-blue); }
+.lg-what small { margin-left: .55rem; font-size: .79rem; color: var(--subtle-text-color); }
+.lg-who { flex: none; max-width: 8.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .76rem; color: var(--subtle-text-color); }
+.lg-none { margin: 0; padding: 2.5rem 1rem; text-align: center; font-size: .86rem; color: var(--subtle-text-color); }
+.lg-ev.is-sk span { width: 100%; height: 11px; border-radius: 5px; background: var(--light-bg-color); animation: lg-sk 1.2s ease-in-out infinite; }
+@keyframes lg-sk { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .lg-ev.is-sk span { animation: none; } }
+
+html.v2-panel .logs-tl-detail { top: 86px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); }
+html.v2-panel .logs-tl-detail-header { padding: .5rem 1.2rem; background: var(--light-bg-color); border-bottom: 1px solid var(--border-color); }
+html.v2-panel .logs-tl-detail-body { max-height: calc(100vh - 150px); padding: 1.1rem 1.2rem 1.3rem; }
+html.v2-panel .logs-tl-detail-body > .fw-semibold { font: 700 1.1rem 'Space Mono', ui-monospace, monospace !important; }
+html.v2-panel .logs-tl-detail .logs-detail-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .85rem 1.2rem; }
+html.v2-panel .logs-tl-detail .logs-detail-value { font-size: .86rem; color: var(--text-color); }
+html.v2-panel .logs-tl-detail .logs-detail-desc { font-size: .9rem; color: var(--text-color); }
+
+/* no room beside the list: the detail slides over the bottom of the screen */
+@media (max-width: 1023.98px) {
+    html.v2-panel .logs-tl-detail { position: fixed; inset: auto 0 0; top: auto; z-index: 1040; border-radius: 14px 14px 0 0; box-shadow: 0 -12px 40px rgba(15, 23, 42, .25); }
+    html.v2-panel .logs-tl-detail:has(.logs-tl-detail-empty) { display: none; }
+    html.v2-panel .logs-tl-detail-body { max-height: 65vh; }
+    html.v2-panel .logs-tl-detail-close { padding: .4rem .7rem; font-size: 1rem; }
+    .lg-who { max-width: 5.5rem; }
+    .lg-what small { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; }
+}

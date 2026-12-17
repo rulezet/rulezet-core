@@ -16,6 +16,9 @@
  *   delete(log), bulk-delete(uuids[]), edit(log), toggle-visibility(log),
  *   bulk-set-visibility(uuids[], isPublic)
  *
+ * Slot:
+ *   topbar-end — after the search and the dates, on the same line (the v2 Activity logs put their view switch there)
+ *
  * Exposed:
  *   fetchData() — re-fetch current page
  *
@@ -359,6 +362,7 @@ export default {
             <span class="lt-date-sep">→</span>
             <input type="date" class="lt-date-input" v-model="filters.date_to" title="To date" />
         </div>
+        <slot name="topbar-end"></slot>
     </div>
 
     <!-- Active filters -->

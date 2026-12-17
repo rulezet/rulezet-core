@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/ip-address.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/components/dataTable.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/rule/ruleList.css') }}">
+{% if ui_mode == 'v2' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/v2/admin/logs.css') }}">{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -45,6 +46,16 @@
   </div>
   {{ anav.admin_nav_panel('logs') }}
 
+  {% if ui_mode == 'v2' %}
+  {# v2: the view switch and Delete all sit on the search line of both views (css/v2/admin/logs.css) #}
+  {% set bar_end %}
+      <div class="lg-view" role="group" aria-label="View">
+        <button type="button" :class="{ 'is-on': view === 'table' }" :aria-pressed="view === 'table'" @click="view = 'table'"><i class="fas fa-table-list"></i>Table</button>
+        <button type="button" :class="{ 'is-on': view === 'timeline' }" :aria-pressed="view === 'timeline'" @click="switchToTimeline"><i class="fas fa-timeline"></i>Timeline</button>
+      </div>
+      <button type="button" class="lg-del" @click="deleteAll"><i class="fa-solid fa-trash-can"></i>Delete all</button>
+  {% endset %}
+  {% else %}
   <!-- Top bar: stats + view toggle + delete all -->
   <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
     <div class="d-flex align-items-center gap-2">
@@ -66,6 +77,7 @@
       <i class="fa-solid fa-fire me-1"></i>Delete ALL
     </button>
   </div>
+  {% endif %}
 
   <!-- ================================================================= -->
   <!--  TABLE VIEW                                                        -->
@@ -82,6 +94,7 @@
       @edit="openEdit"
       @toggle-visibility="toggleLogVisibility"
       @bulk-set-visibility="bulkSetLogsVisibility">
+      {% if ui_mode == 'v2' %}<template #topbar-end>{{ bar_end }}</template>{% endif %}
     </log-table>
   </div>
 
@@ -90,6 +103,31 @@
   <!-- ================================================================= -->
   <div v-show="view === 'timeline'">
 
+    {% if ui_mode == 'v2' %}
+    <!-- Same bar and filter menus as the table -->
+    <div class="lt-topbar">
+      <div class="lt-search">
+        <i class="fas fa-magnifying-glass lt-search-icon"></i>
+        <input class="lt-search-input" type="text" placeholder="Search title, action, description, IP…" v-model="tlSearch" @input="debouncedTlFetch">
+        <button v-if="tlSearch" type="button" class="lt-search-clear" title="Clear search" @click="tlSearch = ''; fetchTlLogs(true)"><i class="fas fa-xmark"></i></button>
+      </div>
+      <div class="lt-date-range" title="Date range">
+        <i class="fas fa-calendar-days lt-date-icon"></i>
+        <input type="date" class="lt-date-input" v-model="tlDateFrom" @change="onTlDateChange" title="From date">
+        <span class="lt-date-sep">→</span>
+        <input type="date" class="lt-date-input" v-model="tlDateTo" @change="onTlDateChange" title="To date">
+        <button v-if="tlDateFrom || tlDateTo" type="button" class="lg-date-clear" title="Clear dates" @click="clearTlDates"><i class="fas fa-xmark"></i></button>
+      </div>
+      {{ bar_end }}
+    </div>
+    <div class="lt-boxhead">
+      <span class="lt-count"><i class="fas fa-scroll"></i> <strong>[[ tlTotal.toLocaleString() ]]</strong> log[[ tlTotal !== 1 ? 's' : '' ]]</span>
+      <div class="lt-menus">
+        <lt-filter-menu label="Category" :model-value="tlCat" @update:model-value="setTlCat" :options="tlCategories.slice(1)"></lt-filter-menu>
+        <lt-filter-menu label="Level" :model-value="tlLevel" @update:model-value="setTlLevel" :options="tlLevels.slice(1)"></lt-filter-menu>
+      </div>
+    </div>
+    {% else %}
     <!-- Toolbar -->
     <div class="logs-tl-toolbar">
       <div class="logs-tl-filters">
@@ -122,17 +160,23 @@
       </div>
     </div>
 
+    {% endif %}
+
     <!-- Timeline + detail panel -->
     <div class="logs-tl-main">
 
       <!-- Timeline column -->
       <div>
+        {% if ui_mode == 'v2' %}
+        <log-stream :items="tlItems" :loading="tlLoading" :selected="selectedTlItem ? selectedTlItem.uuid : ''" @select="selectTlItem"></log-stream>
+        {% else %}
         <timeline
           ref="timelineRef"
           :items="tlItems"
           :loading="tlLoading"
           @select="selectTlItem">
         </timeline>
+        {% endif %}
         <div v-if="tlHasMore" class="logs-tl-load-more">
           <button class="btn btn-sm btn-outline-secondary rounded-pill px-4"
                   @click="loadMoreTl" :disabled="tlLoading">
@@ -292,13 +336,15 @@ import LogTable            from '/static/js/components/log-table.js'
 import Timeline            from '/static/js/components/timeline.js'
 import CodeViewer          from '/static/js/components/code-viewer.js'
 import IpAddress           from '/static/js/components/ip-address.js'
+import LogStream           from '/static/js/v2/admin/LogStream.js'
+import FilterMenu          from '/static/js/components/FilterMenu.js'
 
 const { createApp, ref, onMounted } = Vue
 
 createApp({
     delimiters: ['[[', ']]'],
     components: {
-        'log-table': LogTable, 'timeline': Timeline, 'code-viewer': CodeViewer, 'ip-address': IpAddress,
+        'log-table': LogTable, 'timeline': Timeline, 'code-viewer': CodeViewer, 'ip-address': IpAddress, 'lt-filter-menu': FilterMenu, 'log-stream': LogStream,
     },
     setup() {
 
@@ -317,6 +363,7 @@ createApp({
         const tlLoading  = ref(false)
         const tlPage     = ref(1)
         const tlHasMore  = ref(false)
+        const tlTotal    = ref(0)
         const tlCat      = ref('')
         const tlLevel    = ref('')
         const tlSearch   = ref('')
@@ -324,7 +371,8 @@ createApp({
         const tlDateTo   = ref('')
         const selectedTlItem = ref(null)
 
-        const TL_PER_PAGE = 30
+        const IS_V2 = {{ (ui_mode == 'v2') | tojson }}
+        const TL_PER_PAGE = IS_V2 ? 50 : 30
 
         const tlCategories = [
             { value: '', label: 'All' },
@@ -362,6 +410,7 @@ createApp({
         // ── Timeline fetch ────────────────────────────────────────────────────
         async function fetchTlLogs(reset = true) {
             tlLoading.value = true
+            const wasOn = selectedTlItem.value && selectedTlItem.value.uuid
             if (reset) { tlPage.value = 1; tlItems.value = []; selectedTlItem.value = null }
 
             const params = new URLSearchParams({
@@ -380,8 +429,11 @@ createApp({
                 const res  = await fetch(`/admin/get_logs_page?${params}`)
                 const data = await res.json()
                 const newItems = data.items || data.logs || []
+                // v2, wide screen: the detail is never empty — the same event if it is still listed, else the first
+                if (reset && IS_V2 && window.innerWidth >= 1024) selectedTlItem.value = newItems.find(l => l.uuid === wasOn) || newItems[0] || null
                 if (reset) tlItems.value = newItems
                 else       tlItems.value = [...tlItems.value, ...newItems]
+                tlTotal.value   = data.total || 0
                 tlHasMore.value = (tlPage.value * TL_PER_PAGE) < (data.total || 0)
             } catch (e) {
                 console.error('[Timeline] fetch error:', e)
@@ -545,7 +597,7 @@ createApp({
         return {
             csrfToken, logTableRef, timelineRef,
             view, totalLogs, editLog, editForm,
-            tlItems, tlLoading, tlHasMore, tlCat, tlLevel, tlSearch,
+            tlItems, tlLoading, tlHasMore, tlTotal, fetchTlLogs, tlCat, tlLevel, tlSearch,
             tlDateFrom, tlDateTo,
             tlCategories, tlLevels, selectedTlItem,
             switchToTimeline, setTlCat, setTlLevel, debouncedTlFetch,
