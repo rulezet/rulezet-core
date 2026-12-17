@@ -268,6 +268,7 @@ export default {
         leftLabel: { type: String, default: 'Original' },
         rightLabel: { type: String, default: 'Modified' },
         mode: { type: String, default: 'read' },
+        initialView: { type: String, default: 'split' },      // 'split' | 'unified'
     },
 
     template: `
@@ -517,7 +518,7 @@ export default {
         const drag_right = ref(false)
 
         // ── UI state ──────────────────────────────────────────────────────
-        const view_mode = ref('split')
+        const view_mode = ref(props.initialView === 'unified' ? 'unified' : 'split')
         const ignore_ws = ref(false)
         const show_input = ref(true)
         const show_settings = ref(false)

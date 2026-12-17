@@ -13,7 +13,7 @@
 {% for f in ['tag/tags', 'components/code-viewer', 'components/collection-picker', 'components/dataTable', 'rule/ruleList', 'rule/ruleQualityPanel', 'components/ai-writer-badge',
              'rule/base/detail_rule_scope', 'components/comment-thread', 'components/pivotick', 'components/pivotick-overrides', 'components/report-modal',
              'components/voter-popover', 'components/vote-pill', 'rule/base/detail_rule', 'rule/rule_metadata', 'components/ai-analysis-request', 'rule/base/detail_rule_section_card',
-             'rule/base/detail_rule_ai_analysis', 'rule/base/detail_rule_resources', 'components/smart-editor', 'bundle/bundle-files', 'v2/rule/imports', 'v2/list', 'v2/dialog', 'v2/rule/rule_list',
+             'rule/base/detail_rule_ai_analysis', 'rule/base/detail_rule_resources', 'components/smart-editor', 'components/diff-viewer', 'rule_relation/dependencyFlow', 'bundle/bundle-files', 'v2/rule/imports', 'v2/list', 'v2/dialog', 'v2/rule/rule_list',
              'v2/rule/ai_analysis', 'v2/rule/detail_rule', 'v2/rule/rule_tabs'] %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ f ~ '.css') }}">
 {% endfor %}
@@ -55,7 +55,6 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
                 <user-chip :user-id="currentRule.user_id" :username="currentRule.editor" :avatar="currentRule.editor_avatar" size="xs"></user-chip>
                 <span :title="currentRule.last_modif + ' UTC'">updated [[ dayjs.utc(currentRule.last_modif).fromNow() ]]</span>
                 <button type="button" class="rd-id" title="UUID on Rulezet — click to copy" @click="copyId('uuid', '{{ rule.uuid }}')">{{ rule.uuid }}<i class="fa-regular" :class="copiedId === 'uuid' ? 'fa-circle-check' : 'fa-copy'"></i></button>
-                <button v-if="known(currentRule.original_uuid) && currentRule.original_uuid !== currentRule.uuid" type="button" class="rd-id" title="Id in its source — click to copy" @click="copyId('orig', currentRule.original_uuid)">[[ currentRule.original_uuid ]]<i class="fa-regular" :class="copiedId === 'orig' ? 'fa-circle-check' : 'fa-copy'"></i></button>
                 {% if is_owner %}<span class="rd-mine"><i class="fa-solid fa-crown"></i>Your rule</span>{% endif %}
                 {% set _org = rule_org_badge(rule) %}
                 {% if _org %}<a href="{{ url_for('rule.rules_list', org_badge='true') }}" class="rz-org-rule-badge rz-org-rule-badge--click" data-rz-pop-title="{{ _org.label }}"
@@ -92,7 +91,8 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
         <a href="{{ base }}?tab=proposals" data-tour="rnav-proposals" :class="{ 'is-active': view === 'proposals' }" @click.prevent="show('proposals')"><i class="fa-solid fa-code-pull-request"></i>Proposals{% if proposal_count %} <b{% if proposal_pending_count %} class="is-wait" title="{{ proposal_pending_count }} waiting for review"{% endif %}>{{ proposal_count }}</b>{% endif %}</a>
         <a href="{{ base }}?tab=notes" :class="{ 'is-active': view === 'notes' }" @click.prevent="show('notes')"><i class="fa-solid fa-microscope"></i>Analysis &amp; notes{% if notes_count %} <b>{{ notes_count }}</b>{% endif %}</a>
         {% if similarity_count %}<a href="{{ base }}/similarity" data-tour="rnav-similarity"><i class="fa-solid fa-code-compare"></i>Similar <b>{{ similarity_count }}</b></a>{% endif %}
-        {% if linked_rules_count %}<a href="{{ base }}/linked_rules" data-tour="rnav-linked"><i class="fa-solid fa-link"></i>Linked <b>{{ linked_rules_count }}</b></a>{% endif %}
+        <a{% if not linked_rules_count %} v-if="view === 'dependencies'"{% endif %} href="{{ base }}?tab=dependencies" data-tour="rnav-linked" :class="{ 'is-active': view === 'dependencies' }" @click.prevent="show('dependencies')"><i class="fa-solid fa-sitemap"></i>Dependencies{% if linked_rules_count %} <b>{{ linked_rules_count }}</b>{% endif %}</a>
+        <a v-if="view === 'versions'" href="{{ base }}?tab=versions" class="is-active" @click.prevent><i class="fa-solid fa-code-branch"></i>Versions</a>
         {% if sample_tests_count >= 0 and (sample_tests_count > 0 or (rule.format or '') | lower == 'yara') %}<a href="{{ base }}/samples" data-tour="rnav-samples"><i class="fa-solid fa-vial-circle-check"></i>Samples{% if sample_tests_count %} <b>{{ sample_tests_count }}</b>{% endif %}</a>{% endif %}
         <a href="{{ base }}?tab=bundles" data-tour="rnav-bundles" :class="{ 'is-active': view === 'bundles' }" @click.prevent="show('bundles')"><i class="fa-solid fa-layer-group"></i>Bundles{% if bundle_count %} <b>{{ bundle_count }}</b>{% endif %}</a>
     </nav>
@@ -116,7 +116,7 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
         <div class="rd-code" data-tour="rule-content">
             <div class="rd-bar">
                 <span class="fmt-chip fmt-chip--brand fmt-chip--plain rd-as" :style="{ '--fmt': shownFormat.color || '#64748b' }"><span class="fmt-chip__logo" v-if="shownFormat.src"><img :src="shownFormat.src" alt=""></span><i v-else :class="shownFormat.icon"></i><span class="fmt-chip__label">[[ shownFormat.label ]]</span></span>
-                <span class="rd-version" title="Version of the rule">v[[ known(currentRule.version) ? currentRule.version : '1.0' ]]</span>
+                <a href="{{ base }}?tab=versions" class="rd-version" title="See every version and compare them" data-tour="rnav-history" @click.prevent="show('versions')"><i class="fa-solid fa-code-branch"></i>v[[ known(currentRule.version) ? currentRule.version : '1.0' ]]</a>
                 <span class="rd-lines" v-if="codeLines">[[ codeLines ]] line[[ codeLines > 1 ? 's' : '' ]]</span>
                 <div class="rd-bar-end">
                     <button v-if="format !== 'graph'" type="button" class="imp-btn rd-btn rd-ico" :class="{ 'is-on': searching }" title="Search in the code" aria-label="Search in the code" @click="searching = !searching; expanded = expanded || searching"><i class="fa-solid fa-magnifying-glass"></i></button>
@@ -180,8 +180,6 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
             </div>
             {% if signed_in %}<button type="button" class="imp-btn" onclick="window.dispatchEvent(new Event('rz:open-review'))" title="Say whether this rule is good to use: it counts in its quality score"><i class="fa-solid fa-user-check"></i>Review</button>{% endif %}
         </div>
-
-        {% if rule_metadata and rule_metadata | selectattr('long') | list %}<div class="rd-long">{% include 'rule/detail_rule/_rule_meta_long.html' %}</div>{% endif %}
     </div>
 
     <!-- ── beside the rule ── -->
@@ -220,13 +218,14 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
                 <div v-if="currentRule.github_path"><dt><i class="fa-solid fa-file-code"></i>File</dt><dd><a :href="githubBlobUrl(currentRule)" target="_blank" rel="noopener noreferrer" :title="currentRule.github_path">[[ currentRule.github_path.split('/').pop() ]]</a><span v-if="currentRule.branch" class="rd-sub">branch [[ currentRule.branch ]]</span></dd></div>
                 <div v-if="currentRule.sync_instance_url"><dt><i class="fa-solid fa-plug"></i>Synced from</dt><dd><a :href="currentRule.sync_instance_url" target="_blank" rel="noreferrer">[[ currentRule.sync_instance_url.replace(/^https?:\/\//, '') ]]</a></dd></div>
                 <div v-if="known(currentRule.license)"><dt><i class="fa-solid fa-scale-balanced"></i>License</dt><dd><a :href="'/rule/rules_list?licenses=' + encodeURIComponent(currentRule.license)" title="Every rule with this license">[[ currentRule.license ]]</a></dd></div>
+                <div v-if="known(currentRule.original_uuid)"><dt><i class="fa-solid fa-fingerprint"></i>Original UUID</dt><dd><button type="button" class="rd-id" title="Its id where it comes from — click to copy" @click="copyId('orig', currentRule.original_uuid)">[[ currentRule.original_uuid ]]<i class="fa-regular" :class="copiedId === 'orig' ? 'fa-circle-check' : 'fa-copy'"></i></button></dd></div>
                 <div><dt><i class="fa-solid fa-calendar-plus"></i>Added</dt><dd>{{ rule.creation_date.strftime('%d %b %Y') }}</dd></div>
                 {% if is_owner or is_admin %}<div v-if="is_lock"><dt><i class="fa-solid fa-lock"></i>Updates</dt><dd>Blocked: changes of its source are ignored</dd></div>{% endif %}
             </dl>
             <div v-if="contributor_list && contributor_list.length" class="rd-people" data-tour="rule-contributors"><h3>Contributors</h3><user-chip v-for="c in contributor_list" :key="c.id" :user-id="c.user_id" :username="c.user_name" :avatar="c.user_avatar" size="xs"></user-chip></div>
         </section>
 
-        <section class="rd-box" data-tour="rule-history"><h2>History<a class="rd-link" href="{{ base }}/history">Full history{% if history_count %} ({{ history_count }}){% endif %}</a></h2>
+        <section class="rd-box" data-tour="rule-history"><h2>History<a class="rd-link" href="{{ base }}?tab=versions" @click.prevent="show('versions')">Full history{% if history_count %} ({{ history_count }}){% endif %}</a></h2>
             <ol class="rd-events"><li v-for="e in timeline" :key="e.uuid" :class="'is-' + e.level">
                 <span class="rd-ev-ico"><i :class="e.icon"></i></span>
                 <div><p><b>[[ e.title ]]</b><time :title="e.full">[[ e.ago ]]</time></p>
@@ -237,7 +236,9 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
                 </div></li></ol></section>
 
         {% if rule.all_references %}<section class="rd-box"><h2>References</h2>{% include 'rule/detail_rule/_rule_meta_refs.html' %}</section>{% endif %}
-        {% if rule_metadata and rule_metadata | rejectattr('long') | list %}<section class="rd-box" data-tour="rule-metadata"><h2>Metadata</h2>{% include 'rule/detail_rule/_rule_meta_cells.html' %}</section>{% endif %}
+        {% if rule_metadata %}<section class="rd-box" data-tour="rule-metadata"><h2>Metadata</h2>
+            {% if rule_metadata | rejectattr('long') | list %}{% include 'rule/detail_rule/_rule_meta_cells.html' %}{% endif %}
+            {% if rule_metadata | selectattr('long') | list %}<div class="rd-long">{% include 'rule/detail_rule/_rule_meta_long.html' %}</div>{% endif %}</section>{% endif %}
     </aside>
 
     <!-- ── comments ── -->
@@ -258,6 +259,8 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
     </section></div></teleport>
 
 <div v-if="seen.proposals" v-show="view === 'proposals'" class="rd-panel"><rule-proposals></rule-proposals></div>
+<div v-if="seen.versions" v-show="view === 'versions'" class="rd-panel"><rule-versions :rule-id="{{ rule.id }}" :rule="currentRule" :can-delete="{{ (is_owner or is_admin) | tojson }}" :signed-in="{{ signed_in | tojson }}" csrf-token="{{ csrf_token() }}"></rule-versions></div>
+<div v-if="seen.dependencies" v-show="view === 'dependencies'" class="rd-panel"><rule-dependencies :rule-id="{{ rule.id }}"></rule-dependencies></div>
 <div v-if="seen.bundles" v-show="view === 'bundles'" class="rd-panel"><rule-bundles></rule-bundles></div>
 
 <!-- ── analysis & notes: what the AI says, where it works, notes and links ── -->
@@ -266,14 +269,13 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
         <button type="button" role="tab" :aria-selected="part === 'ai'" :class="{ 'is-on': part === 'ai' }" @click="show('notes', 'ai')"><i class="fa-solid fa-robot"></i>AI analysis{% if ai_analysis_count %} <b>{{ ai_analysis_count }}</b>{% endif %}</button>
         <button type="button" role="tab" :aria-selected="part === 'scope'" :class="{ 'is-on': part === 'scope' }" @click="show('notes', 'scope')"><i class="fa-solid fa-globe"></i>Scope{% if scope_count %} <b>{{ scope_count }}</b>{% endif %}</button>
         <button type="button" role="tab" :aria-selected="part === 'resources'" :class="{ 'is-on': part === 'resources' }" @click="show('notes', 'resources')"><i class="fa-solid fa-book-bookmark"></i>Notes &amp; links{% if resource_count %} <b>{{ resource_count }}</b>{% endif %}</button>
-        {% if can_ai %}<button v-if="part === 'ai'" type="button" class="imp-btn imp-btn--main rd-parts-do" @click="aiDialog.show()"><i class="fa-solid fa-wand-magic-sparkles"></i>New analysis</button>{% endif %}
     </div>
-    <p class="rd-part-what" v-if="part === 'ai'">{{ 'A report written by a model running on this server: nothing about the rule leaves it.' if ai_runs_locally else "A report written by the AI service this instance's administrators chose." }}</p>
-    <p class="rd-part-what" v-else-if="part === 'scope'">Where this rule works: members say if it does in their environment.</p>
-    <p class="rd-part-what" v-else>Deployment and tuning notes, reports and advisories, added by its owner or an administrator.</p>
-    <div v-if="seen.ai" v-show="part === 'ai'"><rule-ai></rule-ai></div>
+    <div v-if="seen.ai" v-show="part === 'ai'"><rule-ai{% if can_ai %} @launch="aiDialog.show()"{% endif %}></rule-ai></div>
     <div v-if="seen.scope" v-show="part === 'scope'"><rule-scope></rule-scope></div>
-    <rule-resources-panel v-if="seen.resources" v-show="part === 'resources'" :rule-id="{{ rule.id }}" :can-manage="{{ can_manage_resources | default(false) | tojson }}" csrf-token="{{ csrf_token() }}"></rule-resources-panel>
+    <div v-if="seen.resources" v-show="part === 'resources'" class="rt">
+        <header class="v2-sec rt-head"><h2>Notes &amp; links</h2></header>
+        <p class="rt-what">Deployment and tuning notes, reports and advisories, added by the owner of the rule or an administrator.</p>
+        <rule-resources-panel :rule-id="{{ rule.id }}" :can-manage="{{ can_manage_resources | default(false) | tojson }}" csrf-token="{{ csrf_token() }}"></rule-resources-panel></div>
 </div>
 {% if can_ai %}<ai-analysis-dialog ref="aiDialog" :rule-id="{{ rule.id }}" :title="currentRule.title || ''" csrf-token="{{ csrf_token() }}" mascot="{{ url_for('static', filename='images/rulezy/analyseRule.png') if mascot_enabled }}" @read="show('notes', 'ai')"></ai-analysis-dialog>{% endif %}
 

@@ -1278,6 +1278,8 @@ def detail_rule_history(rule_id):
         return render_template("404.html")
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'versions')
     return render_template("rule/detail_rule/detail_rule_history.html", rule=rule,
                            **_nav_counts(rule.id))
 
@@ -1338,6 +1340,8 @@ def detail_rule_linked_rules(rule_id):
         return render_template("404.html")
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'dependencies')
     return render_template("rule/detail_rule/detail_rule_linked_rules.html", rule=rule,
                            **_nav_counts(rule.id))
 
@@ -3913,6 +3917,7 @@ def get_rules_page_history_():
             "analyzed_by_avatar": (analyzed_by.get_avatar_url() if analyzed_by else None),
             "change_type": rule.change_type,
             "metadata_changes": RuleModel.diff_rule_snapshots(rule.old_snapshot, rule.new_snapshot),
+            "version": (rule.new_snapshot or {}).get("version"),      # the rule's own version number then, when recorded
         }
         result.append(rule_data)
 

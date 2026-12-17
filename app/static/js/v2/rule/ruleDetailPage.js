@@ -1,7 +1,7 @@
 /**
  * Rulezet v2 — rule detail page (templates/v2/rule/detail_rule/detail_rule.html): what it adds to the Vue app shared
  * with the classic page (templates/rule/detail_rule/_detail_rule_script.html):
- *   view      'rule' | 'proposals' | 'notes' | 'bundles' — the page's tabs, kept in the address (?tab=notes&part=ai|scope|resources)
+ *   view      'rule' | 'proposals' | 'notes' | 'bundles' | 'versions' | 'dependencies' — the page's tabs, kept in the address (?tab=notes&part=ai|scope|resources)
  *   quality   the quality window (?tab=quality opens it)
  *   format    the version of the rule shown in the code block ("View as"): the rule, JSON, MISP, STIX, Velociraptor,
  *             the conversions of a Sigma rule, the MISP graph (drawn when first opened)
@@ -10,17 +10,19 @@
 import SingleTagDisplay from '/static/js/tags/singleTagDisplay.js'
 import AttackDisplayList from '/static/js/attack/attackDisplayList.js'
 import RuleResourcesPanel from '/static/js/rule/ruleResourcesPanel.js'
+import RuleVersions from '/static/js/v2/rule/RuleVersions.js'
+import RuleDependencies from '/static/js/v2/rule/RuleDependencies.js'
 import AiAnalysisDialog from '/static/js/v2/rule/AiAnalysisDialog.js'
 import FormatChip, { formatLook } from '/static/js/rule/formatChip.js'
 import { create_message } from '/static/js/toaster.js'
 
 const { ref, reactive, computed, watch, nextTick, onMounted } = Vue
 
-export const v2Components = { 'single-tag': SingleTagDisplay, 'attack-display-list': AttackDisplayList, 'rule-resources-panel': RuleResourcesPanel, 'ai-analysis-dialog': AiAnalysisDialog,
+export const v2Components = { 'single-tag': SingleTagDisplay, 'attack-display-list': AttackDisplayList, 'rule-resources-panel': RuleResourcesPanel, 'ai-analysis-dialog': AiAnalysisDialog, 'rule-versions': RuleVersions, 'rule-dependencies': RuleDependencies,
     ...Object.fromEntries(['ai', 'scope', 'proposals', 'bundles'].map(k => ['rule-' + k, Vue.defineAsyncComponent(() => window.rdParts[k].promise.then(c => ({
         ...c, components: { ...c.components, 'single-tag': SingleTagDisplay, 'format-chip': FormatChip } })))])) }
 
-const VIEWS = ['proposals', 'notes', 'bundles']
+const VIEWS = ['proposals', 'notes', 'bundles', 'versions', 'dependencies']
 const PARTS = ['ai', 'scope', 'resources']
 const SIGMA = [['splunk', 'Splunk (SPL)', 'splunk.png', 'text'], ['elastic', 'Elastic (EQL)', 'elastic.svg', 'text'], ['sentinel', 'Microsoft Sentinel (KQL)', 'sentinel.svg', 'text'],
                ['xdr', 'Microsoft XDR (KQL)', 'xdr.svg', 'text'], ['sumologic', 'Sumo Logic (CSE)', 'sumologic.svg', 'json'], ['secops', 'Google SecOps (UDM)', 'secops.svg', 'text'],
@@ -41,7 +43,7 @@ export default function useRulePageV2(o) {
         if (p) { part.value = p }
         if (v === 'notes') seen[part.value] = true
         const url = new URL(location.href)
-        url.searchParams.delete('tab'); url.searchParams.delete('part')
+        for (const k of ['tab', 'part', 'from', 'to']) url.searchParams.delete(k)
         if (v !== 'rule') url.searchParams.set('tab', v)
         if (v === 'notes') url.searchParams.set('part', part.value)
         window.history.replaceState(null, '', url)

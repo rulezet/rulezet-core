@@ -1,13 +1,8 @@
 {# Rulezet v2 — rule page, Analysis & notes › Scope (logic: rule/detail_rule/_rule_scope_script.html, styles: css/v2/rule/rule_tabs.css). #}
 <div class="rt">
-    <div class="rt-verdict" v-if="totalCount"><b>[[ worksPct ]]%</b><div><p>say it works, out of [[ totalCount ]] declaration[[ totalCount > 1 ? 's' : '' ]]</p><div class="rt-split"><span class="is-ok" :style="{ width: worksPct + '%' }"></span></div></div></div>
-    <div class="rt-bar">
-        <button v-for="f in FILTERS" :key="f.key" type="button" class="v2-quick" :class="{ 'is-on': filter === f.key }" @click="filter = f.key">[[ f.label ]] <b>[[ f.count() ]]</b></button>
-        <button v-if="totalCount" type="button" class="v2-quick" :class="{ 'is-on': notesOnly }" @click="notesOnly = !notesOnly">With notes</button>
-        {% if signed_in %}<button v-if="myScopes.length" type="button" class="v2-quick" :class="{ 'is-on': mineOnly }" @click="mineOnly = !mineOnly">Mine</button>
-        <button v-if="!showScopeForm" type="button" class="imp-btn imp-btn--main rt-do" @click="openForm"><i class="fa-solid fa-plus"></i>[[ myScopes.length ? 'Add a declaration' : 'Say if it works for me' ]]</button>
-        {% else %}<a href="/account/login" class="imp-btn rt-do">Log in to say if it works for you</a>{% endif %}
-    </div>
+    <header class="v2-sec rt-head"><h2>Scope</h2>{% if signed_in %}<button v-if="!showScopeForm" type="button" class="imp-btn imp-btn--main rt-do" @click="openForm"><i class="fa-solid fa-plus"></i>[[ myScopes.length ? 'Add a declaration' : 'Say if it works for me' ]]</button>
+        {% else %}<a href="/account/login" class="imp-btn rt-do">Log in to say if it works for you</a>{% endif %}</header>
+    <p class="rt-what">Where this rule works: members say if it does in their environment.</p>
     {% if signed_in %}
             <div v-if="showScopeForm" class="h-card sc-form" id="scope-form">
                 <div class="h-card__header">
@@ -72,7 +67,11 @@
                 </div>
             </div>
     {% endif %}
+    <div class="rt-verdict" v-if="totalCount"><b>[[ worksPct ]]%</b><div><p>say it works, out of [[ totalCount ]] declaration[[ totalCount > 1 ? 's' : '' ]]</p><div class="rt-split"><span class="is-ok" :style="{ width: worksPct + '%' }"></span></div></div></div>
     <div v-if="totalCount" class="rt-tools" id="scope-declarations">
+        <span class="rt-pills"><button v-for="f in FILTERS" :key="f.key" type="button" class="v2-quick" :class="{ 'is-on': filter === f.key }" @click="filter = f.key">[[ f.label ]] <b>[[ f.count() ]]</b></button>
+            <button type="button" class="v2-quick" :class="{ 'is-on': notesOnly }" @click="notesOnly = !notesOnly">With notes</button>
+            {% if signed_in %}<button v-if="myScopes.length" type="button" class="v2-quick" :class="{ 'is-on': mineOnly }" @click="mineOnly = !mineOnly">Mine</button>{% endif %}</span>
         <label class="rt-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" v-model="q" placeholder="Search a person, a note, a value…" aria-label="Search the declarations" maxlength="100"></label>
         <select v-model="author" :disabled="mineOnly" aria-label="Member"><option :value="null">Everyone ([[ authors.length ]])</option><option v-for="a in authors" :key="a.user_id" :value="a.user_id">[[ a.username ]] · [[ a.count ]]</option></select>
         <select v-model="critKey" aria-label="Environment"><option :value="null">Any environment</option><option v-for="g in environments" :key="g.key" :value="g.key">[[ g.label ]]</option></select>

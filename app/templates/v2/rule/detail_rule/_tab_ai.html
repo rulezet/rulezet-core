@@ -1,6 +1,8 @@
 {# Rulezet v2 — rule page, Analysis & notes › AI analysis (logic: rule/detail_rule/_rule_ai_script.html, styles: css/v2/rule/rule_tabs.css):
    the report to read, and beside it what to remember, where it comes from, the older ones. Launched from js/v2/rule/AiAnalysisDialog.js. #}
 <div class="rt">
+    <header class="v2-sec rt-head"><h2>AI analysis</h2>{% if signed_in and (is_admin or current_user.has_permission('ai.use')) %}<button type="button" class="imp-btn imp-btn--main rt-do" @click="$emit('launch')"><i class="fa-solid fa-wand-magic-sparkles"></i>New analysis</button>{% endif %}</header>
+    <p class="rt-what">{{ 'A report written by a model running on this server: nothing about the rule leaves it.' if ai_runs_locally else "A report written by the AI service this instance's administrators chose." }}</p>
     <div v-if="loading" class="rd-grid" aria-busy="true"><div class="rt-sheet rd-sk-block"><span v-for="n in 8" :key="n" class="rd-sk" :style="{ width: 40 + (n * 31) % 55 + '%' }"></span></div></div>
     <div v-else-if="!latest" class="rt-empty">
         {% if mascot_enabled %}<img src="{{ url_for('static', filename='images/rulezy/analyseRule.png') }}" alt="">{% else %}<i class="fa-solid fa-robot"></i>{% endif %}

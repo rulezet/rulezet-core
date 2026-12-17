@@ -1,12 +1,10 @@
 {# Rulezet v2 — rule page, tab Bundles (logic: rule/detail_rule/_rule_bundles_script.html, styles: css/v2/rule/rule_tabs.css). #}
 <div class="rt">
-    <div class="rt-bar">
-        <template v-if="bundles.length"><button v-for="f in filterOptions" :key="f.key" type="button" class="v2-quick" :class="{ 'is-on': filter === f.key }" @click="filter = f.key">[[ f.label ]] <b>[[ filterCount(f.key) ]]</b></button></template>
-        <span v-else class="rt-what">Every bundle that ships this rule, and where it sits in it.</span>
-        {% if signed_in %}<span class="rt-do"><workspace-picker :rule-ids="[RULE_ID]" :csrf-token="csrfToken"></workspace-picker>
-            <button type="button" class="imp-btn imp-btn--main" @click="openAddToBundle"><i class="fa-solid fa-plus"></i>Add to a bundle</button></span>{% endif %}
-    </div>
+    <header class="v2-sec rt-head"><h2>Bundles</h2>{% if signed_in %}<span class="rt-do"><workspace-picker :rule-ids="[RULE_ID]" :csrf-token="csrfToken"></workspace-picker>
+            <button type="button" class="imp-btn imp-btn--main" @click="openAddToBundle"><i class="fa-solid fa-plus"></i>Add to a bundle</button></span>{% endif %}</header>
+    <p class="rt-what">Every bundle that ships this rule, and where it sits in it.</p>
     <div v-if="bundles.length > 1" class="rt-tools">
+        <span class="rt-pills"><button v-for="f in filterOptions" :key="f.key" type="button" class="v2-quick" :class="{ 'is-on': filter === f.key }" @click="filter = f.key">[[ f.label ]] <b>[[ filterCount(f.key) ]]</b></button></span>
         <label class="rt-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" v-model="search" placeholder="Search a bundle, a person, a folder…" aria-label="Search the bundles"></label>
         <select v-model="sortKey" aria-label="Sort"><option value="updated">Recently updated</option><option value="rules">Most rules</option><option value="downloads">Most downloaded</option><option value="votes">Most liked</option><option value="name">Name</option></select>
     </div>

@@ -3485,7 +3485,7 @@ def get_history_rule_(page, rule_id, per_page) -> list:
             RuleUpdateHistory.message == "accepted",
             RuleUpdateHistory.change_type.in_(["created", "ownership", "metadata", "mixed"]),
         ),
-    ).paginate(page=page, per_page=per_page, max_per_page=per_page)
+    ).order_by(RuleUpdateHistory.id.desc()).paginate(page=page, per_page=per_page, max_per_page=per_page)
 
 
 # change_type values that are never a pending GitHub-update decision awaiting

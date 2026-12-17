@@ -1,11 +1,10 @@
 {# Rulezet v2 — rule page, tab Proposals (logic: rule/detail_rule/_rule_proposals_script.html, styles: css/v2/rule/rule_tabs.css).
    A row = one change; with several versions it opens on them, else it goes straight to its discussion. #}
 <div class="rt">
-    <div class="rt-bar">
-        <span v-for="s in STATUS_FILTERS" :key="s.key"><button type="button" class="v2-quick" :class="{ 'is-on': filters.status === s.key }" @click="setStatus(s.key)">[[ s.label ]] <b>[[ statusCount(s.key) ]]</b></button></span>
-        {% if not is_owner %}<a href="{{ base }}/propose_edit" class="imp-btn imp-btn--main rt-do"><i class="fa-solid fa-code-pull-request"></i>Suggest an edit</a>{% endif %}
-    </div>
+    <header class="v2-sec rt-head"><h2>Proposals</h2>{% if not is_owner %}<a href="{{ base }}/propose_edit" class="imp-btn imp-btn--main rt-do"><i class="fa-solid fa-code-pull-request"></i>Suggest an edit</a>{% endif %}</header>
+    <p class="rt-what">Changes people suggested. The owner of the rule, or an administrator, accepts or refuses them.</p>
     <div v-if="total_proposals || filtersActive" class="rt-tools">
+        <span class="rt-pills"><button v-for="s in STATUS_FILTERS" :key="s.key" type="button" class="v2-quick" :class="{ 'is-on': filters.status === s.key }" @click="setStatus(s.key)">[[ s.label ]] <b>[[ statusCount(s.key) ]]</b></button></span>
         <label class="rt-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" v-model="filters.q" placeholder="Search a reason, a person, a number…" aria-label="Search the proposals"></label>
         <select v-model="filters.edit_type" aria-label="Kind of change"><option value="">Every kind of change</option><option v-for="(m, k) in EDIT_TYPE_META" :key="k" :value="k">[[ m.label ]]</option></select>
         <select v-model="filters.sort" aria-label="Sort"><option value="recent">Latest activity</option><option value="oldest">Oldest first</option><option value="versions">Most versions</option></select>
@@ -14,7 +13,7 @@
     <div v-if="!loaded" class="rt-sheet" aria-busy="true"><div v-for="n in 3" :key="n" class="rt-row"><span class="rd-sk" style="width:45%"></span></div></div>
     <div v-else-if="!threads.length" class="rt-empty"><i class="fa-solid fa-code-pull-request"></i>
         <template v-if="filtersActive"><b>No proposal matches</b><button type="button" class="rd-link" @click="resetFilters">Show them all</button></template>
-        <template v-else><b>Nobody suggested a change yet</b><p>Anyone with an account can propose one. The owner of the rule, or an administrator, accepts or refuses it.</p></template></div>
+        <template v-else><b>Nobody suggested a change yet</b><p>Anyone with an account can propose one.</p></template></div>
 
     <div v-else class="rt-sheet" :class="{ 'is-loading': loading }">
         <section v-for="t in threads" :key="t.id" class="rt-item">
