@@ -155,3 +155,4 @@ html[data-bs-theme="dark"] .rd-alert { background: #3a1414; border-color: #7a2a2
     .rd-bar { flex-wrap: wrap; } .rd-formats { max-height: 300px; }
     .rd-long .rule-meta-long > summary { flex-wrap: wrap; }
 }
+.rd-votes .vote-pill { align-items: stretch; } .rd-votes .vote-pill > * { display: inline-flex; align-items: center; } .rd-votes .vote-pill__btn { align-self: stretch; line-height: 1.5; } .rd-report i { line-height: inherit; }
