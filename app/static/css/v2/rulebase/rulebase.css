@@ -74,19 +74,6 @@
     .rb-entries label { flex-wrap: wrap; } .rb-entries label b { max-width: 80%; } .rb-entries label small { flex: 1 0 100%; }
 }
 
-/* Tags, cards: one card per family (namespace), its tags inside */
-.rb-families { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .9rem; align-items: start; }
-.rb-family { display: flex; flex-direction: column; gap: .6rem; padding: .9rem 1rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg-color); min-width: 0; }
-.rb-family header { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .5rem; }
-.rb-family header small { flex: 1 0 100%; font-size: .76rem; color: var(--subtle-text-color); }
-.rb-family-name { padding: 0; border: 0; background: none; font: 700 .95rem 'Space Mono', monospace; color: var(--v2-title, #1f6feb); overflow-wrap: anywhere; text-align: left; }
-button.rb-family-name:hover { text-decoration: underline; }
-.rb-family-tags { display: flex; flex-wrap: wrap; gap: .35rem; }
-.rb-family-tag { display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
-.rb-family-tag.is-off { opacity: .45; }
-.rb-family-n { font-size: .7rem; color: var(--subtle-text-color); font-variant-numeric: tabular-nums; }
 /* "Choose…": short descriptions, on as many lines as they need, never wider than the page */
 .rb-entries label small { white-space: normal; flex: 1; }
 .v2-under .rb-entries { max-width: 100%; overflow: hidden; }
-.rb-family-tag .tag-split { max-width: 100%; min-width: 0; }
-.rb-family-tag .tag-right { max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

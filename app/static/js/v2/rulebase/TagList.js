@@ -22,7 +22,7 @@ export default {
     emits: ['edit'],
     setup(props) {
         const list = useList({
-            url: '/tags/get_tags', perPage: 50, viewKey: 'rz-tags-view',
+            url: '/tags/get_tags', perPage: 50,
             filters: [{ key: 'source', label: 'From', facet: '/tags/facet', quick: true, options: Object.keys(SOURCES).map(v => ({ value: v, label: v })) }, { key: 'namespace', label: 'Namespace', facet: '/tags/facet', search: true },
                       { key: 'visibility', label: 'Visibility', facet: '/tags/facet' }, { key: 'is_active', label: 'Status', facet: '/tags/facet', name: v => v === 'active' ? 'Active' : 'Inactive' }],
             sorts: [{ value: 'created_at:desc', label: 'Newest' }, { value: 'name:asc', label: 'Name' }, { value: 'created_at:asc', label: 'Oldest' }],
@@ -33,16 +33,6 @@ export default {
         const source = t => SOURCES[t.source] || SOURCES.Manual
         // its family: misp-galaxy:tool="X" → tool, tlp:red → tlp, none for a tag without one
         const family = t => t.name.startsWith('misp-galaxy:') ? t.name.slice(12).split('=')[0] : t.name.includes(':') ? t.name.split(':')[0] : ''
-        // cards: one per family of the page, its tags inside
-        const families = computed(() => {
-            const m = new Map()
-            for (const t of list.items) {
-                const k = (t.source || 'Manual') + '|' + family(t)
-                if (!m.has(k)) m.set(k, { key: k, name: family(t), source: t.source || 'Manual', look: source(t), tags: [] })
-                m.get(k).tags.push(t)
-            }
-            return [...m.values()]
-        })
         const mine = t => props.isAdmin || t.created_by_user_id === props.userId
         const open = ref(null), busy = ref(false)
         const toggle = t => { open.value = open.value === t.id ? null : t.id }
@@ -99,22 +89,12 @@ export default {
         }
         watch(() => props.reload, () => list.load(true))
         onMounted(() => list.load())
-        return { shortText, family, families, list, columns, source, mine, open, toggle, busy, flip, remove, removeNamespace, picked, bulkFlip, bulkRemove, exportPicked, num, s }
+        return { shortText, family, list, columns, source, mine, open, toggle, busy, flip, remove, removeNamespace, picked, bulkFlip, bulkRemove, exportPicked, num, s }
     },
     template: `
 <v2-list-bar :list="list" noun="tag" placeholder="Search a tag…"></v2-list-bar>
 <div v-if="list.f.namespace && list.items.length && isAdmin" class="rb-ns"><i class="fa-regular fa-folder-open"></i><span>Only the namespace <b>{{ list.f.namespace }}</b></span><button type="button" :disabled="busy" @click="removeNamespace">Delete the whole namespace</button></div>
 <v2-list-empty v-if="!list.loading && !list.items.length" :list="list" icon="fa-solid fa-tags" noun="tag">No tag yet.</v2-list-empty>
-<div v-else-if="list.view === 'cards'" class="rb-families">
-    <template v-if="list.loading"><div v-for="n in 6" :key="n" class="rb-family" aria-busy="true"><span class="v2-sk" style="width:40%;height:14px"></span><span class="v2-sk" style="width:90%"></span><span class="v2-sk" style="width:70%"></span></div></template>
-    <section v-else v-for="g in families" :key="g.key" class="rb-family">
-        <header><span class="rb-src" :style="{ '--c': g.look[1] }"><i :class="g.look[0]"></i></span>
-            <button v-if="g.name && !list.f.namespace" type="button" class="rb-family-name" title="Only this family: all its tags" @click="list.setFilter('namespace', g.name)">{{ g.name }}</button><b v-else class="rb-family-name">{{ g.name || 'No family' }}</b>
-            <small>{{ g.source }} · {{ num(g.tags.length) }} tag{{ s(g.tags.length) }}{{ list.pages > 1 && !list.f.namespace ? ' on this page' : '' }}</small></header>
-        <div class="rb-family-tags"><button v-for="t in g.tags" :key="t.id" type="button" class="rb-family-tag" :class="{ 'is-off': !t.is_active }" :title="(t.description || t.name) + (mine(t) ? ' — click to edit' : '')" @click="mine(t) && $emit('edit', t)">
-            <tag-badge :tag="t" :show-namespace="false"></tag-badge><span v-if="t.rule_count" class="rb-family-n">{{ num(t.rule_count) }}</span></button></div>
-    </section>
-</div>
 <v2-rows v-else :list="list" :columns="columns" :open="open" opens selectable @open="toggle">
     <template #actions="{ item: t }"><template v-if="mine(t)"><button type="button" class="imp-btn pp-btn-s" title="Edit" @click="$emit('edit', t)"><i class="fa-solid fa-pen"></i></button><button type="button" class="imp-btn pp-btn-s pp-del" title="Delete" @click="remove(t)"><i class="fa-solid fa-trash"></i></button></template><span v-else class="pp-none">—</span></template>
     <template #cell-tag="{ item: t }"><div class="rb-tag"><tag-badge :tag="t" :show-namespace="true"></tag-badge><small v-if="t.description" :title="t.description">{{ shortText(t.description, 90) }}</small></div></template>
