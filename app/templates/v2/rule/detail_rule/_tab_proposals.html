@@ -3,7 +3,7 @@
 <div class="rt">
     <div class="rt-bar">
         <span v-for="s in STATUS_FILTERS" :key="s.key"><button type="button" class="v2-quick" :class="{ 'is-on': filters.status === s.key }" @click="setStatus(s.key)">[[ s.label ]] <b>[[ statusCount(s.key) ]]</b></button></span>
-        <a href="{{ base }}/propose_edit" class="imp-btn imp-btn--main rt-do"><i class="fa-solid fa-code-pull-request"></i>Suggest an edit</a>
+        {% if not is_owner %}<a href="{{ base }}/propose_edit" class="imp-btn imp-btn--main rt-do"><i class="fa-solid fa-code-pull-request"></i>Suggest an edit</a>{% endif %}
     </div>
     <div v-if="total_proposals || filtersActive" class="rt-tools">
         <label class="rt-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" v-model="filters.q" placeholder="Search a reason, a person, a number…" aria-label="Search the proposals"></label>

@@ -77,14 +77,10 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
                     {% if is_admin %}<li><button type="button" class="dropdown-item" @click="openIssueReport('/rule/' + currentRule.id + '/issue_report')"><i class="fa-solid fa-file-lines"></i>Create a report</button></li>{% endif %}
                     {% if is_owner or is_admin %}
                     <li><button type="button" class="dropdown-item" :title="is_lock ? 'Updates of its source are ignored' : 'Ignore the updates of its source'" @click="toggleLock"><i class="fa-solid" :class="is_lock ? 'fa-lock' : 'fa-lock-open'"></i>[[ is_lock ? 'Allow automatic updates' : 'Block automatic updates' ]]</button></li>{% endif %}
-                    <li><hr class="dropdown-divider"></li>
-                    <li data-tour="rule-report"><button type="button" class="dropdown-item" @click="$refs.report.querySelector('button').click()"><i class="fa-solid fa-flag"></i>Report a problem</button></li>
-                    {% if is_owner or is_admin %}<li><button type="button" class="dropdown-item is-danger" data-bs-toggle="modal" data-bs-target="#delete_rule_modal_{{ rule.id }}"><i class="fa-solid fa-trash"></i>Delete</button></li>{% endif %}
+                    {% if is_owner or is_admin %}<li><hr class="dropdown-divider"></li><li><button type="button" class="dropdown-item is-danger" data-bs-toggle="modal" data-bs-target="#delete_rule_modal_{{ rule.id }}"><i class="fa-solid fa-trash"></i>Delete</button></li>{% endif %}
                     {% endif %}
                 </ul>
             </div>
-            {% if signed_in %}<span ref="report" hidden><report-modal object-type="rule" :object-id="currentRule.id" :object-label="currentRule.title" csrf-token="{{ csrf_token() }}">
-                <template #trigger="{ open }"><button type="button" @click="open">Report</button></template></report-modal></span>{% endif %}
             {% if is_admin %}<issue-report></issue-report>{% endif %}
         </div>
     </div>
@@ -134,7 +130,7 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
                             <li><a class="dropdown-item" :href="'/rule/rules_list?rule_type=' + encodeURIComponent(currentRule.format || '')"><i class="fa-solid fa-list"></i>Every [[ formats[0].label ]] rule</a></li>
                             <li><a class="dropdown-item" :href="'/rule/formats#' + encodeURIComponent((currentRule.format || '').trim().toLowerCase().replace(/ /g, '-'))"><i class="fa-solid fa-circle-info"></i>About [[ formats[0].label ]]</a></li></ul>
                     </div>
-                    <a href="{{ base }}/propose_edit" class="imp-btn rd-btn" data-tour="rnav-propose" title="Suggest a change to this rule: its owner reviews it"><i class="fa-solid fa-code-pull-request"></i><span>Suggest an edit</span></a>
+                    {% if not is_owner %}<a href="{{ base }}/propose_edit" class="imp-btn rd-btn" data-tour="rnav-propose" title="Suggest a change to this rule: its owner reviews it"><i class="fa-solid fa-code-pull-request"></i><span>Suggest an edit</span></a>{% endif %}
                     <div class="dropdown" data-tour="rule-download">
                         <button type="button" class="imp-btn rd-btn" data-bs-toggle="dropdown"><i class="fa-solid fa-download"></i><span>Download</span></button>
                         <ul class="dropdown-menu dropdown-menu-end rd-menu">
@@ -178,17 +174,11 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
                 <voter-popover :fetch-url="'/rule/voters/' + currentRule.id + '?type=down'" label="Disliked by">
                     <button type="button" class="vote-pill__btn btn-animate" :class="{ 'vote-pill__btn--down': userVote === 'down' }" title="Vote down" @click="vote('down'); animateClick($event)"><i class="fa-solid fa-thumbs-down"></i>[[ currentRule.vote_down ]]</button></voter-popover>
                 <button type="button" class="vote-pill__btn btn-animate" :class="{ 'vote-pill__btn--fav': currentRule.is_favorited }" :title="currentRule.is_favorited ? 'Remove from favorites' : 'Add to favorites'" @click="favorite(); animateClick($event)"><i :class="currentRule.is_favorited ? 'fa-solid fa-star' : 'fa-regular fa-star'"></i></button>
-                {% if signed_in %}<collection-picker kind="rule" :object-ids="[currentRule.id]" csrf-token="{{ csrf_token() }}" compact></collection-picker>{% endif %}
+                {% if signed_in %}<collection-picker kind="rule" :object-ids="[currentRule.id]" csrf-token="{{ csrf_token() }}" compact></collection-picker>
+                <report-modal data-tour="rule-report" object-type="rule" :object-id="currentRule.id" :object-label="currentRule.title" csrf-token="{{ csrf_token() }}">
+                    <template #trigger="{ open }"><button type="button" class="vote-pill__btn btn-animate rd-report" title="Report a problem with this rule" aria-label="Report a problem with this rule" @click="open"><i class="fa-regular fa-flag"></i></button></template></report-modal>{% endif %}
             </div>
             {% if signed_in %}<button type="button" class="imp-btn" onclick="window.dispatchEvent(new Event('rz:open-review'))" title="Say whether this rule is good to use: it counts in its quality score"><i class="fa-solid fa-user-check"></i>Review</button>{% endif %}
-            <div v-if="bundleListLoaded{% if not signed_in %} && bundleListRule.length{% endif %}" class="dropdown rd-in" data-tour="rule-bundles">
-                <button type="button" class="imp-btn" data-bs-toggle="dropdown"><i class="fa-solid fa-layer-group"></i>[[ bundleListRule.length ? 'In ' + bundleListRule.length + ' bundle' + (bundleListRule.length > 1 ? 's' : '') : 'Add to a bundle' ]]<i class="fa-solid fa-caret-down"></i></button>
-                <ul class="dropdown-menu dropdown-menu-end rd-menu">
-                    <li v-if="!bundleListRule.length" class="rd-menu-title">In no bundle yet</li>
-                    <li v-for="b in bundleListRule.slice(0, 8)" :key="b.id"><a class="dropdown-item" :href="'/bundle/detail/' + b.id + '?focus_rule=' + currentRule.id"><i :class="b.is_verified ? 'fa-solid fa-circle-check' : b.access ? 'fa-solid fa-layer-group' : 'fa-solid fa-lock'"></i><span class="rd-menu-name">[[ b.name ]]</span><small>[[ b.number_of_rules ]] rules</small></a></li>
-                    <li v-if="bundleListRule.length"><hr class="dropdown-divider"></li>
-                    <li><a class="dropdown-item" href="{{ base }}?tab=bundles" @click.prevent="show('bundles')"><i class="fa-solid {{ 'fa-plus' if signed_in else 'fa-arrow-right' }}"></i>{{ 'Add to a bundle, see where it is used' if signed_in else 'See where it is used' }}</a></li>
-                </ul></div>
         </div>
 
         {% if rule_metadata and rule_metadata | selectattr('long') | list %}<div class="rd-long">{% include 'rule/detail_rule/_rule_meta_long.html' %}</div>{% endif %}
@@ -294,7 +284,7 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
 
 {% block script %}
 {# (a block does not see the variables set in another one) #}
-{% set signed_in = current_user.is_authenticated %}{% set is_admin = signed_in and current_user.is_admin() %}{% set base = '/rule/detail_rule/' ~ rule.id %}
+{% set signed_in = current_user.is_authenticated %}{% set is_admin = signed_in and current_user.is_admin() %}{% set is_owner = signed_in and current_user.id == rule.user_id %}{% set base = '/rule/detail_rule/' ~ rule.id %}
 {# the other tabs: components of this page — their templates are v2's own, their code is the classic pages' #}
 <script type="text/x-template" id="rd-tpl-ai">{% include 'v2/rule/detail_rule/_tab_ai.html' %}</script>
 <script type="text/x-template" id="rd-tpl-scope">{% include 'v2/rule/detail_rule/_tab_scope.html' %}</script>

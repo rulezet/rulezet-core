@@ -10,7 +10,7 @@
 .v2-pop i { width: 16px; text-align: center; color: #1d4ed8; font-size: .82rem; }
 .v2-pop small { display: block; font-size: .74rem; color: var(--subtle-text-color); }
 .v2-pop .is-danger, .v2-pop .is-danger i { color: #dc2626; }
-.v2-overlay { --imp-blue: #1d4ed8; position: fixed; inset: 0; z-index: 1050; display: grid; place-items: center; padding: 1rem; background: rgba(15, 23, 42, .45); overflow-y: auto; }
+.v2-overlay { --imp-blue: #1d4ed8; position: fixed; inset: 0; z-index: 1050; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 1rem; background: rgba(15, 23, 42, .45); overflow-y: auto; }
 .v2-dialog { width: min(600px, 100%); border: 1px solid var(--border-color); border-radius: 14px; background: var(--card-bg-color); color: var(--text-color); }
 .v2-dialog > header { display: flex; align-items: flex-start; gap: .85rem; padding: 1.15rem 1.3rem; border-bottom: 1px solid var(--border-color); }
 .v2-dialog > header > div { flex: 1; min-width: 0; }

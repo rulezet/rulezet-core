@@ -48,6 +48,10 @@ export default function useRulePageV2(o) {
         if (moved) window.scrollTo({ top: 0 })
     }
     const aiDialog = ref(null)
+    // a phone shows two or three tabs: bring the open one in sight (sideways only, the page does not move)
+    const tabInSight = async () => { await nextTick(); const t = document.querySelector('.rd-tabs .is-active'); if (t) t.parentElement.scrollLeft = t.offsetLeft - t.parentElement.offsetLeft - 24 }
+    watch(view, tabInSight)
+    onMounted(tabInSight)
     // the review window opens above the quality one: Esc closes the top one first
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && quality.value && !document.querySelector('.rqp-modal, .modal.show, .rzd-backdrop')) quality.value = false })
     watch(quality, v => document.documentElement.classList.toggle('v2-has-drawer', v), { immediate: true })

@@ -51,3 +51,4 @@
     .rt-do { margin-left: 0; } .rt-row { flex-wrap: wrap; gap: .7rem .9rem; padding: .9rem; } .rt-main { flex: 1 1 calc(100% - 60px); } .rt-end { flex-wrap: wrap; min-height: 0; } .rt-item .rt-end { padding-left: 48px; } .rt-nums { width: 100%; justify-content: start; justify-items: start; padding-left: 48px; } .rt-nums b { text-align: left; } .rt-fmts { justify-content: flex-start; }
     .rt-tools select { flex: 1 1 45%; max-width: none; } .rt-versions { padding-left: .9rem; } .rt-versions a { flex-wrap: wrap; } .rt-report { padding: 1rem; } .rt-report header .rt-end { margin-left: 0; }
 }
+@media (max-width: 760px) { span.rt-do { flex-wrap: wrap; width: 100%; } .rt-do .btn, .rt-do .imp-btn { white-space: nowrap; } }

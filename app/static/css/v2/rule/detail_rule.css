@@ -121,7 +121,7 @@ html[data-bs-theme="dark"] .rd-alert { background: #3a1414; border-color: #7a2a2
 .rd-id:hover, .rd-id:focus-visible { color: var(--rd-blue); } .rd-id i { opacity: 0; transform: translateX(-4px); transition: opacity .15s, transform .15s; }
 .rd-id:is(:hover, :focus-visible) i, .rd-id i.fa-circle-check { opacity: 1; transform: none; } .rd-id i.fa-circle-check { color: #15803d; }
 @media (hover: none) { .rd-id i { opacity: .6; transform: none; } }
-.rd-in { margin-left: auto; } .rd-in .fa-caret-down { font-size: .7rem; } .rd-menu-name { flex: 1; min-width: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; } .rd-menu small { color: var(--subtle-text-color); }
+.rd-menu-name { flex: 1; min-width: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; } .rd-menu small { color: var(--subtle-text-color); }
 
 /* ── small movements: they answer a gesture, or the arrival on the page, once ── */
 @media (prefers-reduced-motion: no-preference) {
@@ -134,7 +134,6 @@ html[data-bs-theme="dark"] .rd-alert { background: #3a1414; border-color: #7a2a2
     .rd-all i { transition: transform .18s; } .rd-all:hover i { transform: translateY(3px); }
     .rd-btn .fa-check { animation: rd-tick .25s ease-out; } @keyframes rd-tick { from { transform: scale(.3); } }
 }
-@media (max-width: 640px) { .rd-in { margin-left: 0; } }
 .rd-caret { font-size: .65rem; } .rd-formats { max-height: min(70vh, 560px); overflow-y: auto; }
 /* ── the quality window ── */
 .rd-quality { max-width: none !important; align-items: start; } .rd-quality > .v2-dialog { width: min(1080px, 100%); } .rd-quality .v2-dialog-body { padding: 1.2rem 1.3rem 1.5rem; }
@@ -151,3 +150,8 @@ html[data-bs-theme="dark"] .rd-alert { background: #3a1414; border-color: #7a2a2
 .rd-notes .btn-primary { background: #1d4ed8; border-color: #1d4ed8; } .rd-notes .card { border: 1px solid var(--border-color) !important; border-radius: 12px !important; box-shadow: none !important; }
 @media (max-width: 640px) { .rd-parts-do { margin-left: 0; } .rd-caret { display: none; } }
 .rd-quality .rqp-head > div:first-child { visibility: hidden; }   /* the window has the title */
+.rd-report:hover { color: #dc2626; }
+@media (max-width: 640px) {
+    .rd-bar { flex-wrap: wrap; } .rd-formats { max-height: 300px; }
+    .rd-long .rule-meta-long > summary { flex-wrap: wrap; }
+}
