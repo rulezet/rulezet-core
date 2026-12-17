@@ -90,10 +90,12 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
         <a href="{{ base }}" :class="{ 'is-active': view === 'rule' }" @click.prevent="show('rule')"><i class="fa-solid fa-shield-halved"></i>Rule</a>
         <a href="{{ base }}?tab=proposals" data-tour="rnav-proposals" :class="{ 'is-active': view === 'proposals' }" @click.prevent="show('proposals')"><i class="fa-solid fa-code-pull-request"></i>Proposals{% if proposal_count %} <b{% if proposal_pending_count %} class="is-wait" title="{{ proposal_pending_count }} waiting for review"{% endif %}>{{ proposal_count }}</b>{% endif %}</a>
         <a href="{{ base }}?tab=notes" :class="{ 'is-active': view === 'notes' }" @click.prevent="show('notes')"><i class="fa-solid fa-microscope"></i>Analysis &amp; notes{% if notes_count %} <b>{{ notes_count }}</b>{% endif %}</a>
-        {% if similarity_count %}<a href="{{ base }}/similarity" data-tour="rnav-similarity"><i class="fa-solid fa-code-compare"></i>Similar <b>{{ similarity_count }}</b></a>{% endif %}
+        {% if similarity_count %}<a href="{{ base }}?tab=similar" data-tour="rnav-similarity" :class="{ 'is-active': view === 'similar' }" @click.prevent="show('similar')"><i class="fa-solid fa-code-compare"></i>Similar <b>{{ similarity_count }}</b></a>{% endif %}
         <a{% if not linked_rules_count %} v-if="view === 'dependencies'"{% endif %} href="{{ base }}?tab=dependencies" data-tour="rnav-linked" :class="{ 'is-active': view === 'dependencies' }" @click.prevent="show('dependencies')"><i class="fa-solid fa-sitemap"></i>Dependencies{% if linked_rules_count %} <b>{{ linked_rules_count }}</b>{% endif %}</a>
+        {% if not similarity_count %}<a v-if="view === 'similar'" href="{{ base }}?tab=similar" class="is-active" @click.prevent><i class="fa-solid fa-code-compare"></i>Similar</a>{% endif %}
+        <a v-if="view === 'suggest'" href="{{ base }}?tab=suggest" class="is-active" @click.prevent><i class="fa-solid fa-pen-to-square"></i>Suggest an edit</a>
         <a v-if="view === 'versions'" href="{{ base }}?tab=versions" class="is-active" @click.prevent><i class="fa-solid fa-code-branch"></i>Versions</a>
-        {% if sample_tests_count >= 0 and (sample_tests_count > 0 or (rule.format or '') | lower == 'yara') %}<a href="{{ base }}/samples" data-tour="rnav-samples"><i class="fa-solid fa-vial-circle-check"></i>Samples{% if sample_tests_count %} <b>{{ sample_tests_count }}</b>{% endif %}</a>{% endif %}
+        {% if sample_tests_count >= 0 and (sample_tests_count > 0 or (rule.format or '') | lower == 'yara') %}<a href="{{ base }}?tab=samples" data-tour="rnav-samples" :class="{ 'is-active': view === 'samples' }" @click.prevent="show('samples')"><i class="fa-solid fa-vial-circle-check"></i>Samples{% if sample_tests_count %} <b>{{ sample_tests_count }}</b>{% endif %}</a>{% endif %}
         <a href="{{ base }}?tab=bundles" data-tour="rnav-bundles" :class="{ 'is-active': view === 'bundles' }" @click.prevent="show('bundles')"><i class="fa-solid fa-layer-group"></i>Bundles{% if bundle_count %} <b>{{ bundle_count }}</b>{% endif %}</a>
     </nav>
 </div>
@@ -130,7 +132,7 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
                             <li><a class="dropdown-item" :href="'/rule/rules_list?rule_type=' + encodeURIComponent(currentRule.format || '')"><i class="fa-solid fa-list"></i>Every [[ formats[0].label ]] rule</a></li>
                             <li><a class="dropdown-item" :href="'/rule/formats#' + encodeURIComponent((currentRule.format || '').trim().toLowerCase().replace(/ /g, '-'))"><i class="fa-solid fa-circle-info"></i>About [[ formats[0].label ]]</a></li></ul>
                     </div>
-                    {% if not is_owner %}<a href="{{ base }}/propose_edit" class="imp-btn rd-btn" data-tour="rnav-propose" title="Suggest a change to this rule: its owner reviews it"><i class="fa-solid fa-code-pull-request"></i><span>Suggest an edit</span></a>{% endif %}
+                    {% if not is_owner %}<a href="{{ base }}?tab=suggest" @click.prevent="show('suggest')" class="imp-btn rd-btn" data-tour="rnav-propose" title="Suggest a change to this rule: its owner reviews it"><i class="fa-solid fa-code-pull-request"></i><span>Suggest an edit</span></a>{% endif %}
                     <div class="dropdown" data-tour="rule-download">
                         <button type="button" class="imp-btn rd-btn" data-bs-toggle="dropdown"><i class="fa-solid fa-download"></i><span>Download</span></button>
                         <ul class="dropdown-menu dropdown-menu-end rd-menu">
@@ -220,20 +222,22 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
                 <div v-if="known(currentRule.license)"><dt><i class="fa-solid fa-scale-balanced"></i>License</dt><dd><a :href="'/rule/rules_list?licenses=' + encodeURIComponent(currentRule.license)" title="Every rule with this license">[[ currentRule.license ]]</a></dd></div>
                 <div v-if="known(currentRule.original_uuid)"><dt><i class="fa-solid fa-fingerprint"></i>Original UUID</dt><dd><button type="button" class="rd-id" title="Its id where it comes from — click to copy" @click="copyId('orig', currentRule.original_uuid)">[[ currentRule.original_uuid ]]<i class="fa-regular" :class="copiedId === 'orig' ? 'fa-circle-check' : 'fa-copy'"></i></button></dd></div>
                 <div><dt><i class="fa-solid fa-calendar-plus"></i>Added</dt><dd>{{ rule.creation_date.strftime('%d %b %Y') }}</dd></div>
+                <div data-tour="rule-contributors"><dt><i class="fa-solid fa-users"></i>Contributors</dt><dd class="rd-people"><user-chip v-for="c in (contributor_list || [])" :key="c.id" :user-id="c.user_id" :username="c.user_name" :avatar="c.user_avatar" size="xs"></user-chip>
+                    <span v-if="!contributor_list || !contributor_list.length" class="rd-written is-plain">None yet</span></dd></div>
                 {% if is_owner or is_admin %}<div v-if="is_lock"><dt><i class="fa-solid fa-lock"></i>Updates</dt><dd>Blocked: changes of its source are ignored</dd></div>{% endif %}
             </dl>
-            <div v-if="contributor_list && contributor_list.length" class="rd-people" data-tour="rule-contributors"><h3>Contributors</h3><user-chip v-for="c in contributor_list" :key="c.id" :user-id="c.user_id" :username="c.user_name" :avatar="c.user_avatar" size="xs"></user-chip></div>
         </section>
 
-        <section class="rd-box" data-tour="rule-history"><h2>History<a class="rd-link" href="{{ base }}?tab=versions" @click.prevent="show('versions')">Full history{% if history_count %} ({{ history_count }}){% endif %}</a></h2>
+        <section class="rd-box" data-tour="rule-history"><h2>History</h2>
             <ol class="rd-events"><li v-for="e in timeline" :key="e.uuid" :class="'is-' + e.level">
                 <span class="rd-ev-ico"><i :class="e.icon"></i></span>
-                <div><p><b>[[ e.title ]]</b><time :title="e.full">[[ e.ago ]]</time></p>
-                    <small v-if="e.actor_name">by [[ e.actor_name ]]</small>
+                <div><p><button type="button" class="rd-ev-open" title="See this change" @click="openEvent(e)">[[ e.title ]]</button><time :title="e.full">[[ e.ago ]]</time></p>
+                    <user-chip v-if="e.actor" :user-id="e.actor.id" :username="e.actor.name" :avatar="e.actor.avatar" size="xs"></user-chip><small v-else>Automatic</small>
                     <small v-if="e.text" class="rd-ev-text">[[ e.text ]]</small>
                     <span v-if="e.plus || e.minus" class="rd-ev-diff"><b class="is-plus">+[[ e.plus ]]</b><b class="is-minus">−[[ e.minus ]]</b> line[[ e.plus + e.minus > 1 ? 's' : '' ]]</span>
                     <ul v-if="e.changes.length" class="rd-ev-changes"><li v-for="c in e.changes" :key="c.field"><em>[[ c.label ]]</em><template v-if="c.added"><ins v-for="x in c.added.slice(0, 4)" :key="'a' + x">+ [[ x ]]</ins><del v-for="x in c.removed.slice(0, 4)" :key="'r' + x">− [[ x ]]</del></template><template v-else><del v-if="c.old">[[ short(c.old) ]]</del><ins>[[ short(c.new) || '—' ]]</ins></template></li></ul>
-                </div></li></ol></section>
+                </div></li></ol>
+            <a class="rd-link rd-ev-all" href="{{ base }}?tab=versions" @click.prevent="entry = ''; show('versions')">View all{% if history_count %} ({{ history_count }}){% endif %}</a></section>
 
         {% if rule.all_references %}<section class="rd-box"><h2>References</h2>{% include 'rule/detail_rule/_rule_meta_refs.html' %}</section>{% endif %}
         {% if rule_metadata %}<section class="rd-box" data-tour="rule-metadata"><h2>Metadata</h2>
@@ -259,7 +263,10 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
     </section></div></teleport>
 
 <div v-if="seen.proposals" v-show="view === 'proposals'" class="rd-panel"><rule-proposals></rule-proposals></div>
-<div v-if="seen.versions" v-show="view === 'versions'" class="rd-panel"><rule-versions :rule-id="{{ rule.id }}" :rule="currentRule" :can-delete="{{ (is_owner or is_admin) | tojson }}" :signed-in="{{ signed_in | tojson }}" csrf-token="{{ csrf_token() }}"></rule-versions></div>
+<div v-if="seen.suggest" v-show="view === 'suggest'" class="rd-panel"><rule-suggest></rule-suggest></div>
+<div v-if="seen.similar" v-show="view === 'similar'" class="rd-panel"><rule-similar :rule-id="{{ rule.id }}" csrf-token="{{ csrf_token() }}" :signed-in="{{ signed_in | tojson }}"></rule-similar></div>
+{% if sample_tests_count >= 0 %}<div v-if="seen.samples" v-show="view === 'samples'" class="rd-panel"><rule-samples :rule-id="{{ rule.id }}" :can-test="{{ ((is_owner or is_admin) and (rule.format or '') | lower == 'yara') | tojson }}"></rule-samples></div>{% endif %}
+<div v-if="seen.versions" v-show="view === 'versions'" class="rd-panel"><rule-versions :entry="entry" :rule-id="{{ rule.id }}" :rule="currentRule" :can-delete="{{ (is_owner or is_admin) | tojson }}" :signed-in="{{ signed_in | tojson }}" csrf-token="{{ csrf_token() }}"></rule-versions></div>
 <div v-if="seen.dependencies" v-show="view === 'dependencies'" class="rd-panel"><rule-dependencies :rule-id="{{ rule.id }}"></rule-dependencies></div>
 <div v-if="seen.bundles" v-show="view === 'bundles'" class="rd-panel"><rule-bundles></rule-bundles></div>
 
@@ -291,11 +298,13 @@ window.__rule_risk   = {{ rule_risk | tojson | safe }};
 <script type="text/x-template" id="rd-tpl-ai">{% include 'v2/rule/detail_rule/_tab_ai.html' %}</script>
 <script type="text/x-template" id="rd-tpl-scope">{% include 'v2/rule/detail_rule/_tab_scope.html' %}</script>
 <script type="text/x-template" id="rd-tpl-proposals">{% include 'v2/rule/detail_rule/_tab_proposals.html' %}</script>
+<script type="text/x-template" id="rd-tpl-suggest">{% include 'v2/rule/detail_rule/_tab_suggest.html' %}</script>
 <script type="text/x-template" id="rd-tpl-bundles">{% include 'v2/rule/detail_rule/_tab_bundles.html' %}</script>
-<script>window.rdParts = Object.fromEntries(['ai', 'scope', 'proposals', 'bundles'].map(k => { let ready; const promise = new Promise(r => { ready = r }); return [k, { promise, ready }] }))</script>
+<script>window.rdParts = Object.fromEntries(['ai', 'scope', 'proposals', 'bundles', 'suggest'].map(k => { let ready; const promise = new Promise(r => { ready = r }); return [k, { promise, ready }] }))</script>
 {% include 'rule/detail_rule/_rule_ai_script.html' %}
 {% include 'rule/detail_rule/_rule_scope_script.html' %}
 {% include 'rule/detail_rule/_rule_proposals_script.html' %}
 {% include 'rule/detail_rule/_rule_bundles_script.html' %}
+{% include 'rule/detail_rule/_rule_suggest_script.html' %}
 {% include 'rule/detail_rule/_detail_rule_script.html' %}
 {% endblock %}

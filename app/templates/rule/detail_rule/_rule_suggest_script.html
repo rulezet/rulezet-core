@@ -1,0 +1,147 @@
+{# Shared by the classic page (detail_rule_propose_edit.html) and the v2 rule page (v2/rule/detail_rule/detail_rule.html): its Vue app, shown in v2 with the template #rd-tpl-suggest. #}
+<script type="module">
+import SmartEditor from '/static/js/components/smart-editor.js';
+import DiffViewer  from '/static/js/components/diff-viewer.js';
+import { create_message } from '/static/js/toaster.js';
+import { takeCarriedRule } from '/static/js/rule/carriedRule.js';
+const { createApp, ref, computed, onMounted } = Vue;
+
+const RULE_ID     = {{ rule.id }};
+const RULE_TITLE  = {{ rule.title | tojson }};
+const RULE_TITLE_SHORT = RULE_TITLE.length > 40 ? RULE_TITLE.slice(0, 40) + '…' : RULE_TITLE;
+const RULE_FORMAT = '{{ rule.format or "text" }}';
+const CSRF        = '{{ csrf_token() }}';
+const FROM_PROPOSAL_ID = new URLSearchParams(location.search).get('from_proposal');
+
+const App = {
+    delimiters: ['[[', ']]'],
+    components: { SmartEditor, DiffViewer },
+    setup() {
+        const proposalContent  = ref('');
+        const originalContent  = ref('');
+        const ruleFormat       = ref(RULE_FORMAT);
+        const showOriginal     = ref(false);
+        const showDiff         = ref(false);
+        const editType         = ref('content_update');
+        const proposalMessage  = ref('');
+        const messageMode      = ref('text');
+        const submitting       = ref(false);
+        const submitError      = ref(null);
+
+        const editTypes = [
+            { value: 'content_update', label: 'Content update',  icon: 'fa-solid fa-code' },
+            { value: 'typo',           label: 'Typo / syntax',   icon: 'fa-solid fa-spell-check' },
+            { value: 'security',       label: 'Security fix',    icon: 'fa-solid fa-shield-halved' },
+            { value: 'documentation',  label: 'Documentation',   icon: 'fa-solid fa-book' },
+            { value: 'legal',          label: 'Legal / license', icon: 'fa-solid fa-scale-balanced' },
+            { value: 'other',          label: 'Other',           icon: 'fa-solid fa-ellipsis' },
+        ];
+
+        const messageModes = [
+            { value: 'text',     label: 'Text',     icon: 'fa-solid fa-font' },
+            { value: 'markdown', label: 'Markdown', icon: 'fa-brands fa-markdown' },
+        ];
+
+        const fromProposalId = ref(FROM_PROPOSAL_ID ? parseInt(FROM_PROPOSAL_ID) : null);
+        const fromVersion    = ref(null);
+        // Revising: every content already in the thread (any branch) plus
+        // the rule when the thread started and the rule now — a revision
+        // equal to one of them is refused by the server too.
+        const knownContents  = ref([]);
+        const normalize = t => (t || '').replace(/\s+/g, '');
+        const duplicateOf = computed(() => {
+            if (!fromProposalId.value) return null;
+            const n = normalize(proposalContent.value);
+            if (!n) return null;
+            return knownContents.value.find(k => k.norm === n) || null;
+        });
+
+        onMounted(async () => {
+            try {
+                if (fromProposalId.value) {
+                    const res  = await fetch('/rule/get_proposal?id=' + fromProposalId.value);
+                    const data = await res.json();
+                    if (data.proposal) {
+                        fromVersion.value     = data.proposal.version || null;
+                        knownContents.value = [
+                            ...(data.proposal.thread || []).map(v => ({
+                                norm: normalize(v.proposed_content),
+                                label: `identical to v${v.version} (proposal #${v.id})` + (v.id === fromProposalId.value ? ' — the version you are revising' : ''),
+                                url: v.discuss_url,
+                            })),
+                            { norm: normalize(data.proposal.thread_base_content), label: 'identical to the rule as it was when this thread started', url: null },
+                            { norm: normalize(data.proposal.rule_content), label: 'identical to the current rule', url: null },
+                        ].filter(k => k.norm);
+                        proposalContent.value = data.proposal.proposed_content || '';
+                        originalContent.value = data.proposal.proposed_content || '';
+                        ruleFormat.value       = data.proposal.rule_format || RULE_FORMAT;
+                    }
+                } else {
+                    const res  = await fetch('/rule/get_current_rule?rule_id=' + RULE_ID);
+                    const data = await res.json();
+                    if (data.rule) {
+                        originalContent.value = data.rule.to_string || '';
+                        const carried = takeCarriedRule(RULE_ID);   // from the create page (same title)
+                        proposalContent.value = carried || originalContent.value;
+                        if (carried) create_message('Your rule is in the editor. Compare it with the current one, then send your proposal.', 'info');
+                        ruleFormat.value      = data.rule.format || RULE_FORMAT;
+                    }
+                }
+            } catch {
+                create_message('Could not load rule content', 'danger');
+            }
+        });
+
+        async function submitProposal() {
+            if (submitting.value) return;
+            submitting.value = true;
+            submitError.value = null;
+            try {
+                const fd = new FormData();
+                fd.append('csrf_token',   CSRF);
+                fd.append('rule_content', proposalContent.value);
+                fd.append('message',      proposalMessage.value);
+                fd.append('edit_type',    editType.value);
+
+                const url = fromProposalId.value
+                    ? `/rule/propose_revision/${fromProposalId.value}`
+                    : `/rule/propose_edit/${RULE_ID}`;
+                const res  = await fetch(url, {
+                    method:  'POST',
+                    headers: { 'Accept': 'application/json' },
+                    body:    fd,
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    submitError.value = data.message || 'An error occurred.';
+                    create_message(data.message, 'danger');
+                } else {
+                    create_message(data.message, data.toast_class || 'success');
+                    if (data.redirect_url) {
+                        setTimeout(() => { window.location.href = data.redirect_url; }, 900);
+                    }
+                }
+            } catch {
+                const msg = 'Network error — please try again.';
+                submitError.value = msg;
+                create_message(msg, 'danger');
+            } finally {
+                submitting.value = false;
+            }
+        }
+
+        return {
+            RULE_TITLE_SHORT, fromProposalId, fromVersion,
+            proposalContent, originalContent, ruleFormat,
+            showOriginal, showDiff, editType, editTypes,
+            proposalMessage, messageMode, messageModes,
+            submitting, submitError, submitProposal, duplicateOf,
+        };
+    }
+};
+{% if ui_mode == 'v2' %}
+window.rdParts.suggest.ready({ ...App, template: '#rd-tpl-suggest' });      // a component of the v2 rule page
+{% else %}
+createApp(App).mount('#pe-app');
+{% endif %}
+</script>

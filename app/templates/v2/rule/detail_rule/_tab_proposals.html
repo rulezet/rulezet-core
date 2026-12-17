@@ -1,7 +1,7 @@
 {# Rulezet v2 — rule page, tab Proposals (logic: rule/detail_rule/_rule_proposals_script.html, styles: css/v2/rule/rule_tabs.css).
    A row = one change; with several versions it opens on them, else it goes straight to its discussion. #}
 <div class="rt">
-    <header class="v2-sec rt-head"><h2>Proposals</h2>{% if not is_owner %}<a href="{{ base }}/propose_edit" class="imp-btn imp-btn--main rt-do"><i class="fa-solid fa-code-pull-request"></i>Suggest an edit</a>{% endif %}</header>
+    <header class="v2-sec rt-head"><h2>Proposals</h2>{% if not is_owner %}<a href="{{ base }}?tab=suggest" class="imp-btn imp-btn--main rt-do"><i class="fa-solid fa-code-pull-request"></i>Suggest an edit</a>{% endif %}</header>
     <p class="rt-what">Changes people suggested. The owner of the rule, or an administrator, accepts or refuses them.</p>
     <div v-if="total_proposals || filtersActive" class="rt-tools">
         <span class="rt-pills"><button v-for="s in STATUS_FILTERS" :key="s.key" type="button" class="v2-quick" :class="{ 'is-on': filters.status === s.key }" @click="setStatus(s.key)">[[ s.label ]] <b>[[ statusCount(s.key) ]]</b></button></span>

@@ -1292,6 +1292,8 @@ def detail_rule_propose_edit(rule_id):
         return render_template("404.html")
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'suggest')
     return render_template("rule/detail_rule/detail_rule_propose_edit.html", rule=rule,
                            **_nav_counts(rule.id))
 
@@ -1357,9 +1359,20 @@ def detail_rule_samples(rule_id):
         return render_template("rule/rule_in_trash.html", rule=rule)
     if not SampleTests.can_use_tests(current_user):
         return render_template("404.html"), 404
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'samples')
     return render_template("rule/detail_rule/detail_rule_samples.html", rule=rule,
                            samples=SampleTests.rule_sample_details(rule, request.args.get('result', type=int)),
                            **_nav_counts(rule.id))
+
+
+@rule_blueprint.route("/detail_rule/<int:rule_id>/samples_data", methods=['GET'])
+def detail_rule_samples_data(rule_id):
+    """The Samples page's data as JSON (v2 rule page): same content, same access as detail_rule_samples."""
+    rule = RuleModel.get_rule(rule_id)
+    if not rule or rule.is_deleted or not SampleTests.can_use_tests(current_user):
+        return jsonify({"message": "Not found"}), 404
+    return jsonify(SampleTests.rule_sample_details(rule, request.args.get('result', type=int)))
 
 
 @rule_blueprint.route("/detail_rule/<int:rule_id>/resources", methods=['GET'])
@@ -1555,6 +1568,8 @@ def detail_rule_similarity(rule_id):
         return render_template("404.html")
     if rule.is_deleted:
         return render_template("rule/rule_in_trash.html", rule=rule)
+    if current_ui() == 'v2':
+        return _v2_rule_tab(rule, 'similar')
     return render_template("rule/detail_rule/detail_rule_similarity.html", rule=rule,
                            **_nav_counts(rule.id))
 
@@ -1885,6 +1900,13 @@ def history_update_delete(update_id):
     return jsonify({"success": True, "message": "Version entry deleted."}), 200
 
 
+def _history_actor(user):
+    """Who did it, for a user chip (None = the system)."""
+    if not user:
+        return None
+    return {'id': user.id, 'name': f"{user.first_name} {user.last_name}".strip(), 'avatar': user.get_avatar_url()}
+
+
 @rule_blueprint.route("/history_data/<int:rule_id>", methods=['GET'])
 @login_required
 def rule_history_data(rule_id):
@@ -1954,6 +1976,7 @@ def rule_history_data(rule_id):
             'icon':        icon,
             'actor_name':  actor,
             'actor_id':    log.user_id,
+            'actor':       _history_actor(log.user),
             'created_at':  log.created_at.isoformat(),
             'proposal_id': proposal_id,
         })
@@ -1992,6 +2015,7 @@ def rule_history_data(rule_id):
             'icon':             icon,
             'actor_name':       upd.analyzed_by.first_name if upd.analyzed_by else 'System',
             'actor_id':         upd.analyzed_by_user_id,
+            'actor':            _history_actor(upd.analyzed_by),
             'created_at':       upd.analyzed_at.isoformat() if upd.analyzed_at else None,
             'old_content':      upd.old_content if has_diff else None,
             'new_content':      upd.new_content if has_diff else None,

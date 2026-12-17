@@ -1,7 +1,7 @@
 /**
  * Rulezet v2 — rule detail page (templates/v2/rule/detail_rule/detail_rule.html): what it adds to the Vue app shared
  * with the classic page (templates/rule/detail_rule/_detail_rule_script.html):
- *   view      'rule' | 'proposals' | 'notes' | 'bundles' | 'versions' | 'dependencies' — the page's tabs, kept in the address (?tab=notes&part=ai|scope|resources)
+ *   view      'rule' | 'proposals' | 'notes' | 'bundles' | 'versions' | 'dependencies' | 'similar' | 'samples' | 'suggest' — the page's tabs, kept in the address (?tab=notes&part=ai|scope|resources)
  *   quality   the quality window (?tab=quality opens it)
  *   format    the version of the rule shown in the code block ("View as"): the rule, JSON, MISP, STIX, Velociraptor,
  *             the conversions of a Sigma rule, the MISP graph (drawn when first opened)
@@ -12,22 +12,36 @@ import AttackDisplayList from '/static/js/attack/attackDisplayList.js'
 import RuleResourcesPanel from '/static/js/rule/ruleResourcesPanel.js'
 import RuleVersions from '/static/js/v2/rule/RuleVersions.js'
 import RuleDependencies from '/static/js/v2/rule/RuleDependencies.js'
+import RuleSimilar from '/static/js/v2/rule/RuleSimilar.js'
+import RuleSamples from '/static/js/v2/rule/RuleSamples.js'
+import CodeViewer from '/static/js/components/code-viewer.js'
 import AiAnalysisDialog from '/static/js/v2/rule/AiAnalysisDialog.js'
 import FormatChip, { formatLook } from '/static/js/rule/formatChip.js'
 import { create_message } from '/static/js/toaster.js'
 
 const { ref, reactive, computed, watch, nextTick, onMounted } = Vue
 
-export const v2Components = { 'single-tag': SingleTagDisplay, 'attack-display-list': AttackDisplayList, 'rule-resources-panel': RuleResourcesPanel, 'ai-analysis-dialog': AiAnalysisDialog, 'rule-versions': RuleVersions, 'rule-dependencies': RuleDependencies,
-    ...Object.fromEntries(['ai', 'scope', 'proposals', 'bundles'].map(k => ['rule-' + k, Vue.defineAsyncComponent(() => window.rdParts[k].promise.then(c => ({
-        ...c, components: { ...c.components, 'single-tag': SingleTagDisplay, 'format-chip': FormatChip } })))])) }
+// lines added / removed between two versions (a count for the column: the real diff is on the History page)
+function lineCount(oldText, newText) {
+    const left = new Map()
+    for (const l of (oldText || '').split(/\r\n?|\n/)) left.set(l, (left.get(l) || 0) + 1)
+    let plus = 0
+    for (const l of (newText || '').split(/\r\n?|\n/)) { const n = left.get(l); n ? left.set(l, n - 1) : plus++ }
+    return { plus, minus: [...left.values()].reduce((a, b) => a + b, 0) }
+}
 
-const VIEWS = ['proposals', 'notes', 'bundles', 'versions', 'dependencies']
+export const v2Components = { 'single-tag': SingleTagDisplay, 'attack-display-list': AttackDisplayList, 'rule-resources-panel': RuleResourcesPanel, 'ai-analysis-dialog': AiAnalysisDialog, 'rule-versions': RuleVersions, 'rule-dependencies': RuleDependencies, 'rule-similar': RuleSimilar, 'rule-samples': RuleSamples,
+    ...Object.fromEntries(['ai', 'scope', 'proposals', 'bundles', 'suggest'].map(k => ['rule-' + k, Vue.defineAsyncComponent(() => window.rdParts[k].promise.then(c => ({
+        ...c, components: { ...c.components, 'single-tag': SingleTagDisplay, 'format-chip': FormatChip, 'code-viewer': CodeViewer },
+        methods: { lineCount }, computed: { isPhone: () => window.innerWidth < 900 } })))])) }
+
+const VIEWS = ['proposals', 'notes', 'bundles', 'versions', 'dependencies', 'similar', 'samples', 'suggest']
 const PARTS = ['ai', 'scope', 'resources']
 const SIGMA = [['splunk', 'Splunk (SPL)', 'splunk.png', 'text'], ['elastic', 'Elastic (EQL)', 'elastic.svg', 'text'], ['sentinel', 'Microsoft Sentinel (KQL)', 'sentinel.svg', 'text'],
                ['xdr', 'Microsoft XDR (KQL)', 'xdr.svg', 'text'], ['sumologic', 'Sumo Logic (CSE)', 'sumologic.svg', 'json'], ['secops', 'Google SecOps (UDM)', 'secops.svg', 'text'],
                ['loki', 'Grafana Loki (LogQL)', 'loki.svg', 'text']]
 const CUT = 30          // lines of code shown before "Show all"
+const EVENTS_SHOWN = 2   // in the column: the rest is in the Versions tab
 const TAGS_SHOWN = 12   // per group, before "Show all"
 
 export default function useRulePageV2(o) {
@@ -43,7 +57,7 @@ export default function useRulePageV2(o) {
         if (p) { part.value = p }
         if (v === 'notes') seen[part.value] = true
         const url = new URL(location.href)
-        for (const k of ['tab', 'part', 'from', 'to']) url.searchParams.delete(k)
+        for (const k of ['tab', 'part', 'from', 'to', 'result', 'from_proposal', 'compare_with']) url.searchParams.delete(k)
         if (v !== 'rule') url.searchParams.set('tab', v)
         if (v === 'notes') url.searchParams.set('part', part.value)
         window.history.replaceState(null, '', url)
@@ -101,28 +115,29 @@ export default function useRulePageV2(o) {
     // ── last events (signed-in users, like the History page) ──
     const events = ref([])
     const short = (v, n = 60) => { const t = v == null ? '' : String(v); return t.length > n ? t.slice(0, n) + '…' : t }
-    // lines added / removed between two versions (a count for the column: the real diff is on the History page)
-    function lineCount(oldText, newText) {
-        const left = new Map()
-        for (const l of (oldText || '').split(/\r\n?|\n/)) left.set(l, (left.get(l) || 0) + 1)
-        let plus = 0
-        for (const l of (newText || '').split(/\r\n?|\n/)) { const n = left.get(l); n ? left.set(l, n - 1) : plus++ }
-        return { plus, minus: [...left.values()].reduce((a, b) => a + b, 0) }
-    }
     const timeline = computed(() => {
         const look = e => ({ ...e, changes: (e.metadata_changes || []).slice(0, 4), text: e.description && e.description !== e.title ? short(e.description, 140) : '',
                              ...(e.new_content && e.old_content ? lineCount(e.old_content, e.new_content) : { plus: 0, minus: 0 }),
                              ago: window.dayjs(e.created_at).fromNow(), full: new Date(e.created_at).toLocaleString() })
-        // an update refused by someone keeps its diff, but changed nothing
-        const refused = e => (e.description || '').trim().toLowerCase() === 'rejected' ? { ...e, title: 'Update rejected', description: '', level: 'warning', icon: 'fa-solid fa-xmark' } : e
-        const list = events.value.slice(0, 5).map(refused).map(look), r = o.currentRule.value
+        // an update refused by someone keeps its diff, but changed nothing; tags added in bulk only have a sentence
+        const refused = e => (e.description || '').trim().toLowerCase() === 'rejected' ? { ...e, title: 'Update rejected', description: '', level: 'warning', icon: 'fa-solid fa-xmark' }
+            : /^Bulk-tagged with/.test(e.description || '') ? { ...e, title: 'Tags added', description: e.description.replace(/^Bulk-tagged with:?\s*/, ''), icon: 'fa-solid fa-tag' } : e
+        const list = events.value.slice(0, EVENTS_SHOWN).map(refused).map(look), r = o.currentRule.value
         // where it all started, always there (old rules have no "created" event, visitors see no event)
         if (r.creation_date && !events.value.some(e => e.change_type === 'created')) {
             const d = window.dayjs.utc(r.creation_date)
-            list.push({ uuid: 'added', title: 'Added to Rulezet', icon: 'fa-solid fa-plus', level: 'success', actor_name: r.editor, changes: [], ago: d.fromNow(), full: d.local().format('lll') })
+            list.push({ uuid: 'added', title: 'Added to Rulezet', icon: 'fa-solid fa-plus', level: 'success', actor: { id: r.user_id, name: r.editor, avatar: r.editor_avatar }, changes: [], ago: d.fromNow(), full: d.local().format('D MMM YYYY, HH:mm') })
         }
-        return list
+        return list.slice(0, EVENTS_SHOWN)
     })
+    // a click on an event opens that change in the Versions tab (a proposal: its discussion)
+    const entry = ref('')
+    async function openEvent(e) {
+        if (e.proposal_id) { location.href = '/rule/proposal_content_discuss?id=' + e.proposal_id; return }
+        entry.value = ''; await nextTick()          // the same event twice opens it twice
+        entry.value = e.uuid === 'added' || e.change_type === 'created' ? 'created' : String(e.uuid).startsWith('upd-') ? String(e.uuid).slice(4) : 'activity'
+        show('versions')
+    }
 
     // ── description: a few lines, the rest on demand ──
     const descBox = ref(null), descLong = ref(false), descOpen = ref(false)
@@ -165,5 +180,5 @@ export default function useRulePageV2(o) {
     const known = v => v && v !== 'Unknown' && v !== 'None'
 
     return { view, part, quality, aiDialog, seen, show, format, formats, shownFormat, pickFormat, codeLines, isCut, expanded, searching, copied, copyCode, copiedId, copyId, scoreShown, writtenWith,
-             tagGroups, attack, vulnsShown, opened, TAGS_SHOWN, timeline, short, descBox, descLong, descOpen, scoreLevel, known }
+             tagGroups, attack, vulnsShown, opened, TAGS_SHOWN, timeline, entry, openEvent, short, descBox, descLong, descOpen, scoreLevel, known }
 }

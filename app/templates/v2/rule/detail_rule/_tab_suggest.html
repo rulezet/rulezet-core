@@ -1,0 +1,33 @@
+{# Rulezet v2 — rule page, Suggest an edit (?tab=suggest, &from_proposal=<id> to revise one; logic: rule/detail_rule/_rule_suggest_script.html,
+   styles: css/v2/rule/rule_tabs.css .rg-*): the text to change on the left, what it is and why on the right, one button. #}
+<div class="rt">
+    <header class="v2-sec rt-head"><h2>[[ fromProposalId ? 'Revise a proposal' : 'Suggest an edit' ]]</h2></header>
+    <p class="rt-what" v-if="!fromProposalId">Change the rule below and say why. Its owner, or an administrator, accepts or refuses: nothing changes before.</p>
+    <p class="rt-what" v-else>You start from <a :href="'/rule/proposal_content_discuss?id=' + fromProposalId" class="rd-link">proposal #[[ fromProposalId ]]<template v-if="fromVersion">, v[[ fromVersion ]]</template></a>. Yours becomes the next version in the same discussion.</p>
+    {% if not signed_in %}
+    <div class="rt-empty"><i class="fa-solid fa-pen-to-square"></i><b>Log in to suggest an edit</b><a href="{{ url_for('account.login') }}" class="rd-link">Log in</a></div>
+    {% else %}
+    <div class="rg">
+        <div class="rv-main rg-main">
+            <div class="rv-bar"><span class="rv-modes rg-modes"><button type="button" :class="{ 'is-on': !showDiff && !showOriginal }" @click="showDiff = showOriginal = false"><i class="fa-solid fa-pen"></i>Edit</button>
+                    <button type="button" :class="{ 'is-on': showDiff }" :disabled="proposalContent === originalContent" @click="showDiff = true; showOriginal = false"><i class="fa-solid fa-code-compare"></i>What changes</button>
+                    <button type="button" :class="{ 'is-on': showOriginal }" @click="showOriginal = true; showDiff = false">[[ fromProposalId ? 'Before' : 'Current rule' ]]</button></span>
+                <span class="rg-count" aria-live="polite"><template v-if="proposalContent !== originalContent"><b class="is-plus">+[[ lineCount(originalContent, proposalContent).plus ]]</b> <b class="is-minus">−[[ lineCount(originalContent, proposalContent).minus ]]</b> lines</template><template v-else>No change yet</template></span>
+                <button v-if="proposalContent !== originalContent" type="button" class="rd-link" @click="proposalContent = originalContent; showDiff = false">Start over</button></div>
+            <p v-if="submitError" class="rg-msg is-bad"><i class="fa-solid fa-circle-exclamation"></i><span>[[ submitError ]]</span><button type="button" class="rt-ico" aria-label="Close" @click="submitError = null"><i class="fa-solid fa-xmark"></i></button></p>
+            <p v-if="duplicateOf && proposalContent !== originalContent" class="rg-msg"><i class="fa-solid fa-clone"></i><span>This text is already in the discussion: [[ duplicateOf.label ]]. Spaces do not count. <a v-if="duplicateOf.url" :href="duplicateOf.url">Open it</a></span></p>
+            <div v-show="!showDiff && !showOriginal"><smart-editor v-model="proposalContent" mode="code" :language="ruleFormat" name="rule_content" placeholder="The rule, corrected" min-height="460px" max-height="72vh" :wrap-toggle="true"></smart-editor></div>
+            <diff-viewer v-if="showDiff" :initial-left="originalContent" :initial-right="proposalContent" :left-label="fromProposalId ? 'Before' : 'Current rule'" right-label="Your proposal" :initial-view="isPhone ? 'unified' : 'split'" mode="read"></diff-viewer>
+            <code-viewer v-if="showOriginal" :code="originalContent" :language="ruleFormat" :show-header="false" max-height="72vh"></code-viewer>
+        </div>
+        <aside class="rg-side">
+            <h3>What kind of change?</h3>
+            <div class="rg-kinds" role="radiogroup" aria-label="Kind of change"><button v-for="t in editTypes" :key="t.value" type="button" role="radio" :aria-checked="editType === t.value" :class="{ 'is-on': editType === t.value }" @click="editType = t.value"><i :class="t.icon"></i>[[ t.label ]]</button></div>
+            <h3>Why? <span class="rv-modes rg-text"><button v-for="m in messageModes" :key="m.value" type="button" :class="{ 'is-on': messageMode === m.value }" @click="messageMode = m.value">[[ m.label ]]</button></span></h3>
+            <smart-editor v-model="proposalMessage" :mode="messageMode" name="message" placeholder="What was wrong, what it fixes, a link if you have one" min-height="130px" max-height="340px"></smart-editor>
+            <button type="button" class="imp-btn imp-btn--main rg-send" :disabled="submitting || !!duplicateOf || !proposalContent.trim() || proposalContent === originalContent" @click="submitProposal"><i class="fa-solid" :class="submitting ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>[[ submitting ? 'Sending…' : 'Send the proposal' ]]</button>
+            <p class="rg-note">[[ proposalContent === originalContent ? 'Change the rule first.' : 'The rule is checked, then its owner is told.' ]]</p>
+        </aside>
+    </div>
+    {% endif %}
+</div>
